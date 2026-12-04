@@ -1,25 +1,44 @@
 {
   "expo": {
-    "name": "touren-app",
+    "name": "Touren",
     "slug": "touren-app",
-    "version": "1.0.0",
+    "scheme": "touren",
+    "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "app.touren.privat",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Touren zeigt deinen Standort auf der Karte und zeichnet deine Touren auf. Die Daten bleiben auf deinem iPhone.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Damit die Aufzeichnung auch bei gesperrtem Bildschirm weiterläuft, braucht Touren Zugriff auf deinen Standort im Hintergrund. Die Daten bleiben auf deinem iPhone.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "app.touren.privat",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false
+      }
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
+    "plugins": [
+      "expo-router",
+      "@maplibre/maplibre-react-native",
+      "expo-sqlite",
+      [
+        "expo-location",
+        {
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
     }
   }
 }

@@ -1,0 +1,68 @@
+name: iPhone-App bauen
+
+# Baut eine unsignierte .ipa-Datei, die mit Sideloadly aufs iPhone gespielt wird.
+# Läuft bei jeder Änderung auf "main" und kann im Tab "Actions" auch per Hand gestartet werden.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Natives iOS-Projekt erzeugen
+        run: npx expo prebuild --platform ios --no-install
+        env:
+          CI: 1
+
+      - name: CocoaPods installieren
+        run: cd ios && pod install
+
+      - name: App bauen (ohne Signatur)
+        run: |
+          WORKSPACE=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          echo "Workspace: $WORKSPACE, Scheme: $SCHEME"
+          set -o pipefail
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tail -n 200
+
+      - name: In .ipa verpacken
+        run: |
+          APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -1)
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry Touren.ipa Payload
+          ls -lh Touren.ipa
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Touren-iPhone-App
+          path: Touren.ipa
+          retention-days: 30
