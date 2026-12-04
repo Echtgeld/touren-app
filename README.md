@@ -10,5 +10,5 @@ Alle Daten bleiben auf dem Gerät, es gibt kein Konto und keinen Server.
 ## Fahrplan
 
 1. Grundlage: App-Gerüst, Design, automatischer Bau ✔
-2. Aufzeichnung: Live-Karte, Höhe, Höhenmeter, Bewegungszeit, Hintergrund-GPS
+2. Aufzeichnung: Live-Karte, Höhe, Höhenmeter, Bewegungszeit, Hintergrund-GPS, Tourdetails mit Höhen- und Geschwindigkeitsprofil ✔
 3. Archiv und Statistik: Tourenliste, Profile, Auswertung nach Tag/Woche/Monat/Jahr, GPX-Export

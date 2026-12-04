@@ -1,0 +1,166 @@
+export type TrackPoint = {
+  t: number; // Zeitstempel in ms
+  lat: number;
+  lon: number;
+  ele: number | null; // Höhe in m
+  acc: number | null; // horizontale Genauigkeit in m
+  speed: number | null; // GPS-Geschwindigkeit in m/s
+  seg: number; // Abschnitt (neu nach jeder Pause)
+};
+
+export type TourStats = {
+  distance: number; // m
+  totalTime: number; // s, Start bis jetzt/Ende
+  movingTime: number; // s
+  ascent: number; // m
+  descent: number; // m
+  minEle: number | null;
+  maxEle: number | null;
+  currentEle: number | null;
+  avgSpeed: number; // m/s, bezogen auf Bewegungszeit
+  maxSpeed: number; // m/s
+  currentSpeed: number | null; // m/s
+};
+
+/** Punkt für Profile: x = zurückgelegte Distanz in m */
+export type ProfilePoint = { d: number; ele: number | null; speed: number | null };
+
+const R = 6371000;
+const MAX_ACCURACY = 35; // ungenauere Punkte ignorieren (m)
+const MOVING_SPEED = 0.6; // ab hier gilt man als "in Bewegung" (m/s ≈ 2 km/h)
+const MAX_GAP = 60; // längere Lücken zählen nicht als Bewegung (s)
+const ELE_THRESHOLD = 4; // Höhenänderung ab der gezählt wird (m), filtert GPS-Rauschen
+
+export function haversine(aLat: number, aLon: number, bLat: number, bLon: number) {
+  const toRad = (x: number) => (x * Math.PI) / 180;
+  const dLat = toRad(bLat - aLat);
+  const dLon = toRad(bLon - aLon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+export function usablePoints(points: TrackPoint[]) {
+  return points.filter((p) => p.acc == null || p.acc <= MAX_ACCURACY);
+}
+
+function smoothElevation(points: TrackPoint[], window = 5): (number | null)[] {
+  return points.map((_, i) => {
+    let sum = 0;
+    let n = 0;
+    for (let j = Math.max(0, i - window); j <= Math.min(points.length - 1, i + window); j++) {
+      const e = points[j].ele;
+      if (e != null && points[j].seg === points[i].seg) {
+        sum += e;
+        n++;
+      }
+    }
+    return n ? sum / n : null;
+  });
+}
+
+export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: number | null): TourStats {
+  const points = usablePoints(raw);
+  const eles = smoothElevation(points);
+  let distance = 0;
+  let movingTime = 0;
+  let ascent = 0;
+  let descent = 0;
+  let maxSpeed = 0;
+  let minEle: number | null = null;
+  let maxEle: number | null = null;
+  let refEle: number | null = null;
+
+  for (let i = 0; i < points.length; i++) {
+    const e = eles[i];
+    if (e != null) {
+      minEle = minEle == null ? e : Math.min(minEle, e);
+      maxEle = maxEle == null ? e : Math.max(maxEle, e);
+      if (refEle == null) refEle = e;
+      else if (e - refEle >= ELE_THRESHOLD) {
+        ascent += e - refEle;
+        refEle = e;
+      } else if (refEle - e >= ELE_THRESHOLD) {
+        descent += refEle - e;
+        refEle = e;
+      }
+    }
+    if (i === 0) continue;
+    const a = points[i - 1];
+    const b = points[i];
+    if (a.seg !== b.seg) continue; // keine Verbindung über eine Pause hinweg
+    const d = haversine(a.lat, a.lon, b.lat, b.lon);
+    const dt = (b.t - a.t) / 1000;
+    distance += d;
+    if (dt > 0 && dt <= MAX_GAP && d / dt >= MOVING_SPEED) movingTime += dt;
+    const s = b.speed != null && b.speed >= 0 ? b.speed : dt > 0 ? d / dt : 0;
+    if (s < 60) maxSpeed = Math.max(maxSpeed, s);
+  }
+
+  const last = points[points.length - 1];
+  const end = endedAt ?? Date.now();
+  return {
+    distance,
+    totalTime: Math.max(0, (end - startedAt) / 1000),
+    movingTime,
+    ascent,
+    descent,
+    minEle,
+    maxEle,
+    currentEle: last ? (eles[eles.length - 1] ?? last.ele) : null,
+    avgSpeed: movingTime > 0 ? distance / movingTime : 0,
+    maxSpeed,
+    currentSpeed: last?.speed != null && last.speed >= 0 ? last.speed : null,
+  };
+}
+
+/** Höhen- und Geschwindigkeitsprofil über die Distanz */
+export function buildProfile(raw: TrackPoint[]): ProfilePoint[] {
+  const points = usablePoints(raw);
+  const eles = smoothElevation(points);
+  const out: ProfilePoint[] = [];
+  let d = 0;
+  for (let i = 0; i < points.length; i++) {
+    let speed: number | null = null;
+    if (i > 0 && points[i - 1].seg === points[i].seg) {
+      const step = haversine(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon);
+      d += step;
+      // Geschwindigkeit über ein Fenster von ±3 Punkten glätten
+      const a = points[Math.max(0, i - 3)];
+      const b = points[Math.min(points.length - 1, i + 3)];
+      const dt = (b.t - a.t) / 1000;
+      if (a.seg === b.seg && dt > 0) {
+        let dist = 0;
+        for (let j = Math.max(1, i - 2); j <= Math.min(points.length - 1, i + 3); j++) {
+          dist += haversine(points[j - 1].lat, points[j - 1].lon, points[j].lat, points[j].lon);
+        }
+        speed = dist / dt;
+      }
+    }
+    out.push({ d, ele: eles[i], speed });
+  }
+  return out;
+}
+
+export function toLineString(raw: TrackPoint[]): GeoJSON.Feature<GeoJSON.MultiLineString> {
+  const segs = new Map<number, [number, number][]>();
+  for (const p of usablePoints(raw)) {
+    if (!segs.has(p.seg)) segs.set(p.seg, []);
+    segs.get(p.seg)!.push([p.lon, p.lat]);
+  }
+  return {
+    type: 'Feature',
+    properties: {},
+    geometry: { type: 'MultiLineString', coordinates: [...segs.values()].filter((c) => c.length > 1) },
+  };
+}
+
+export function bounds(raw: TrackPoint[]): [number, number, number, number] | null {
+  const pts = usablePoints(raw);
+  if (!pts.length) return null;
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const p of pts) {
+    w = Math.min(w, p.lon); e = Math.max(e, p.lon);
+    s = Math.min(s, p.lat); n = Math.max(n, p.lat);
+  }
+  return [w, s, e, n];
+}
