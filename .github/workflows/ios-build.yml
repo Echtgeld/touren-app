@@ -19,6 +19,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Neueste Xcode-Version wählen
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Verwende $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -40,7 +48,6 @@ jobs:
           WORKSPACE=$(ls -d ios/*.xcworkspace | head -1)
           SCHEME=$(basename "$WORKSPACE" .xcworkspace)
           echo "Workspace: $WORKSPACE, Scheme: $SCHEME"
-          set -o pipefail
           xcodebuild \
             -workspace "$WORKSPACE" \
             -scheme "$SCHEME" \
@@ -51,7 +58,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build | tail -n 200
+            build > xcodebuild.log 2>&1 || { grep -nE 'error:|error |fatal|BUILD FAILED' xcodebuild.log | head -80; tail -n 80 xcodebuild.log; exit 1; }
 
       - name: In .ipa verpacken
         run: |
@@ -66,3 +73,11 @@ jobs:
           name: Touren-iPhone-App
           path: Touren.ipa
           retention-days: 30
+
+      - name: Bau-Protokoll sichern (nur bei Fehler)
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: xcodebuild-log
+          path: xcodebuild.log
+          retention-days: 7
