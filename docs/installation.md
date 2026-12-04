@@ -16,8 +16,7 @@ Schritt 1 bis 3 machst du nur einmal.
 
 1. iPhone per USB an den PC anschließen, entsperren und bei „Diesem Computer vertrauen?“ auf **Vertrauen** tippen.
 2. iTunes einmal öffnen, damit das iPhone erkannt wird.
-3. **Entwicklermodus** einschalten: *Einstellungen → Datenschutz & Sicherheit → Entwicklermodus* → an. Das iPhone startet neu, danach „Einschalten“ bestätigen.
-   (Der Schalter taucht manchmal erst auf, nachdem du in Schritt 3 einmal versucht hast, die App zu installieren.)
+3. Den **Entwicklermodus** schaltest du erst später ein (siehe Schritt 5). Der Schalter erscheint erst, nachdem Sideloadly einmal eine App aufgespielt hat.
 
 ## 3. App herunterladen
 
@@ -36,9 +35,10 @@ Schritt 1 bis 3 machst du nur einmal.
 
 ## 5. App freigeben (einmalig)
 
-1. Auf dem iPhone: *Einstellungen → Allgemein → VPN & Geräteverwaltung*.
-2. Unter „Entwickler-App“ deine E-Mail antippen → **Vertrauen**.
-3. Jetzt die App **Touren** öffnen und den Standortzugriff erlauben.
+1. **Entwicklermodus** einschalten: *Einstellungen → Datenschutz & Sicherheit* → ganz unten unter „Sicherheit“ → **Entwicklermodus** → an. Das iPhone startet neu, danach „Einschalten“ bestätigen und den Code eingeben.
+2. Auf dem iPhone: *Einstellungen → Allgemein → VPN & Geräteverwaltung*.
+3. Unter „Entwickler-App“ deine E-Mail antippen → **Vertrauen**.
+4. Jetzt die App **Touren** öffnen und den Standortzugriff erlauben.
 
 ## Alle 7 Tage: App erneuern
 
