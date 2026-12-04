@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build-ios:
-    runs-on: macos-15-intel
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -42,25 +42,6 @@ jobs:
 
       - name: CocoaPods installieren
         run: cd ios && pod install
-
-      - name: Swift-6-Prüfung für Expo-Module lockern (Xcode 26.3)
-        run: |
-          # ExpoModulesJSI wird per eigenem Swift-Paket gebaut: dort Swift-5-Modus setzen.
-          sed -i '' 's/swiftLanguageModes: \[\.v6\]/swiftLanguageModes: [.v5]/' node_modules/expo-modules-jsi/apple/Package.swift
-          grep -n "swiftLanguageModes" node_modules/expo-modules-jsi/apple/Package.swift
-          ruby -e '
-            require "xcodeproj"
-            proj = Xcodeproj::Project.open("ios/Pods/Pods.xcodeproj")
-            proj.targets.each do |t|
-              next unless t.name.start_with?("Expo")
-              t.build_configurations.each do |c|
-                c.build_settings["SWIFT_VERSION"] = "5.0"
-                c.build_settings["SWIFT_STRICT_CONCURRENCY"] = "minimal"
-              end
-              puts "Angepasst: #{t.name}"
-            end
-            proj.save
-          '
 
       - name: App bauen (ohne Signatur)
         run: |
