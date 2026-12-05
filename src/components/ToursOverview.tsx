@@ -227,8 +227,8 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                     onPress={() => setSheet('col')}
                   />
                 )}
-                <Chip label="Sortieren" icon={<ArrowDownUp size={16} color={c.text} />} onPress={() => setSheet('sort')} />
-                <Chip label="Importieren" icon={<CloudUpload size={16} color={c.text} />} onPress={onImport} />
+                <Chip label="Sortieren" icon={<ArrowDownUp size={15} color={c.text} />} onPress={() => setSheet('sort')} />
+                <Chip label="Importieren" icon={<CloudUpload size={15} color={c.text} />} onPress={onImport} />
               </View>
             </View>
           }
@@ -403,8 +403,10 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
     return (
       <Pressable onPress={onPress} style={[styles.chip, { backgroundColor: active ? c.accentSoft : c.surface2 }]}>
         {icon}
-        <Text style={{ fontSize: 15, fontWeight: '600', color: active ? c.accentText : c.text }}>{label}</Text>
-        {!icon && <ChevronDown size={16} color={active ? c.accentText : c.muted} />}
+        <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: '600', color: active ? c.accentText : c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          {label}
+        </Text>
+        {!icon && <ChevronDown size={14} color={active ? c.accentText : c.muted} />}
       </Pressable>
     );
   }
@@ -412,8 +414,9 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
 
 const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.m, paddingHorizontal: 14 },
-  chips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill },
+  // alle Knöpfe in einer Reihe, sie teilen sich die Breite
+  chips: { flexDirection: 'row', gap: 6 },
+  chip: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 9, paddingHorizontal: 8, borderRadius: radius.pill },
   row: { flexDirection: 'row', gap: 14, paddingVertical: 10, alignItems: 'center' },
   badge: { position: 'absolute', top: 4, left: 4, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 18, fontWeight: '700' },
