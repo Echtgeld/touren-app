@@ -277,7 +277,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
             return (
               <Pressable style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]} onPress={() => router.push(`/tour/${item.id}`)}>
                 <View>
-                  <RouteThumb line={item.line} />
+                  <RouteThumb line={item.line} id={item.id} />
                   <View style={[styles.badge, { backgroundColor: c.surface }]}>
                     <Icon size={14} color={c.text} />
                   </View>
@@ -388,7 +388,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                   const Icon = iconFor(sportById[item.sport]?.icon);
                   return (
                     <Pressable onPress={() => router.push(`/tour/${item.id}`)} style={[styles.card, { backgroundColor: c.surface }, shadow]}>
-                      <RouteThumb line={item.line} size={64} />
+                      <RouteThumb line={item.line} size={64} id={item.id} />
                       <View style={{ flex: 1, gap: 2 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                           <Icon size={14} color={c.muted} />
