@@ -23,7 +23,7 @@ export type TourStats = {
 };
 
 /** Punkt für Profile: x = zurückgelegte Distanz in m */
-export type ProfilePoint = { d: number; ele: number | null; speed: number | null };
+export type ProfilePoint = { d: number; ele: number | null; speed: number | null; lat: number; lon: number; t: number };
 
 const R = 6371000;
 const MAX_ACCURACY = 35; // ungenauere Punkte ignorieren (m)
@@ -136,7 +136,7 @@ export function buildProfile(raw: TrackPoint[]): ProfilePoint[] {
         speed = dist / dt;
       }
     }
-    out.push({ d, ele: eles[i], speed });
+    out.push({ d, ele: eles[i], speed, lat: points[i].lat, lon: points[i].lon, t: points[i].t });
   }
   return out;
 }
@@ -179,3 +179,18 @@ export function simplifyLine(raw: TrackPoint[], maxPoints = 300): [number, numbe
 }
 
 const round = (x: number) => Math.round(x * 1e5) / 1e5;
+
+/** Steigung in % rund um Punkt i (über ca. ±40 m gemittelt) */
+export function gradeAt(profile: ProfilePoint[], i: number): number | null {
+  const p = profile[i];
+  if (!p || p.ele == null) return null;
+  let a = i;
+  let b = i;
+  while (a > 0 && p.d - profile[a - 1].d <= 40) a--;
+  while (b < profile.length - 1 && profile[b + 1].d - p.d <= 40) b++;
+  const ea = profile[a].ele;
+  const eb = profile[b].ele;
+  const dist = profile[b].d - profile[a].d;
+  if (ea == null || eb == null || dist < 10) return null;
+  return ((eb - ea) / dist) * 100;
+}

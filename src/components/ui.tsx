@@ -80,10 +80,37 @@ export function StatTiles({ stats, columns = 2 }: { stats: Stat[]; columns?: 2 |
           key={s.label}
           style={[styles.tile, { flexBasis: columns === 3 ? '30%' : '46%', backgroundColor: c.surface, borderColor: c.line }]}
         >
-          <Text style={[styles.tileNum, { color: c.text, fontSize: columns === 3 ? 20 : 26 }]} numberOfLines={1} adjustsFontSizeToFit>
+          <Text style={[styles.tileNum, { color: c.text, fontSize: columns === 3 ? 20 : 26 }]} numberOfLines={1}>
             {s.value}
           </Text>
           <Text style={{ color: c.muted, fontSize: 13 }}>{s.label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export type Value = { label: string; value: string };
+
+/** Werte in gleichmäßigen Spalten, alle in derselben Schriftgröße */
+export function ValueGrid({ items, columns = 3 }: { items: Value[]; columns?: number }) {
+  const c = useColors();
+  const rows: Value[][] = [];
+  for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
+  return (
+    <View style={{ gap: 14 }}>
+      {rows.map((row, r) => (
+        <View key={r} style={{ flexDirection: 'row' }}>
+          {Array.from({ length: columns }, (_, k) => row[k]).map((v, k) => (
+            <View key={k} style={{ flex: 1, gap: 2 }}>
+              {v && (
+                <>
+                  <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1}>{v.value}</Text>
+                  <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{v.label}</Text>
+                </>
+              )}
+            </View>
+          ))}
         </View>
       ))}
     </View>

@@ -1,6 +1,6 @@
 import { Camera, Map } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Check, Navigation, Pencil, Share2, Star, Trash, X } from 'lucide-react-native';
+import { Check, Maximize2, Navigation, Pencil, Share2, Star, Trash, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { MapTypeButton } from '@/components/MapTypeButton';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
-import { Button, Card, StatTiles } from '@/components/ui';
+import { Button, Card, ValueGrid } from '@/components/ui';
 import { deleteTour, getPoints, getSport, getTour, listSports, setSetting, updateTourInfo } from '@/lib/db';
 import { dateLong, duration, km, kmh, meters, time } from '@/lib/format';
 import { bounds, buildProfile, toLineString } from '@/lib/geo';
@@ -53,6 +53,20 @@ export default function TourDetail() {
   function onFollow() {
     setSetting('guideTour', String(tourId));
     router.navigate('/');
+  }
+
+  function openProfile(art: string, i?: number) {
+    router.push({ pathname: '/verlauf', params: { id: String(tourId), art, ...(i != null ? { i: String(i) } : {}) } });
+  }
+
+  function ChartHead({ title, art }: { title: string; art: string }) {
+    return (
+      <Pressable onPress={() => openProfile(art)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }}>{title}</Text>
+        <Text style={{ fontSize: 14, color: c.accentText, fontWeight: '600' }}>Mit Karte</Text>
+        <Maximize2 size={16} color={c.accentText} />
+      </Pressable>
+    );
   }
 
   function save() {
@@ -119,30 +133,52 @@ export default function TourDetail() {
             <Button style={{ flex: 1 }} variant="secondary" icon={Share2} title="GPX" onPress={() => shareTourGpx(tourId)} />
           </View>
 
-          <StatTiles
-            columns={3}
-            stats={[
-              { label: 'Distanz', value: km(tour.distance) },
-              { label: 'Bewegungszeit', value: duration(tour.moving_time) },
-              { label: 'Gesamtzeit', value: duration(tour.total_time) },
-              { label: 'Ø Geschwindigkeit', value: kmh(tour.avg_speed) },
-              { label: 'Max. Geschwindigkeit', value: kmh(tour.max_speed) },
-              { label: 'Pausen', value: duration(Math.max(0, tour.total_time - tour.moving_time)) },
-              { label: 'Aufstieg', value: meters(tour.ascent) },
-              { label: 'Abstieg', value: meters(tour.descent) },
-              { label: 'Höchster Punkt', value: meters(tour.max_ele) },
-              { label: 'Tiefster Punkt', value: meters(tour.min_ele) },
-            ]}
-          />
+          <Card>
+            <ValueGrid
+              items={[
+                { label: 'Distanz', value: km(tour.distance) },
+                { label: 'Bewegungszeit', value: duration(tour.moving_time) },
+                { label: 'Gesamtzeit', value: duration(tour.total_time) },
+              ]}
+            />
+          </Card>
 
-          <Card style={{ gap: 20 }}>
-            <ProfileChart title="Höhenprofil" unit="m" color={c.accent} data={profile.map((p) => ({ x: p.d, y: p.ele }))} />
+          <Card style={{ gap: 14 }}>
+            <ChartHead title="Höhenprofil" art="hoehe" />
             <ProfileChart
-              title="Geschwindigkeitsprofil"
+              unit="m"
+              color={c.accent}
+              data={profile.map((p) => ({ x: p.d, y: p.ele }))}
+              onTap={(i) => openProfile('hoehe', i)}
+            />
+            <ValueGrid
+              columns={2}
+              items={[
+                { label: 'Aufstieg', value: meters(tour.ascent) },
+                { label: 'Abstieg', value: meters(tour.descent) },
+                { label: 'Höchster Punkt', value: meters(tour.max_ele) },
+                { label: 'Tiefster Punkt', value: meters(tour.min_ele) },
+              ]}
+            />
+          </Card>
+
+          <Card style={{ gap: 14 }}>
+            <ChartHead title="Geschwindigkeit" art="tempo" />
+            <ProfileChart
               unit="km/h"
               color={c.route}
               minRange={5}
               data={profile.map((p) => ({ x: p.d, y: p.speed == null ? null : p.speed * 3.6 }))}
+              onTap={(i) => openProfile('tempo', i)}
+            />
+            <ValueGrid
+              columns={2}
+              items={[
+                { label: 'Ø Geschwindigkeit', value: kmh(tour.avg_speed) },
+                { label: 'Max. Geschwindigkeit', value: kmh(tour.max_speed) },
+                { label: 'Bewegungszeit', value: duration(tour.moving_time) },
+                { label: 'Pausen', value: duration(Math.max(0, tour.total_time - tour.moving_time)) },
+              ]}
             />
           </Card>
         </View>

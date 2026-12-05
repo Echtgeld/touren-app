@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { Avatar, AVATARS } from '@/components/Avatar';
 import { ToursOverview } from '@/components/ToursOverview';
 import { getSetting, listTours, type Tour } from '@/lib/db';
 import { duration, km, meters } from '@/lib/format';
@@ -11,10 +12,12 @@ export default function ProfileScreen() {
   const c = useColors();
   const [tours, setTours] = useState<Tour[]>([]);
   const [name, setName] = useState('');
+  const [avatar, setAvatar] = useState(AVATARS[0]);
 
   const refresh = useCallback(() => {
     setTours(listTours());
     setName(getSetting('profileName') ?? '');
+    setAvatar(getSetting('profileAvatar') ?? AVATARS[0]);
   }, []);
   useFocusEffect(refresh);
 
@@ -29,19 +32,10 @@ export default function ProfileScreen() {
     };
   }, [tours]);
 
-  const initials = (name || 'Ich')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('');
-
   const header = (
     <View style={{ gap: 16, marginBottom: 8 }}>
       <View style={styles.top}>
-        <View style={[styles.avatar, { backgroundColor: c.accent }]}>
-          <Text style={{ color: c.onAccent, fontSize: 26, fontWeight: '800' }}>{initials}</Text>
-        </View>
+        <Avatar emoji={avatar} size={64} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }} numberOfLines={1}>{name || 'Mein Profil'}</Text>
           {totals.since && <Text style={{ fontSize: 14, color: c.muted }}>Unterwegs seit {totals.since}</Text>}
@@ -62,7 +56,7 @@ export default function ProfileScreen() {
   function Total({ label, value }: { label: string; value: string }) {
     return (
       <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-        <Text style={{ fontSize: 16, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+        <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }} numberOfLines={1}>{value}</Text>
         <Text style={{ fontSize: 12, color: c.muted }}>{label}</Text>
       </View>
     );
@@ -71,6 +65,5 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  avatar: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   totals: { flexDirection: 'row', paddingVertical: 14, paddingHorizontal: 6, borderRadius: radius.card },
 });

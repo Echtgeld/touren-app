@@ -1,41 +1,44 @@
 import { useState } from 'react';
-import { type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
-import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
+import { type GestureResponderEvent, type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { useColors } from '@/theme/colors';
 
 type Props = {
-  title: string;
-  /** x in Metern, y in der Einheit des Profils */
+  /** x in Metern, y in der Einheit des Profils; Index = Index im Tourprofil */
   data: { x: number; y: number | null }[];
   unit: string;
   color: string;
   decimals?: number;
   minRange?: number;
+  height?: number;
+  /** gewählter Index (Cursor) */
+  cursor?: number | null;
+  /** Cursor per Tippen/Ziehen bewegen */
+  onCursor?: (index: number) => void;
+  /** Nur Tippen (z. B. um die große Ansicht zu öffnen), liefert den angetippten Index */
+  onTap?: (index: number) => void;
 };
 
-const H = 150;
-const PAD = { left: 40, right: 8, top: 10, bottom: 22 };
+const PAD = { left: 50, right: 12, top: 12, bottom: 24 };
 
-export function ProfileChart({ title, data, unit, color, decimals = 0, minRange = 10 }: Props) {
+export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap }: Props) {
   const colors = useColors();
   const [w, setW] = useState(0);
-  const pts = data.filter((p): p is { x: number; y: number } => p.y != null && Number.isFinite(p.y));
+  const H = height;
+  const valid = data
+    .map((p, i) => ({ x: p.x, y: p.y, i }))
+    .filter((p): p is { x: number; y: number; i: number } => p.y != null && Number.isFinite(p.y));
 
   const onLayout = (e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width);
 
-  if (pts.length < 2) {
-    return (
-      <View style={styles.box}>
-        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-        <Text style={[styles.empty, { color: colors.muted }]}>Noch nicht genug Daten</Text>
-      </View>
-    );
+  if (valid.length < 2) {
+    return <Text style={[styles.empty, { color: colors.muted }]}>Noch nicht genug Daten</Text>;
   }
 
-  const maxX = pts[pts.length - 1].x || 1;
-  let minY = Math.min(...pts.map((p) => p.y));
-  let maxY = Math.max(...pts.map((p) => p.y));
+  const maxX = data[data.length - 1].x || 1;
+  let minY = Math.min(...valid.map((p) => p.y));
+  let maxY = Math.max(...valid.map((p) => p.y));
   if (maxY - minY < minRange) {
     const mid = (maxY + minY) / 2;
     minY = mid - minRange / 2;
@@ -48,42 +51,80 @@ export function ProfileChart({ title, data, unit, color, decimals = 0, minRange 
   const sy = (y: number) => PAD.top + (1 - (y - minY) / (maxY - minY)) * ih;
 
   // Auf höchstens ~300 Punkte ausdünnen
-  const step = Math.max(1, Math.floor(pts.length / 300));
-  const thin = pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
-  const line = thin.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
+  const step = Math.max(1, Math.floor(valid.length / 300));
+  const thin = valid.filter((_, k) => k % step === 0 || k === valid.length - 1);
+  const line = thin.map((p, k) => `${k ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
   const area = `${line} L${sx(thin[thin.length - 1].x).toFixed(1)},${PAD.top + ih} L${sx(thin[0].x).toFixed(1)},${PAD.top + ih} Z`;
   const fmt = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: decimals });
   const ticksY = [minY, (minY + maxY) / 2, maxY];
+  const ticksX = [0, 0.25, 0.5, 0.75, 1];
+
+  // Index des Punktes, der der angetippten x-Position am nächsten liegt
+  function indexAt(px: number) {
+    const target = ((Math.min(Math.max(px, PAD.left), PAD.left + iw) - PAD.left) / iw) * maxX;
+    let lo = 0;
+    let hi = valid.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (valid[mid].x < target) lo = mid;
+      else hi = mid;
+    }
+    return Math.abs(valid[lo].x - target) <= Math.abs(valid[hi].x - target) ? valid[lo].i : valid[hi].i;
+  }
+
+  const move = (e: GestureResponderEvent) => onCursor?.(indexAt(e.nativeEvent.locationX));
+
+  const cur = cursor != null ? data[cursor] : null;
 
   return (
-    <View style={styles.box} onLayout={onLayout}>
-      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+    <View
+      onLayout={onLayout}
+      style={{ height: H }}
+      onStartShouldSetResponder={() => !!(onCursor || onTap)}
+      onMoveShouldSetResponder={() => !!onCursor}
+      onResponderTerminationRequest={() => !onCursor}
+      onResponderGrant={move}
+      onResponderMove={move}
+      onResponderRelease={(e) => onTap?.(indexAt(e.nativeEvent.locationX))}
+    >
       {w > 0 && (
-        <Svg width={w} height={H}>
+        <Svg width={w} height={H} pointerEvents="none">
           {ticksY.map((t) => (
-            <Line key={`g${t}`} x1={PAD.left} x2={w - PAD.right} y1={sy(t)} y2={sy(t)} stroke={colors.line} strokeWidth={1} />
+            <Line key={`g${t}`} x1={PAD.left} x2={w - PAD.right} y1={sy(t)} y2={sy(t)} stroke={colors.line} strokeWidth={1} strokeDasharray="3 4" />
           ))}
-          <Path d={area} fill={color} fillOpacity={0.18} />
-          <Path d={line} stroke={color} strokeWidth={2} fill="none" />
+          <Path d={area} fill={color} fillOpacity={0.22} />
+          <Path d={line} stroke={color} strokeWidth={2.5} fill="none" />
           {ticksY.map((t) => (
-            <SvgText key={`t${t}`} x={PAD.left - 6} y={sy(t) + 4} fontSize={10} fill={colors.muted} textAnchor="end">
-              {fmt(t)}
+            <SvgText key={`t${t}`} x={PAD.left - 6} y={sy(t) + 4} fontSize={11} fill={colors.muted} textAnchor="end">
+              {`${fmt(t)} ${unit === 'km/h' ? '' : unit}`.trim()}
             </SvgText>
           ))}
-          <SvgText x={PAD.left} y={H - 6} fontSize={10} fill={colors.muted}>0 km</SvgText>
-          <SvgText x={w - PAD.right} y={H - 6} fontSize={10} fill={colors.muted} textAnchor="end">
-            {(maxX / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km
-          </SvgText>
+          {ticksX.map((f, k) => (
+            <SvgText
+              key={`x${f}`}
+              x={PAD.left + f * iw}
+              y={H - 6}
+              fontSize={11}
+              fill={colors.muted}
+              textAnchor={k === 0 ? 'start' : k === ticksX.length - 1 ? 'end' : 'middle'}
+            >
+              {`${((f * maxX) / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km`}
+            </SvgText>
+          ))}
+          {cur && (
+            <>
+              <Line x1={sx(cur.x)} x2={sx(cur.x)} y1={PAD.top - 8} y2={PAD.top + ih} stroke={colors.text} strokeWidth={1.5} />
+              {cur.y != null && <Circle cx={sx(cur.x)} cy={sy(cur.y)} r={6} fill={color} stroke="#ffffff" strokeWidth={2} />}
+            </>
+          )}
         </Svg>
       )}
-      <Text style={[styles.unit, { color: colors.muted }]}>{unit}</Text>
+      {unit === 'km/h' && <Text style={[styles.unit, { color: colors.muted }]}>km/h</Text>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 6 },
-  title: { fontSize: 16, fontWeight: '700' },
   empty: { fontSize: 14, paddingVertical: 20 },
-  unit: { position: 'absolute', top: 2, right: 8, fontSize: 12 },
+  unit: { position: 'absolute', top: -4, left: 0, fontSize: 11 },
 });

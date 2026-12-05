@@ -1,10 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ArchiveRestore, Check, ChevronRight, Download, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, ShieldCheck, Trash, User, X } from 'lucide-react-native';
+import { ArchiveRestore, Check, Download, Dumbbell, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, ShieldCheck, Trash, X } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, SectionTitle } from '@/components/ui';
+import { Avatar, AVATARS } from '@/components/Avatar';
+import { Section } from '@/components/Section';
+import { Button } from '@/components/ui';
 import { exportBackup, importBackup } from '@/lib/backup';
 import { addSport, getSetting, hideSport, listSports, setSetting, type Sport, updateSport } from '@/lib/db';
 import { placeNamesEnabled, setPlaceNamesEnabled } from '@/lib/places';
@@ -22,6 +24,7 @@ export default function SettingsScreen() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [places, setPlaces] = useState(placeNamesEnabled());
   const [profileName, setProfileName] = useState(getSetting('profileName') ?? '');
+  const [avatar, setAvatar] = useState(getSetting('profileAvatar') ?? AVATARS[0]);
 
   async function onRestore() {
     try {
@@ -64,9 +67,12 @@ export default function SettingsScreen() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }}>
-      <Card style={{ gap: 10 }}>
-        <SectionTitle icon={User}>Profil</SectionTitle>
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}>
+      <Section
+        lead={<Avatar emoji={avatar} size={44} />}
+        title={profileName || 'Mein Profil'}
+        hint="Name und Profilbild ändern."
+      >
         <TextInput
           value={profileName}
           onChangeText={(v) => {
@@ -77,11 +83,24 @@ export default function SettingsScreen() {
           placeholderTextColor={c.muted}
           style={[styles.input, { backgroundColor: c.surface2, color: c.text }]}
         />
-        <Text style={{ fontSize: 14, color: c.muted }}>Wird nur oben im Profil angezeigt und bleibt auf dem iPhone.</Text>
-      </Card>
+        <Text style={[styles.label, { color: c.text }]}>Profilbild</Text>
+        <View style={styles.iconGrid}>
+          {AVATARS.map((e) => (
+            <Pressable
+              key={e}
+              onPress={() => {
+                setAvatar(e);
+                setSetting('profileAvatar', e);
+              }}
+              style={[styles.iconPick, { backgroundColor: e === avatar ? c.accent : c.surface2 }]}
+            >
+              <Text style={{ fontSize: 28 }}>{e}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Section>
 
-      <Card style={{ gap: 6 }}>
-        <SectionTitle>Sportarten</SectionTitle>
+      <Section icon={Dumbbell} title="Sportarten" count={sports.length} hint="Sportarten anlegen, umbenennen oder entfernen.">
         {sports.map((s) => {
           const Icon = iconFor(s.icon);
           return (
@@ -106,38 +125,30 @@ export default function SettingsScreen() {
           title="Sportart hinzufügen"
           onPress={() => setDraft({ id: null, name: '', icon: 'walk' })}
         />
-      </Card>
+      </Section>
 
-      <Card style={{ gap: 10 }}>
-        <SectionTitle icon={MapIcon}>Kartentyp</SectionTitle>
+      <Section icon={MapIcon} title="Karten" hint={`Kartentyp: ${mapType.label}. Offline-Karten laden.`}>
         <View style={styles.chips}>
           {MAP_TYPES.map((m) => {
             const on = m.id === mapType.id;
             return (
-              <Pressable
-                key={m.id}
-                onPress={() => setMapType(m.id)}
-                style={[styles.chip, { backgroundColor: on ? c.accent : c.surface2 }]}
-              >
+              <Pressable key={m.id} onPress={() => setMapType(m.id)} style={[styles.chip, { backgroundColor: on ? c.accent : c.surface2 }]}>
                 <Text style={{ fontSize: 15, fontWeight: '600', color: on ? c.onAccent : c.text }}>{m.label}</Text>
               </Pressable>
             );
           })}
         </View>
-      </Card>
+        <Button variant="secondary" icon={HardDriveDownload} title="Offline-Karten verwalten" onPress={() => router.push('/offline')} />
+      </Section>
 
-      <Pressable onPress={() => router.push('/offline')}>
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <HardDriveDownload size={20} color={c.accent} />
-          <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.text }}>Offline-Karten</Text>
-          <ChevronRight size={20} color={c.muted} />
-        </Card>
-      </Pressable>
-
-      <Card style={{ gap: 10 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <MapPin size={20} color={c.accent} />
-          <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.text }}>Ortsnamen anzeigen</Text>
+      <Section icon={MapPin} title="Ortsnamen" hint={places ? 'An: Ort am Start jeder Tour.' : 'Aus.'}>
+        <View style={styles.settingRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>Ortsnamen anzeigen</Text>
+            <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
+              Ermittelt den Ort am Start jeder Tour über Apples Kartendienst. Dafür wird nur der Startpunkt an Apple gesendet.
+            </Text>
+          </View>
           <Switch
             value={places}
             trackColor={{ true: c.accent }}
@@ -147,33 +158,24 @@ export default function SettingsScreen() {
             }}
           />
         </View>
-        <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
-          Ermittelt den Ort am Start jeder Tour über Apples Kartendienst. Dafür wird nur der Startpunkt an Apple gesendet.
-        </Text>
-      </Card>
+      </Section>
 
-      <Card style={{ gap: 10 }}>
-        <SectionTitle icon={ShieldCheck}>Sicherung</SectionTitle>
+      <Section icon={ShieldCheck} title="Sicherung" hint="Alle Touren in einer Datei sichern oder zurückholen.">
         <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
           Speichert alle Touren in einer Datei, z. B. in „Dateien“, auf dem PC oder per AirDrop. Damit kannst du alles auf
           ein neues iPhone übernehmen.
         </Text>
         <Button variant="secondary" icon={Download} title="Sicherung erstellen" onPress={() => exportBackup().catch((e) => Alert.alert('Fehler', String(e)))} />
         <Button variant="secondary" icon={ArchiveRestore} title="Aus Sicherung wiederherstellen" onPress={onRestore} />
-      </Card>
+      </Section>
 
-      <Card style={{ gap: 8 }}>
-        <SectionTitle>Deine Daten</SectionTitle>
+      <Section icon={Info} title="Deine Daten" hint="Alles bleibt auf diesem iPhone.">
         <Text style={{ fontSize: 15, color: c.muted, lineHeight: 21 }}>
           Alle Touren liegen nur auf diesem iPhone. Es gibt kein Konto und keinen Server. Löschst du die App, sind auch die
-          Touren weg.
+          Touren weg. Mach deshalb ab und zu eine Sicherung.
         </Text>
-      </Card>
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
-        <Info size={14} color={c.muted} />
-        <Text style={{ fontSize: 13, color: c.muted }}>Touren · Kartendaten © OpenStreetMap-Mitwirkende</Text>
-      </View>
+        <Text style={{ fontSize: 13, color: c.muted }}>Kartendaten © OpenStreetMap-Mitwirkende</Text>
+      </Section>
 
       <Modal visible={draft != null} transparent animationType="slide" onRequestClose={() => setDraft(null)}>
         <Pressable style={styles.backdrop} onPress={() => setDraft(null)} />
@@ -221,6 +223,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   iconCircle: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   iconBtn: { padding: 6 },
+  settingRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
