@@ -29,6 +29,7 @@ const R = 6371000;
 const MAX_ACCURACY = 35; // ungenauere Punkte ignorieren (m)
 const MOVING_SPEED = 0.6; // ab hier gilt man als "in Bewegung" (m/s ≈ 2 km/h)
 const MAX_GAP = 60; // längere Lücken zählen nicht als Bewegung (s)
+const MAX_GAP_SPEED = 15; // schneller über eine Lücke = GPS-Sprung, nicht zählen (m/s)
 const ELE_THRESHOLD = 4; // Höhenänderung ab der gezählt wird (m), filtert GPS-Rauschen
 
 export function haversine(aLat: number, aLon: number, bLat: number, bLon: number) {
@@ -92,6 +93,9 @@ export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: num
     const dt = (b.t - a.t) / 1000;
     distance += d;
     if (dt > 0 && dt <= MAX_GAP && d / dt >= MOVING_SPEED) movingTime += dt;
+    // Längere Lücke, in der man aber eindeutig weitergekommen ist (z. B. fehlende GPS-Punkte):
+    // zählt als Bewegung, sonst wird die Bewegungszeit viel zu kurz.
+    else if (dt > MAX_GAP && d / dt >= MOVING_SPEED && d / dt <= MAX_GAP_SPEED) movingTime += dt;
     const s = b.speed != null && b.speed >= 0 ? b.speed : dt > 0 ? d / dt : 0;
     if (s < 60) maxSpeed = Math.max(maxSpeed, s);
   }

@@ -3,7 +3,7 @@ import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { LocateFixed, Navigation, Pause, Play, Square, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapTypeButton } from '@/components/MapTypeButton';
@@ -89,9 +89,24 @@ export default function RecordScreen() {
         }
         return g;
       });
-      refresh();
-      const id = setInterval(refresh, 2000);
-      return () => clearInterval(id);
+      // Nur im Vordergrund aktualisieren: Im Hintergrund (gesperrtes iPhone) darf die App
+      // nicht rechnen oder die Karte zeichnen, sonst beendet iOS sie und es fehlen GPS-Punkte.
+      let id: ReturnType<typeof setInterval> | null = null;
+      const start = () => {
+        if (id) return;
+        refresh();
+        id = setInterval(refresh, 2000);
+      };
+      const stop = () => {
+        if (id) clearInterval(id);
+        id = null;
+      };
+      if (AppState.currentState === 'active') start();
+      const sub = AppState.addEventListener('change', (st) => (st === 'active' ? start() : stop()));
+      return () => {
+        stop();
+        sub.remove();
+      };
     }, [refresh]),
   );
 

@@ -8,9 +8,10 @@ export const LOCATION_TASK = 'touren-aufzeichnung';
 // Muss auf oberster Ebene definiert sein, damit iOS die App im Hintergrund damit wecken kann.
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(LOCATION_TASK, async ({ data, error }) => {
   if (error || !data) return;
-  const state = getRecordingState();
-  if (!state || state.paused) return;
-  addPoints(
+  try {
+    const state = getRecordingState();
+    if (!state || state.paused) return;
+    addPoints(
     state.tourId,
     state.seg,
     data.locations.map((l) => ({
@@ -21,7 +22,10 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(LOCATION_TASK, 
       acc: l.coords.accuracy,
       speed: l.coords.speed,
     })),
-  );
+    );
+  } catch (e) {
+    console.warn('Punkte konnten nicht gespeichert werden', e);
+  }
 });
 
 async function startUpdates() {

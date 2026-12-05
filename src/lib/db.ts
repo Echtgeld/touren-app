@@ -188,6 +188,22 @@ export function finishTour(id: number, endedAt: number): TourStats {
   return stats;
 }
 
+const STATS_VERSION = '2';
+
+/** Kennzahlen aller Touren neu berechnen, wenn sich die Berechnung geändert hat */
+export function recomputeStatsIfNeeded() {
+  if (getSetting('statsVersion') === STATS_VERSION) return;
+  const tours = db.getAllSync<{ id: number; started_at: number; ended_at: number }>('SELECT id, started_at, ended_at FROM tours WHERE ended_at IS NOT NULL');
+  for (const t of tours) {
+    const s = computeStats(getPoints(t.id), t.started_at, t.ended_at);
+    db.runSync(
+      'UPDATE tours SET distance = ?, moving_time = ?, ascent = ?, descent = ?, min_ele = ?, max_ele = ?, avg_speed = ?, max_speed = ? WHERE id = ?',
+      s.distance, s.movingTime, s.ascent, s.descent, s.minEle, s.maxEle, s.avgSpeed, s.maxSpeed, t.id,
+    );
+  }
+  setSetting('statsVersion', STATS_VERSION);
+}
+
 /** Komplette Tour auf einmal anlegen (für den Import). Liefert null, wenn es sie schon gibt. */
 export function insertFullTour(name: string, sport: string, points: TrackPoint[], source: string): number | null {
   const startedAt = points[0].t;
