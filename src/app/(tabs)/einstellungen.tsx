@@ -10,6 +10,7 @@ import { Button } from '@/components/ui';
 import { exportBackup, importBackup } from '@/lib/backup';
 import { addSport, getSetting, hideSport, listSports, setSetting, type Sport, updateSport } from '@/lib/db';
 import { GUIDE, SERVICES } from '@/lib/guide';
+import { APP_BUILD_DATE, APP_VERSION } from '@/lib/version';
 import { placeNamesEnabled, setPlaceNamesEnabled } from '@/lib/places';
 import { iconFor, SPORT_ICONS } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
@@ -205,6 +206,13 @@ export default function SettingsScreen() {
         </Text>
         <Text style={{ fontSize: 13, color: c.muted }}>Kartendaten © OpenStreetMap-Mitwirkende</Text>
       </Section>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4 }}>
+        <Info size={14} color={c.muted} />
+        <Text style={{ fontSize: 13, color: c.muted }}>
+          Version {APP_VERSION}{APP_BUILD_DATE ? ` · ${APP_BUILD_DATE}` : ''}
+        </Text>
+      </View>
 
       <Modal visible={draft != null} transparent animationType="slide" onRequestClose={() => setDraft(null)}>
         <Pressable style={styles.backdrop} onPress={() => setDraft(null)} />

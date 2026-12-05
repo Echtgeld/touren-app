@@ -185,16 +185,32 @@ export function simplifyLine(raw: TrackPoint[], maxPoints = 300): [number, numbe
 const round = (x: number) => Math.round(x * 1e5) / 1e5;
 
 /** Steigung in % rund um Punkt i (über ca. ±40 m gemittelt) */
-export function gradeAt(profile: ProfilePoint[], i: number): number | null {
+export function gradeAt(profile: ProfilePoint[], i: number, half = 40): number | null {
   const p = profile[i];
   if (!p || p.ele == null) return null;
   let a = i;
   let b = i;
-  while (a > 0 && p.d - profile[a - 1].d <= 40) a--;
-  while (b < profile.length - 1 && profile[b + 1].d - p.d <= 40) b++;
+  while (a > 0 && p.d - profile[a - 1].d <= half) a--;
+  while (b < profile.length - 1 && profile[b + 1].d - p.d <= half) b++;
   const ea = profile[a].ele;
   const eb = profile[b].ele;
   const dist = profile[b].d - profile[a].d;
-  if (ea == null || eb == null || dist < 10) return null;
+  if (ea == null || eb == null || dist < Math.min(10, half / 2)) return null;
   return ((eb - ea) / dist) * 100;
+}
+
+/** Farben für steile Abschnitte (wie bei Komoot), null = flach */
+export const GRADE_COLORS = [
+  { min: 18, color: '#C92A2A', label: 'über 18 %' },
+  { min: 12, color: '#F76707', label: '12–18 %' },
+  { min: 8, color: '#F2B705', label: '8–12 %' },
+];
+
+export function gradeColors(profile: ProfilePoint[]): (string | null)[] {
+  return profile.map((_, i) => {
+    const g = gradeAt(profile, i, 60);
+    if (g == null) return null;
+    const a = Math.abs(g);
+    return GRADE_COLORS.find((x) => a >= x.min)?.color ?? null;
+  });
 }

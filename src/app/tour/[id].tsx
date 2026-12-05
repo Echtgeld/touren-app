@@ -12,7 +12,7 @@ import { SportPicker } from '@/components/SportPicker';
 import { Button, Card, ValueGrid } from '@/components/ui';
 import { deleteTour, getPoints, getSport, getTour, listSports, setSetting, updateTourInfo } from '@/lib/db';
 import { dateLong, duration, km, kmh, meters, time } from '@/lib/format';
-import { bounds, buildProfile, toLineString } from '@/lib/geo';
+import { bounds, buildProfile, GRADE_COLORS, gradeColors, toLineString } from '@/lib/geo';
 import { shareTourGpx } from '@/lib/importExport';
 import { iconFor } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
@@ -30,6 +30,7 @@ export default function TourDetail() {
   const shape = useMemo(() => toLineString(points), [points]);
   const bbox = useMemo(() => bounds(points), [points]);
   const profile = useMemo(() => buildProfile(points), [points]);
+  const grades = useMemo(() => gradeColors(profile), [profile]);
   const [cur, setCur] = useState<{ art: string; i: number } | null>(null);
   const [edit, setEdit] = useState<{ name: string; notes: string; rating: number | null; sport: string } | null>(null);
 
@@ -69,6 +70,20 @@ export default function TourDetail() {
         <Text style={{ flex: 1, fontSize: 20, fontWeight: '700', color: c.text }}>{title}</Text>
         <ChevronRight size={22} color={c.muted} />
       </Pressable>
+    );
+  }
+
+  function GradeLegend() {
+    return (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+        <Text style={{ fontSize: 13, color: c.muted }}>Steigung</Text>
+        {[...GRADE_COLORS].reverse().map((g) => (
+          <View key={g.color} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: g.color }} />
+            <Text style={{ fontSize: 13, color: c.muted }}>{g.label}</Text>
+          </View>
+        ))}
+      </View>
     );
   }
 
@@ -152,10 +167,12 @@ export default function TourDetail() {
               unit="m"
               color={c.accent}
               data={profile.map((p) => ({ x: p.d, y: p.ele }))}
+              bands={grades}
               cursor={cur?.art === 'hoehe' ? cur.i : null}
               onCursor={(i) => setCur({ art: 'hoehe', i })}
               label={(i) => `${meters(profile[i].ele)} · ${km(profile[i].d)}`}
             />
+            <GradeLegend />
             <ValueGrid
               columns={2}
               items={[

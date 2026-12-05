@@ -12,7 +12,7 @@ import { RouteLayer } from '@/components/RouteLayer';
 import { ValueGrid } from '@/components/ui';
 import { getPoints, getTour } from '@/lib/db';
 import { clock, duration, km, kmh, meters } from '@/lib/format';
-import { bounds, buildProfile, gradeAt, toLineString } from '@/lib/geo';
+import { bounds, buildProfile, GRADE_COLORS, gradeColors, gradeAt, toLineString } from '@/lib/geo';
 import { PROFILE_KINDS } from '@/lib/profiles';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
@@ -29,6 +29,7 @@ export default function ProfileView() {
   const shape = useMemo(() => toLineString(points), [points]);
   const bbox = useMemo(() => bounds(points), [points]);
   const profile = useMemo(() => buildProfile(points), [points]);
+  const grades = useMemo(() => gradeColors(profile), [profile]);
   const [kindIdx, setKindIdx] = useState(Math.max(0, PROFILE_KINDS.findIndex((k) => k.id === params.art)));
   const [cursor, setCursor] = useState<number | null>(params.i != null ? Number(params.i) : null);
   const [pick, setPick] = useState(false);
@@ -113,6 +114,7 @@ export default function ProfileView() {
           minRange={kind.minRange}
           decimals={kind.decimals}
           height={170}
+          bands={kind.id === 'hoehe' ? grades : undefined}
           cursor={cursor}
           onCursor={setCursor}
         />

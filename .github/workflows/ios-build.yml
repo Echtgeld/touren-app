@@ -33,6 +33,12 @@ jobs:
       - name: Abhängigkeiten installieren
         run: npm ci
 
+      - name: Versionsnummer eintragen
+        run: |
+          DATE=$(TZ=Europe/Berlin date +%d.%m.%Y)
+          printf "export const BUILD_NUMBER = %s;\nexport const BUILD_DATE = '%s';\n" "${{ github.run_number }}" "$DATE" > src/buildInfo.ts
+          cat src/buildInfo.ts
+
       - name: Natives iOS-Projekt erzeugen
         run: npx expo prebuild --platform ios --no-install
         env:

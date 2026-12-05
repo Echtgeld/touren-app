@@ -1,7 +1,7 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { LocateFixed, Navigation, Pause, Play, Square, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, LocateFixed, Navigation, Pause, Play, Square, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,6 +39,7 @@ export default function RecordScreen() {
   const [rec, setRec] = useState<RecordingState>(getRecordingState());
   const [stats, setStats] = useState<TourStats | null>(null);
   const [shape, setShape] = useState<GeoJSON.Feature | null>(null);
+  const [compact, setCompact] = useState(false);
   const [follow, setFollow] = useState(true);
   const [page, setPage] = useState(0);
   const [pageWidth, setPageWidth] = useState(0);
@@ -236,9 +237,12 @@ export default function RecordScreen() {
       </View>
 
       <View style={[styles.sheet, { backgroundColor: c.surface }, shadow]}>
-        <View style={[styles.handle, { backgroundColor: c.line }]} />
+        <Pressable hitSlop={12} onPress={() => setCompact((v) => !v)} disabled={!recording} style={{ alignSelf: 'stretch', alignItems: 'center', paddingVertical: 2 }}>
+          <View style={[styles.handle, { backgroundColor: c.line }]} />
+        </Pressable>
         {recording ? (
           <>
+            {!compact && (
             <View onLayout={(e) => setPageWidth(e.nativeEvent.layout.width)}>
               {pageWidth > 0 && (
                 <ScrollView
@@ -268,6 +272,7 @@ export default function RecordScreen() {
                 ))}
               </View>
             </View>
+            )}
 
             <View style={[styles.fixed, { backgroundColor: c.surface2 }]}>
               <View style={styles.timeRow}>
@@ -275,10 +280,13 @@ export default function RecordScreen() {
                   <Text style={[styles.time, { color: c.text }]}>{clock(stats?.movingTime ?? 0)}</Text>
                   <Text style={[styles.label, { color: c.muted, textAlign: 'left' }]}>Bewegungszeit</Text>
                 </View>
-                <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                  <Text style={[styles.time, { color: c.text }]}>{clock(stats?.totalTime ?? 0)}</Text>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={[styles.timeSmall, { color: c.text }]}>{clock(stats?.totalTime ?? 0)}</Text>
                   <Text style={[styles.label, { color: c.muted, textAlign: 'right' }]}>Gesamtzeit</Text>
                 </View>
+                <Pressable onPress={() => setCompact((v) => !v)} style={[styles.collapse, { backgroundColor: c.surface }]} hitSlop={6}>
+                  {compact ? <ChevronUp size={20} color={c.text} /> : <ChevronDown size={20} color={c.text} />}
+                </Pressable>
               </View>
               {rec?.paused && <Text style={{ color: c.danger, fontWeight: '700', textAlign: 'center' }}>Pausiert</Text>}
               <View style={styles.buttons}>
@@ -294,9 +302,11 @@ export default function RecordScreen() {
             </View>
           </>
         ) : (
-          <View style={{ gap: 12, paddingBottom: 4 }}>
-            <SportPicker sports={sports} value={sport} onChange={setSport} />
-            <Button icon={Play} title="Aufzeichnung starten" onPress={onStart} />
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingBottom: 2 }}>
+            <View style={{ flex: 1 }}>
+              <SportPicker sports={sports} value={sport} onChange={setSport} compact />
+            </View>
+            <Button style={{ flex: 1 }} icon={Play} title="Starten" onPress={onStart} />
           </View>
         )}
       </View>
@@ -318,21 +328,23 @@ const styles = StyleSheet.create({
     right: 8,
     bottom: 8,
     borderRadius: radius.l,
-    padding: 16,
-    paddingTop: 8,
-    gap: 12,
+    padding: 12,
+    paddingTop: 6,
+    gap: 8,
   },
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3 },
-  page: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
+  page: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },
   cell: { width: '50%', alignItems: 'center' },
   valueRow: { textAlign: 'center' },
-  value: { fontSize: 34, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-  unit: { fontSize: 17, fontWeight: '500' },
-  label: { fontSize: 14, textAlign: 'center' },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
+  value: { fontSize: 24, fontWeight: '700', letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
+  unit: { fontSize: 14, fontWeight: '500' },
+  label: { fontSize: 12, textAlign: 'center' },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 6 },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  fixed: { borderRadius: radius.card, padding: 14, gap: 10 },
-  timeRow: { flexDirection: 'row', alignItems: 'flex-end' },
-  time: { fontSize: 40, fontWeight: '700', letterSpacing: -1, fontVariant: ['tabular-nums'] },
+  fixed: { borderRadius: radius.card, padding: 12, gap: 8 },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  time: { fontSize: 30, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  timeSmall: { fontSize: 20, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  collapse: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   buttons: { flexDirection: 'row', gap: 10 },
 });

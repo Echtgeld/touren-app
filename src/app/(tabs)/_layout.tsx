@@ -20,16 +20,16 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen
+        name="profil"
+        options={{ title: 'Profil', tabBarIcon: ({ color }) => <User size={24} color={color as string} /> }}
+      />
+      <Tabs.Screen
         name="index"
         options={{ title: 'Aufzeichnen', headerShown: false, tabBarIcon: ({ color }) => <Route size={24} color={color as string} /> }}
       />
       <Tabs.Screen
         name="statistik"
         options={{ title: 'Statistik', tabBarIcon: ({ color }) => <ChartColumn size={24} color={color as string} /> }}
-      />
-      <Tabs.Screen
-        name="profil"
-        options={{ title: 'Profil', tabBarIcon: ({ color }) => <User size={24} color={color as string} /> }}
       />
       <Tabs.Screen
         name="einstellungen"

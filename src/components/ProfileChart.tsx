@@ -20,13 +20,15 @@ type Props = {
   onTap?: (index: number) => void;
   /** Text, der am Cursor angezeigt wird */
   label?: (index: number) => string;
+  /** Farbe je Punkt für steile Abschnitte (null = normale Farbe) */
+  bands?: (string | null)[];
   /** zweite, graue Kurve im Hintergrund (z. B. Höhe hinter der Geschwindigkeit), eigener Maßstab */
   background?: (number | null)[];
 };
 
 const PAD = { left: 50, right: 12, top: 12, bottom: 24 };
 
-export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background }: Props) {
+export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background, bands }: Props) {
   const colors = useColors();
   const [w, setW] = useState(0);
   const H = height;
@@ -92,6 +94,31 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
     }
   }
 
+  // Steile Abschnitte: zusammenhängende Stücke gleicher Farbe als eigene Fläche und Linie
+  const bandPaths: { color: string; area: string; line: string }[] = [];
+  if (bands) {
+    let run: typeof valid = [];
+    let runColor: string | null = null;
+    const flush = () => {
+      if (runColor && run.length > 1) {
+        const l = run.map((p, k) => `${k ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
+        const a = `${l} L${sx(run[run.length - 1].x).toFixed(1)},${PAD.top + ih} L${sx(run[0].x).toFixed(1)},${PAD.top + ih} Z`;
+        bandPaths.push({ color: runColor, area: a, line: l });
+      }
+    };
+    for (const p of valid) {
+      const col = bands[p.i] ?? null;
+      if (col !== runColor) {
+        if (runColor) run.push(p); // Stück bis zum nächsten Punkt verlängern, damit keine Lücke entsteht
+        flush();
+        run = [];
+        runColor = col;
+      }
+      run.push(p);
+    }
+    flush();
+  }
+
   const move = (e: GestureResponderEvent) => onCursor?.(indexAt(e.nativeEvent.locationX));
 
   const cur = cursor != null ? data[cursor] : null;
@@ -114,7 +141,13 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
           ))}
           {bgPath ? <Path d={bgPath} stroke={colors.muted} strokeWidth={2} fill="none" strokeOpacity={0.7} /> : null}
           <Path d={area} fill={color} fillOpacity={0.22} />
+          {bandPaths.map((b, k) => (
+            <Path key={`ba${k}`} d={b.area} fill={b.color} fillOpacity={0.45} />
+          ))}
           <Path d={line} stroke={color} strokeWidth={2.5} fill="none" />
+          {bandPaths.map((b, k) => (
+            <Path key={`bl${k}`} d={b.line} stroke={b.color} strokeWidth={3} fill="none" />
+          ))}
           {ticksY.map((t) => (
             <SvgText key={`t${t}`} x={PAD.left - 6} y={sy(t) + 4} fontSize={11} fill={colors.muted} textAnchor="end">
               {`${fmt(t)} ${unit === 'km/h' ? '' : unit}`.trim()}

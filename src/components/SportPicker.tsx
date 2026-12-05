@@ -7,10 +7,10 @@ import type { Sport } from '@/lib/db';
 import { iconFor } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
 
-type Props = { sports: Sport[]; value: string | null; onChange: (id: string) => void };
+type Props = { sports: Sport[]; value: string | null; onChange: (id: string) => void; compact?: boolean };
 
 /** Auswahlfeld wie ein Dropdown: zeigt die gewählte Sportart, Tippen öffnet die Liste. */
-export function SportPicker({ sports, value, onChange }: Props) {
+export function SportPicker({ sports, value, onChange, compact }: Props) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
@@ -19,11 +19,11 @@ export function SportPicker({ sports, value, onChange }: Props) {
 
   return (
     <>
-      <Pressable style={[styles.field, { backgroundColor: c.surface2 }]} onPress={() => setOpen(true)}>
+      <Pressable style={[styles.field, { backgroundColor: c.surface2 }, compact && { paddingVertical: 14, borderRadius: 14 }]} onPress={() => setOpen(true)}>
         <Icon size={22} color={c.accent} />
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 12, color: c.muted }}>Sportart</Text>
-          <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>{current?.name ?? 'Keine Sportart'}</Text>
+          {!compact && <Text style={{ fontSize: 12, color: c.muted }}>Sportart</Text>}
+          <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1}>{current?.name ?? 'Keine Sportart'}</Text>
         </View>
         <ChevronDown size={22} color={c.muted} />
       </Pressable>
