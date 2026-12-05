@@ -18,11 +18,15 @@ type Props = {
   onCursor?: (index: number) => void;
   /** Nur Tippen (z. B. um die große Ansicht zu öffnen), liefert den angetippten Index */
   onTap?: (index: number) => void;
+  /** Text, der am Cursor angezeigt wird */
+  label?: (index: number) => string;
+  /** zweite, graue Kurve im Hintergrund (z. B. Höhe hinter der Geschwindigkeit), eigener Maßstab */
+  background?: (number | null)[];
 };
 
 const PAD = { left: 50, right: 12, top: 12, bottom: 24 };
 
-export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap }: Props) {
+export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background }: Props) {
   const colors = useColors();
   const [w, setW] = useState(0);
   const H = height;
@@ -72,6 +76,22 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
     return Math.abs(valid[lo].x - target) <= Math.abs(valid[hi].x - target) ? valid[lo].i : valid[hi].i;
   }
 
+  // Hintergrundkurve auf die Diagrammhöhe skalieren
+  let bgPath = '';
+  if (background) {
+    const bv = background.map((v, i) => ({ v, x: data[i]?.x })).filter((p): p is { v: number; x: number } => p.v != null && p.x != null);
+    if (bv.length > 1) {
+      const bmin = Math.min(...bv.map((p) => p.v));
+      const bmax = Math.max(...bv.map((p) => p.v));
+      const range = Math.max(bmax - bmin, 10);
+      const bstep = Math.max(1, Math.floor(bv.length / 300));
+      bgPath = bv
+        .filter((_, k) => k % bstep === 0 || k === bv.length - 1)
+        .map((p, k) => `${k ? 'L' : 'M'}${sx(p.x).toFixed(1)},${(PAD.top + ih * 0.35 + (1 - (p.v - bmin) / range) * ih * 0.6).toFixed(1)}`)
+        .join(' ');
+    }
+  }
+
   const move = (e: GestureResponderEvent) => onCursor?.(indexAt(e.nativeEvent.locationX));
 
   const cur = cursor != null ? data[cursor] : null;
@@ -92,6 +112,7 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
           {ticksY.map((t) => (
             <Line key={`g${t}`} x1={PAD.left} x2={w - PAD.right} y1={sy(t)} y2={sy(t)} stroke={colors.line} strokeWidth={1} strokeDasharray="3 4" />
           ))}
+          {bgPath ? <Path d={bgPath} stroke={colors.muted} strokeWidth={2} fill="none" strokeOpacity={0.7} /> : null}
           <Path d={area} fill={color} fillOpacity={0.22} />
           <Path d={line} stroke={color} strokeWidth={2.5} fill="none" />
           {ticksY.map((t) => (
@@ -119,12 +140,26 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
           )}
         </Svg>
       )}
+      {cur && label && w > 0 && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.tip,
+            { backgroundColor: colors.text, left: Math.min(Math.max(sx(cur.x) - 80, 0), w - 160) },
+          ]}
+        >
+          <Text style={{ color: colors.bg, fontSize: 13, fontWeight: '700', textAlign: 'center' }} numberOfLines={1}>
+            {label(cursor!)}
+          </Text>
+        </View>
+      )}
       {unit === 'km/h' && <Text style={[styles.unit, { color: colors.muted }]}>km/h</Text>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  tip: { position: 'absolute', top: -30, width: 160, paddingVertical: 4, borderRadius: 8 },
   empty: { fontSize: 14, paddingVertical: 20 },
   unit: { position: 'absolute', top: -4, left: 0, fontSize: 11 },
 });

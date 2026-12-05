@@ -1,6 +1,6 @@
 import { Camera, Map } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Check, Maximize2, Navigation, Pencil, Share2, Star, Trash, X } from 'lucide-react-native';
+import { Check, ChevronRight, Navigation, Pencil, Share2, Star, Trash, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,6 +30,7 @@ export default function TourDetail() {
   const shape = useMemo(() => toLineString(points), [points]);
   const bbox = useMemo(() => bounds(points), [points]);
   const profile = useMemo(() => buildProfile(points), [points]);
+  const [cur, setCur] = useState<{ art: string; i: number } | null>(null);
   const [edit, setEdit] = useState<{ name: string; notes: string; rating: number | null; sport: string } | null>(null);
 
   if (!tour) {
@@ -61,10 +62,12 @@ export default function TourDetail() {
 
   function ChartHead({ title, art }: { title: string; art: string }) {
     return (
-      <Pressable onPress={() => openProfile(art)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }}>{title}</Text>
-        <Text style={{ fontSize: 14, color: c.accentText, fontWeight: '600' }}>Mit Karte</Text>
-        <Maximize2 size={16} color={c.accentText} />
+      <Pressable
+        onPress={() => openProfile(art, cur?.art === art ? cur.i : undefined)}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.6 : 1, marginBottom: 18 })}
+      >
+        <Text style={{ flex: 1, fontSize: 20, fontWeight: '700', color: c.text }}>{title}</Text>
+        <ChevronRight size={22} color={c.muted} />
       </Pressable>
     );
   }
@@ -149,7 +152,9 @@ export default function TourDetail() {
               unit="m"
               color={c.accent}
               data={profile.map((p) => ({ x: p.d, y: p.ele }))}
-              onTap={(i) => openProfile('hoehe', i)}
+              cursor={cur?.art === 'hoehe' ? cur.i : null}
+              onCursor={(i) => setCur({ art: 'hoehe', i })}
+              label={(i) => `${meters(profile[i].ele)} · ${km(profile[i].d)}`}
             />
             <ValueGrid
               columns={2}
@@ -169,7 +174,10 @@ export default function TourDetail() {
               color={c.route}
               minRange={5}
               data={profile.map((p) => ({ x: p.d, y: p.speed == null ? null : p.speed * 3.6 }))}
-              onTap={(i) => openProfile('tempo', i)}
+              background={profile.map((p) => p.ele)}
+              cursor={cur?.art === 'tempo' ? cur.i : null}
+              onCursor={(i) => setCur({ art: 'tempo', i })}
+              label={(i) => `${kmh(profile[i].speed)} · ${km(profile[i].d)}`}
             />
             <ValueGrid
               columns={2}
