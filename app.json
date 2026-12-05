@@ -13,7 +13,9 @@
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Touren zeigt deinen Standort auf der Karte und zeichnet deine Touren auf. Die Daten bleiben auf deinem iPhone.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Damit die Aufzeichnung auch bei gesperrtem Bildschirm weiterläuft, braucht Touren Zugriff auf deinen Standort im Hintergrund. Die Daten bleiben auf deinem iPhone.",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
       }
     },
     "android": {

@@ -12,7 +12,7 @@ import { RouteThumb } from '@/components/RouteThumb';
 import { Segmented } from '@/components/ui';
 import { backfillLines, getLastSport, listSports, listTours, type Sport, type Tour } from '@/lib/db';
 import { duration, km, meters } from '@/lib/format';
-import { importGpxFiles } from '@/lib/importExport';
+import { importGpxFiles, importSharedFolder, sharedFolderGpx } from '@/lib/importExport';
 import { fillMissingPlaces } from '@/lib/places';
 import { iconFor } from '@/lib/sports';
 import { radius, shadow, useColors } from '@/theme/colors';
@@ -100,10 +100,21 @@ export default function ToursOverview() {
     return Number.isFinite(w) ? [w, s, e, n] : null;
   }, [collection]);
 
-  async function onImport() {
+  function onImport() {
+    const count = sharedFolderGpx().length;
+    if (count === 0) return runImport(false);
+    Alert.alert('Touren importieren', `Im Touren-Ordner liegen ${count} GPX-Dateien vom PC.`, [
+      { text: `${count} vom PC übernehmen`, onPress: () => runImport(true) },
+      { text: 'Dateien auswählen …', onPress: () => runImport(false) },
+      { text: 'Abbrechen', style: 'cancel' },
+    ]);
+  }
+
+  async function runImport(fromShared: boolean) {
     const fallback = getLastSport() ?? sports[0]?.id ?? 'wandern';
+    const progress = (done: number, total: number) => setImporting({ done, total });
     try {
-      const res = await importGpxFiles(fallback, (done, total) => setImporting({ done, total }));
+      const res = fromShared ? await importSharedFolder(fallback, progress) : await importGpxFiles(fallback, progress);
       setImporting(null);
       if (!res) return;
       reload();

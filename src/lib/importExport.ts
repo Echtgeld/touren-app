@@ -1,5 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { getPoints, getTour, insertFullTour, listSports } from './db';
@@ -23,11 +23,49 @@ function guessSport(name: string | null, type: string | null, fallback: string):
 
 export type ImportResult = { imported: number; skipped: number; failed: number };
 
-export async function importGpxFiles(fallbackSport: string, onProgress?: (done: number, total: number) => void): Promise<ImportResult | null> {
+type Progress = (done: number, total: number) => void;
+type Picked = { name: string; uri: string };
+
+export async function importGpxFiles(fallbackSport: string, onProgress?: Progress): Promise<ImportResult | null> {
   const res = await DocumentPicker.getDocumentAsync({ type: '*/*', multiple: true, copyToCacheDirectory: true });
   if (res.canceled) return null;
   const files = res.assets.filter((a) => a.name.toLowerCase().endsWith('.gpx'));
-  const result: ImportResult = { imported: 0, skipped: 0, failed: res.assets.length - files.length };
+  const result = await importList(files, fallbackSport, onProgress);
+  result.failed += res.assets.length - files.length;
+  return result;
+}
+
+/** GPX-Dateien, die am PC über iTunes/Geräte-App in den Touren-Ordner gelegt wurden */
+export function sharedFolderGpx(): File[] {
+  try {
+    return Paths.document
+      .list()
+      .filter((x): x is File => x instanceof File && x.name.toLowerCase().endsWith('.gpx'));
+  } catch {
+    return [];
+  }
+}
+
+/** Importiert alle GPX-Dateien aus dem freigegebenen Ordner und verschiebt sie danach nach „Importiert“ */
+export async function importSharedFolder(fallbackSport: string, onProgress?: Progress): Promise<ImportResult> {
+  const files = sharedFolderGpx();
+  const result = await importList(files.map((f) => ({ name: f.name, uri: f.uri })), fallbackSport, onProgress);
+  const done = new Directory(Paths.document, 'Importiert');
+  if (!done.exists) done.create();
+  for (const f of files) {
+    try {
+      const target = new File(done, f.name);
+      if (target.exists) target.delete();
+      f.move(done);
+    } catch {
+      // Datei bleibt liegen, wird beim nächsten Mal als „schon vorhanden“ erkannt
+    }
+  }
+  return result;
+}
+
+async function importList(files: Picked[], fallbackSport: string, onProgress?: Progress): Promise<ImportResult> {
+  const result: ImportResult = { imported: 0, skipped: 0, failed: 0 };
   for (let i = 0; i < files.length; i++) {
     try {
       const xml = await new File(files[i].uri).text();
