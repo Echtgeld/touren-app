@@ -4,8 +4,12 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { getSetting, setSetting } from '@/lib/db';
 
 // Kartendaten: OpenStreetMap über OpenFreeMap (kostenlos, ohne Konto) bzw. OpenTopoMap.
+// Schriften für Beschriftungen (z. B. Tourenanzahl), auch auf Rasterkarten
+export const GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
+
 const openTopoMap: StyleSpecification = {
   version: 8,
+  glyphs: GLYPHS,
   sources: {
     otm: {
       type: 'raster',
@@ -24,6 +28,7 @@ const openTopoMap: StyleSpecification = {
 
 const satellite: StyleSpecification = {
   version: 8,
+  glyphs: GLYPHS,
   sources: {
     esri: {
       type: 'raster',

@@ -1,9 +1,8 @@
-import { Camera, GeoJSONSource, Layer, Map, type MapRef } from '@maplibre/maplibre-react-native';
-import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowDownUp, ChevronDown, CloudUpload, List, Map as MapIcon, Search } from 'lucide-react-native';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, Map, type MapRef } from '@maplibre/maplibre-react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { ArrowDownUp, ChevronDown, CloudUpload, List, Map as MapIcon, Search, X } from 'lucide-react-native';
+import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/EmptyState';
 import { MapTypeButton } from '@/components/MapTypeButton';
@@ -33,26 +32,29 @@ const dateTime = (ms: number) =>
   ' um ' +
   new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
-export default function ToursOverview() {
+/** Tourenliste mit Suche/Filter und Kartenansicht (Startpunkte mit Anzahl, wie bei Komoot) */
+export function ToursOverview({ header, onChanged }: { header?: ReactNode; onChanged?: () => void }) {
   const c = useColors();
-  const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ ansicht?: string }>();
   const { mapStyle } = useMapType();
   const mapRef = useRef<MapRef>(null);
+  const cameraRef = useRef<CameraRef>(null);
+  const startsRef = useRef<GeoJSONSourceRef>(null);
+  const [picked, setPicked] = useState<number[]>([]);
   const [tours, setTours] = useState<Tour[]>([]);
   const [sports, setSports] = useState<Sport[]>([]);
   const [query, setQuery] = useState('');
   const [sportFilter, setSportFilter] = useState('alle');
   const [sort, setSort] = useState('neu');
   const [sheet, setSheet] = useState<'sport' | 'sort' | null>(null);
-  const [view, setView] = useState<'liste' | 'karte'>(params.ansicht === 'heatmap' ? 'karte' : 'liste');
-  const [mapMode, setMapMode] = useState<(typeof MAP_MODES)[number]>(params.ansicht === 'heatmap' ? 'Heatmap' : 'Touren');
+  const [view, setView] = useState<'liste' | 'karte'>('liste');
+  const [mapMode, setMapMode] = useState<(typeof MAP_MODES)[number]>('Touren');
   const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
 
   const reload = useCallback(() => {
     setTours(listTours());
     setSports(listSports());
-  }, []);
+    onChanged?.();
+  }, [onChanged]);
 
   useFocusEffect(
     useCallback(() => {
@@ -89,6 +91,26 @@ export default function ToursOverview() {
       .filter((t) => t.line)
       .map((t) => ({ type: 'Feature', properties: { id: t.id }, geometry: { type: 'LineString', coordinates: JSON.parse(t.line!) } })),
   }), [filtered]);
+
+  const starts = useMemo<GeoJSON.FeatureCollection>(() => ({
+    type: 'FeatureCollection',
+    features: filtered
+      .filter((t) => t.line)
+      .map((t) => {
+        const first = JSON.parse(t.line!)[0] as [number, number];
+        return { type: 'Feature', properties: { id: t.id }, geometry: { type: 'Point', coordinates: first } };
+      }),
+  }), [filtered]);
+
+  const pickedTours = useMemo(() => {
+    const set = new Set(picked);
+    return filtered.filter((t) => set.has(t.id));
+  }, [filtered, picked]);
+
+  const pickedLines = useMemo<GeoJSON.FeatureCollection>(() => ({
+    type: 'FeatureCollection',
+    features: collection.features.filter((f) => picked.includes(f.properties!.id)),
+  }), [collection, picked]);
 
   const bbox = useMemo<[number, number, number, number] | null>(() => {
     let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
@@ -134,9 +156,33 @@ export default function ToursOverview() {
   async function onMapPress(e: { nativeEvent: { point: [number, number] } }) {
     if (mapMode !== 'Touren') return;
     const [x, y] = e.nativeEvent.point;
-    const hits = await mapRef.current?.queryRenderedFeatures([[x - 14, y - 14], [x + 14, y + 14]], { layers: ['tours-line'] });
-    const id = hits?.[0]?.properties?.id;
-    if (id != null) router.push(`/tour/${id}`);
+    const box: [[number, number], [number, number]] = [[x - 22, y - 22], [x + 22, y + 22]];
+    const hits = (await mapRef.current?.queryRenderedFeatures(box, { layers: ['starts-circle'] })) ?? [];
+    const hit = hits[0];
+    if (!hit) {
+      // Auf eine Route einer bereits gewählten Gruppe getippt?
+      const lines = (await mapRef.current?.queryRenderedFeatures(box, { layers: ['picked-line'] })) ?? [];
+      if (lines[0]?.properties?.id != null) router.push(`/tour/${lines[0].properties.id}`);
+      else setPicked([]);
+      return;
+    }
+    let ids: number[] = [];
+    if (hit.properties?.cluster) {
+      const leaves = (await startsRef.current?.getClusterLeaves(hit.properties.cluster_id, 500, 0)) ?? [];
+      ids = leaves.map((f) => f.properties?.id).filter((v): v is number => v != null);
+    } else if (hit.properties?.id != null) {
+      ids = [hit.properties.id];
+    }
+    setPicked(ids);
+    // Karte auf die gewählten Routen ausrichten
+    let w = Infinity, s = Infinity, ea = -Infinity, n = -Infinity;
+    for (const f of collection.features) {
+      if (!ids.includes(f.properties!.id)) continue;
+      for (const [lx, ly] of (f.geometry as GeoJSON.LineString).coordinates) {
+        w = Math.min(w, lx); ea = Math.max(ea, lx); s = Math.min(s, ly); n = Math.max(n, ly);
+      }
+    }
+    if (Number.isFinite(w)) cameraRef.current?.fitBounds([w, s, ea, n], { padding: { top: 90, bottom: 260, left: 40, right: 40 }, duration: 600 });
   }
 
   const sportLabel = sportFilter === 'alle' ? 'Alle Sportarten' : sportById[sportFilter]?.name ?? 'Sportart';
@@ -144,29 +190,16 @@ export default function ToursOverview() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          title: 'Touren',
-          headerBackTitle: 'Zurück',
-          headerRight: () => (
-            <Pressable onPress={onImport} hitSlop={8} style={[styles.importBtn, { backgroundColor: c.accent }]}>
-              <Text style={{ color: c.onAccent, fontWeight: '600' }}>Importieren</Text>
-              <CloudUpload size={18} color={c.onAccent} />
-            </Pressable>
-          ),
-        }}
-      />
-
       {view === 'liste' ? (
         <FlatList
           data={filtered}
           keyExtractor={(t) => String(t.id)}
-          contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 4 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 100, gap: 4 }}
           initialNumToRender={12}
           windowSize={7}
           ListHeaderComponent={
             <View style={{ gap: 12, marginBottom: 8 }}>
+              {header}
               <Text style={{ fontSize: 15, color: c.muted }}>
                 {filtered.length === tours.length ? `${tours.length} Aktivitäten` : `${filtered.length} von ${tours.length} Aktivitäten`}
               </Text>
@@ -184,6 +217,7 @@ export default function ToursOverview() {
               <View style={styles.chips}>
                 <Chip label={sportLabel} active={sportFilter !== 'alle'} onPress={() => setSheet('sport')} />
                 <Chip label="Sortieren" icon={<ArrowDownUp size={16} color={c.text} />} onPress={() => setSheet('sort')} />
+                <Chip label="Importieren" icon={<CloudUpload size={16} color={c.text} />} onPress={onImport} />
               </View>
             </View>
           }
@@ -217,22 +251,48 @@ export default function ToursOverview() {
       ) : (
         <View style={{ flex: 1 }}>
           <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} onPress={onMapPress as never}>
-            {bbox && <Camera initialViewState={{ bounds: bbox, padding: { top: 80, bottom: 120, left: 40, right: 40 } }} />}
-            <GeoJSONSource id="tours" data={collection}>
-              {heat ? (
+            <Camera ref={cameraRef} initialViewState={bbox ? { bounds: bbox, padding: { top: 80, bottom: 120, left: 40, right: 40 } } : undefined} />
+            {heat ? (
+              <GeoJSONSource id="tours" data={collection}>
                 <Layer
                   id="tours-heat"
                   type="line"
                   layout={{ 'line-cap': 'round', 'line-join': 'round' }}
                   paint={{ 'line-color': '#FF3D00', 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2, 14, 5], 'line-opacity': 0.22 }}
                 />
-              ) : (
-                <>
-                  <Layer id="tours-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 6 }} />
-                  <Layer id="tours-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.route, 'line-width': 3.5 }} />
-                </>
-              )}
-            </GeoJSONSource>
+              </GeoJSONSource>
+            ) : (
+              <>
+                <GeoJSONSource id="picked" data={pickedLines}>
+                  <Layer id="picked-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 7 }} />
+                  <Layer id="picked-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.route, 'line-width': 4 }} />
+                </GeoJSONSource>
+                <GeoJSONSource id="starts" ref={startsRef} data={starts} cluster clusterRadius={45} clusterMaxZoom={22}>
+                  <Layer
+                    id="starts-circle"
+                    type="circle"
+                    paint={{
+                      'circle-color': c.accent,
+                      'circle-radius': ['step', ['coalesce', ['get', 'point_count'], 1], 15, 10, 19, 50, 24],
+                      'circle-stroke-color': '#ffffff',
+                      'circle-stroke-width': 2.5,
+                    }}
+                  />
+                  <Layer
+                    id="starts-count"
+                    type="symbol"
+                    layout={{
+                      'text-field': ['to-string', ['coalesce', ['get', 'point_count'], 1]],
+                      'text-font': ['Noto Sans Bold'],
+                      'text-size': 14,
+                      'text-allow-overlap': true,
+                      'text-ignore-placement': true,
+                    }}
+                    paint={{ 'text-color': '#ffffff' }}
+                  />
+                </GeoJSONSource>
+              </>
+            )}
           </Map>
           <View style={styles.mapTop}>
             <View style={{ flex: 1 }}>
@@ -240,19 +300,59 @@ export default function ToursOverview() {
             </View>
             <MapTypeButton />
           </View>
-          {!heat && (
-            <Text style={[styles.mapHint, { backgroundColor: c.surface, color: c.muted }]}>Tippe auf eine Route, um die Tour zu öffnen</Text>
+          {!heat && picked.length === 0 && (
+            <Text style={[styles.mapHint, { backgroundColor: c.surface, color: c.muted }]}>Tippe auf eine Zahl, um die Touren dort zu sehen</Text>
+          )}
+          {!heat && pickedTours.length > 0 && (
+            <View style={styles.carouselWrap}>
+              <View style={styles.carouselHead}>
+                <Text style={[styles.carouselTitle, { backgroundColor: c.surface, color: c.text }]}>
+                  {pickedTours.length === 1 ? '1 Tour' : `${pickedTours.length} Touren`}
+                </Text>
+                <Pressable hitSlop={8} onPress={() => setPicked([])} style={[styles.closeBtn, { backgroundColor: c.surface }]}>
+                  <X size={18} color={c.text} />
+                </Pressable>
+              </View>
+              <FlatList
+                horizontal
+                data={pickedTours}
+                keyExtractor={(t) => String(t.id)}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: 12, gap: 10 }}
+                renderItem={({ item }) => {
+                  const Icon = iconFor(sportById[item.sport]?.icon);
+                  return (
+                    <Pressable onPress={() => router.push(`/tour/${item.id}`)} style={[styles.card, { backgroundColor: c.surface }, shadow]}>
+                      <RouteThumb line={item.line} size={64} />
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Icon size={14} color={c.muted} />
+                          <Text style={{ fontSize: 12, color: c.muted }} numberOfLines={1}>{dateTime(item.started_at)}</Text>
+                        </View>
+                        <Text style={{ fontSize: 16, fontWeight: '700', color: c.text }} numberOfLines={1}>{item.name}</Text>
+                        <Text style={{ fontSize: 14, color: c.text }}>{duration(item.moving_time)} · {km(item.distance)} · ↗ {meters(item.ascent)}</Text>
+                      </View>
+                    </Pressable>
+                  );
+                }}
+              />
+            </View>
           )}
         </View>
       )}
 
+      {!(view === 'karte' && pickedTours.length > 0) && (
       <Pressable
-        style={[styles.floating, { backgroundColor: c.accent, bottom: insets.bottom + 20 }, shadow]}
-        onPress={() => setView(view === 'liste' ? 'karte' : 'liste')}
+        style={[styles.floating, { backgroundColor: c.accent, bottom: 16 }, shadow]}
+        onPress={() => {
+          setPicked([]);
+          setView(view === 'liste' ? 'karte' : 'liste');
+        }}
       >
         {view === 'liste' ? <MapIcon size={20} color={c.onAccent} /> : <List size={20} color={c.onAccent} />}
         <Text style={{ color: c.onAccent, fontSize: 17, fontWeight: '700' }}>{view === 'liste' ? 'Kartenansicht' : 'Liste'}</Text>
       </Pressable>
+      )}
 
       <OptionSheet
         visible={sheet === 'sport'}
@@ -292,7 +392,6 @@ export default function ToursOverview() {
 }
 
 const styles = StyleSheet.create({
-  importBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.m, paddingHorizontal: 14 },
   chips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill },
@@ -302,6 +401,11 @@ const styles = StyleSheet.create({
   floating: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22, paddingVertical: 14, borderRadius: radius.pill },
   mapTop: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', gap: 10, alignItems: 'center' },
   mapHint: { position: 'absolute', top: 70, alignSelf: 'center', fontSize: 13, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, overflow: 'hidden' },
+  carouselWrap: { position: 'absolute', left: 0, right: 0, bottom: 16, gap: 8 },
+  carouselHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },
+  carouselTitle: { fontSize: 15, fontWeight: '700', paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, overflow: 'hidden' },
+  closeBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  card: { width: 300, flexDirection: 'row', gap: 12, padding: 10, borderRadius: radius.card, alignItems: 'center' },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
   progress: { flexDirection: 'row', gap: 12, alignItems: 'center', padding: 20, borderRadius: radius.card },
 });

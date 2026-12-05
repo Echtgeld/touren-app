@@ -1,13 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronRight, Flame, List, Trophy } from 'lucide-react-native';
+import { Trophy } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { RouteThumb } from '@/components/RouteThumb';
 import { Card, Segmented, SectionTitle, StatTiles } from '@/components/ui';
 import { listTours, type Tour } from '@/lib/db';
 import { dateLong, duration, km, kmh, meters } from '@/lib/format';
-import { radius, useColors } from '@/theme/colors';
+import { useColors } from '@/theme/colors';
 
 const PERIODS = ['Tag', 'Woche', 'Monat', 'Jahr'] as const;
 type Period = (typeof PERIODS)[number];
@@ -66,27 +65,6 @@ export default function StatsScreen() {
         ]}
       />
 
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        <LinkCard icon={<List size={22} color={c.accent} />} title="Alle Touren" sub={`${tours.length} Aktivitäten`} onPress={() => router.push('/touren')} />
-        <LinkCard icon={<Flame size={22} color={c.route} />} title="Heatmap" sub="Alle Wege" onPress={() => router.push('/touren?ansicht=heatmap')} />
-      </View>
-
-      {selected.length > 0 && (
-        <Card style={{ gap: 4 }}>
-          <SectionTitle>Touren {LABEL[period].toLowerCase()}</SectionTitle>
-          {selected.slice(0, 5).map((t) => (
-            <Pressable key={t.id} style={[styles.row, { borderBottomColor: c.line }]} onPress={() => router.push(`/tour/${t.id}`)}>
-              <RouteThumb line={t.line} size={48} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }} numberOfLines={1}>{t.name}</Text>
-                <Text style={{ fontSize: 13, color: c.muted }}>{dateLong(t.started_at)} · {km(t.distance)} · ↗ {meters(t.ascent)}</Text>
-              </View>
-              <ChevronRight size={18} color={c.muted} />
-            </Pressable>
-          ))}
-        </Card>
-      )}
-
       {recs.length > 0 && (
         <Card style={{ gap: 4 }}>
           <SectionTitle icon={Trophy}>Persönliche Rekorde</SectionTitle>
@@ -103,20 +81,9 @@ export default function StatsScreen() {
       )}
     </ScrollView>
   );
-
-  function LinkCard({ icon, title, sub, onPress }: { icon: React.ReactNode; title: string; sub: string; onPress: () => void }) {
-    return (
-      <Pressable onPress={onPress} style={({ pressed }) => [styles.link, { backgroundColor: c.surface, borderColor: c.line, opacity: pressed ? 0.8 : 1 }]}>
-        {icon}
-        <Text style={{ fontSize: 16, fontWeight: '700', color: c.text }}>{title}</Text>
-        <Text style={{ fontSize: 13, color: c.muted }}>{sub}</Text>
-      </Pressable>
-    );
-  }
 }
 
 const styles = StyleSheet.create({
   h2: { fontSize: 18, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  link: { flex: 1, borderRadius: radius.card, borderWidth: 1, padding: 14, gap: 4 },
 });
