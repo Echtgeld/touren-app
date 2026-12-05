@@ -1,7 +1,7 @@
 import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, Map, type MapRef } from '@maplibre/maplibre-react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { ArrowDownUp, ArrowUp, ChevronDown, CloudUpload, List, Map as MapIcon, Search, X } from 'lucide-react-native';
-import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
@@ -131,15 +131,30 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
     }),
   }), [pickedLines]);
 
+  // Bereich so wählen, dass alle Startpunkte (mit ihrer Anzahl) zu sehen sind
   const bbox = useMemo<[number, number, number, number] | null>(() => {
     let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
-    for (const f of collection.features) {
-      for (const [x, y] of (f.geometry as GeoJSON.LineString).coordinates) {
-        w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y);
-      }
+    const src = mapMode === 'Heatmap' ? collection.features.flatMap((f) => (f.geometry as GeoJSON.LineString).coordinates) : starts.features.map((f) => (f.geometry as GeoJSON.Point).coordinates);
+    for (const [x, y] of src) {
+      w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y);
     }
-    return Number.isFinite(w) ? [w, s, e, n] : null;
-  }, [collection]);
+    if (!Number.isFinite(w)) return null;
+    // Ein einzelner Punkt: etwas Umgebung zeigen statt maximal hineinzuzoomen
+    const minSpan = 0.03;
+    if (e - w < minSpan) { const m = (e + w) / 2; w = m - minSpan / 2; e = m + minSpan / 2; }
+    if (n - s < minSpan) { const m = (n + s) / 2; s = m - minSpan / 2; n = m + minSpan / 2; }
+    return [w, s, e, n];
+  }, [collection, starts, mapMode]);
+  const FIT_PADDING = { top: 120, bottom: 110, left: 50, right: 50 };
+  const showAll = useCallback(() => {
+    if (bbox) cameraRef.current?.fitBounds(bbox, { padding: FIT_PADDING, duration: 500 });
+  }, [bbox]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Beim Öffnen der Kartenansicht und nach Filterwechsel alles zeigen
+  useEffect(() => {
+    if (view !== 'karte' || picked.length > 0) return;
+    const t = setTimeout(showAll, 300);
+    return () => clearTimeout(t);
+  }, [view, showAll, picked.length]);
 
   function onImport() {
     const count = sharedFolderGpx().length;
@@ -283,7 +298,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       ) : (
         <View style={{ flex: 1 }}>
           <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} onPress={onMapPress as never}>
-            <Camera ref={cameraRef} initialViewState={bbox ? { bounds: bbox, padding: { top: 80, bottom: 120, left: 40, right: 40 } } : undefined} />
+            <Camera ref={cameraRef} initialViewState={bbox ? { bounds: bbox, padding: FIT_PADDING } : undefined} />
             {heat ? (
               <GeoJSONSource id="tours" data={collection}>
                 <Layer
