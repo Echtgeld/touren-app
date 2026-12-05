@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ArchiveRestore, Check, Download, Dumbbell, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, ShieldCheck, Trash, X } from 'lucide-react-native';
+import { ArchiveRestore, BookOpen, Boxes, Check, Download, Dumbbell, Send, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, ShieldCheck, Trash, X } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, AVATARS } from '@/components/Avatar';
@@ -9,6 +9,7 @@ import { Section } from '@/components/Section';
 import { Button } from '@/components/ui';
 import { exportBackup, importBackup } from '@/lib/backup';
 import { addSport, getSetting, hideSport, listSports, setSetting, type Sport, updateSport } from '@/lib/db';
+import { GUIDE, SERVICES } from '@/lib/guide';
 import { placeNamesEnabled, setPlaceNamesEnabled } from '@/lib/places';
 import { iconFor, SPORT_ICONS } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
@@ -167,6 +168,34 @@ export default function SettingsScreen() {
         </Text>
         <Button variant="secondary" icon={Download} title="Sicherung erstellen" onPress={() => exportBackup().catch((e) => Alert.alert('Fehler', String(e)))} />
         <Button variant="secondary" icon={ArchiveRestore} title="Aus Sicherung wiederherstellen" onPress={onRestore} />
+      </Section>
+
+      <Section icon={BookOpen} title="Anleitung" hint="Alle Funktionen kurz erklärt, auch zum Weiterschicken.">
+        <Button variant="secondary" icon={Send} title="Anleitung teilen (z. B. WhatsApp)" onPress={() => Share.share({ message: GUIDE })} />
+        <View style={{ gap: 4 }}>
+          {GUIDE.split('\n').map((line, i) => (
+            <Text key={i} style={{ fontSize: 15, color: c.text, lineHeight: 21 }}>
+              {line.split(/(\*[^*]+\*)/).map((part, k) =>
+                part.length > 2 && part.startsWith('*') && part.endsWith('*') ? (
+                  <Text key={k} style={{ fontWeight: '700' }}>{part.slice(1, -1)}</Text>
+                ) : (
+                  part
+                ),
+              )}
+            </Text>
+          ))}
+        </View>
+      </Section>
+
+      <Section icon={Boxes} title="Verwendete Apps und Dienste" count={SERVICES.length} hint="Was die App nutzt und welche Daten dabei fließen.">
+        {SERVICES.map((sv) => (
+          <View key={sv.name} style={[styles.row, { borderBottomColor: c.line, alignItems: 'flex-start', flexDirection: 'column', gap: 2 }]}>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: c.text }}>{sv.name}</Text>
+            <Text style={{ fontSize: 14, color: c.text, lineHeight: 20 }}>{sv.what}</Text>
+            <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>Daten: {sv.data}</Text>
+          </View>
+        ))}
+        <Text style={{ fontSize: 13, color: c.muted }}>Alles kostenlos, kein Konto für die App selbst.</Text>
       </Section>
 
       <Section icon={Info} title="Deine Daten" hint="Alles bleibt auf diesem iPhone.">

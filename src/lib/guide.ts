@@ -1,0 +1,61 @@
+// Kurzanleitung: wird in den Einstellungen angezeigt und kann z. B. per WhatsApp verschickt werden.
+// *Sternchen* = fett in WhatsApp
+export const GUIDE = `🐝 *Touren – Kurzanleitung*
+
+*Aufzeichnen*
+• Unten auf „Aufzeichnen“, Sportart wählen (vorausgewählt ist die vom letzten Mal) und Start tippen
+• Das iPhone darf gesperrt in die Tasche, die Aufzeichnung läuft weiter. Dafür beim Standort „Immer“ erlauben.
+• Oben nach links wischen: zweite Seite mit aktueller Höhe, Ø-Geschwindigkeit, min. und max. Höhe
+• Unten stehen immer Bewegungszeit und Gesamtzeit
+• Pause und Weiter jederzeit, „Beenden“ speichert die Tour
+• Ebenen-Knopf auf der Karte: Kartentyp wechseln, z. B. Satellit oder Topografisch
+
+*Statistik*
+• Distanz, Zeit, Aufstieg und Anzahl für Tag, Woche, Monat oder Jahr
+• Persönliche Rekorde, antippen öffnet die Tour
+
+*Profil*
+• Oben deine Summen, darunter „Meine Touren“
+• Suchen nach Name oder Ort, nach Sportart filtern, sortieren
+• „Kartenansicht“: Zahlen zeigen, wie viele Touren dort starten. Zahl antippen, dann unten die Tour wählen.
+• Heatmap: alle gefahrenen Wege auf einen Blick
+• „Importieren“: GPX-Dateien, z. B. aus Komoot
+
+*Eine Tour ansehen*
+• Stift oben: Name, Sportart, Sterne und Notiz ändern
+• Ins Diagramm tippen: große Karte mit Cursor, die Stelle wird auf der Karte markiert
+• „Nachfahren“: die Tour erscheint beim nächsten Aufzeichnen als Linie auf der Karte
+• „GPX“: Tour als Datei teilen
+
+*GPX vom PC übernehmen*
+1. iPhone per Kabel an den PC, iTunes öffnen
+2. Oben links aufs iPhone-Symbol, links „Dateifreigabe“, dann „Touren“
+3. GPX-Dateien ins rechte Feld ziehen
+4. In der App: Profil → Importieren → „vom PC übernehmen“
+
+*Einstellungen*
+• Profil: Name und Profilbild
+• Sportarten anlegen, umbenennen, entfernen
+• Karten: Kartentyp und Offline-Karten für Gegenden ohne Netz
+• Ortsnamen ein- oder ausschalten
+• Sicherung erstellen und wiederherstellen
+
+*Alle 7 Tage neu installieren*
+Mit der kostenlosen Apple-ID läuft die App 7 Tage. Dann mit Sideloadly neu aufspielen, deine Touren bleiben erhalten.
+
+*Gut zu wissen*
+Alles bleibt auf dem iPhone, es gibt kein Konto und keinen Server. Ab und zu eine Sicherung machen!`;
+
+export type Service = { name: string; what: string; data: string };
+
+/** Verwendete Apps und Dienste mit kurzer Beschreibung */
+export const SERVICES: Service[] = [
+  { name: 'GitHub', what: 'Speichert den Programmcode und baut daraus die iPhone-App (kostenlos).', data: 'Keine Touren, nur der Code.' },
+  { name: 'Sideloadly (PC)', what: 'Spielt die App per Kabel auf das iPhone.', data: 'Deine Apple-ID wird nur zum Signieren an Apple geschickt.' },
+  { name: 'Apple-ID (kostenlos)', what: 'Signiert die App, damit das iPhone sie startet. Gilt 7 Tage.', data: 'Keine Touren.' },
+  { name: 'iTunes (PC)', what: 'Dateifreigabe: GPX-Dateien vom PC in die App ziehen.', data: 'Bleibt zwischen PC und iPhone.' },
+  { name: 'OpenFreeMap / OpenStreetMap', what: 'Karten Standard, Hell, Bunt und Dunkel.', data: 'Lädt nur Kartenkacheln, keine Touren.' },
+  { name: 'OpenTopoMap', what: 'Topografische Karte mit Höhenlinien.', data: 'Lädt nur Kartenkacheln.' },
+  { name: 'Esri World Imagery', what: 'Satellitenbilder.', data: 'Lädt nur Kartenkacheln.' },
+  { name: 'Apple Kartendienst', what: 'Ortsname am Start einer Tour, abschaltbar.', data: 'Nur der Startpunkt der Tour.' },
+];
