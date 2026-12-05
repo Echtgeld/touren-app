@@ -28,6 +28,8 @@ Schritt 1 bis 3 machst du nur einmal.
 ## 4. Mit Sideloadly installieren
 
 1. Sideloadly öffnen. Oben links sollte dein iPhone stehen.
+   **Einmalig:** auf das Zahnrad ⚙ neben dem iPhone klicken und bei *Anisette Authentication* **„Fake2 Anisette“** wählen → OK.
+   (Seit Oktober 2026 klappt die Anmeldung bei Apple sonst oft nicht. „Remote“ ist kostenpflichtig.)
 2. Bei **Apple ID** deine Apple-ID-E-Mail eintragen.
 3. Die Datei **Touren.ipa** auf das große IPA-Symbol links ziehen.
 4. Auf **Start** klicken, dein Apple-ID-Passwort und ggf. den Bestätigungscode eingeben.
@@ -58,6 +60,7 @@ Wenn es ein Update gibt: Schritt 3 und 4 wiederholen. Die neue Version ersetzt d
 | Problem | Lösung |
 |---|---|
 | Sideloadly zeigt kein Gerät | iTunes und iCloud (Web-Version) neu installieren, PC neu starten, iTunes mit angeschlossenem iPhone öffnen, am iPhone „Vertrauen“ tippen, anderes Kabel probieren |
+| „Enter the correct password…“ (-22406) oder „Login failed at apptokens“ (-80046) | Zahnrad ⚙ → *Fake2 Anisette* wählen, Passwort von Hand eintippen |
 | „Nicht vertrauenswürdiger Entwickler“ | Schritt 5 machen |
 | App öffnet sich kurz und schließt sofort | Sie ist abgelaufen → Schritt 4 wiederholen |
 | Fehler wegen zu vieler Apps | Mit kostenloser Apple-ID sind höchstens 3 selbst installierte Apps gleichzeitig erlaubt |
