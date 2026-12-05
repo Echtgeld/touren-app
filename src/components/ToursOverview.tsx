@@ -9,7 +9,7 @@ import { MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { RouteThumb } from '@/components/RouteThumb';
 import { Segmented } from '@/components/ui';
-import { backfillLines, getLastSport, listSports, listTours, type Sport, type Tour } from '@/lib/db';
+import { backfillLines, type Collection, getLastSport, listCollections, listSports, listTours, type Sport, type Tour, toursInCollection } from '@/lib/db';
 import { duration, km, meters } from '@/lib/format';
 import { importGpxFiles, importSharedFolder, sharedFolderGpx } from '@/lib/importExport';
 import { fillMissingPlaces } from '@/lib/places';
@@ -45,7 +45,9 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
   const [query, setQuery] = useState('');
   const [sportFilter, setSportFilter] = useState('alle');
   const [sort, setSort] = useState('neu');
-  const [sheet, setSheet] = useState<'sport' | 'sort' | null>(null);
+  const [sheet, setSheet] = useState<'sport' | 'sort' | 'col' | null>(null);
+  const [collections, setCollections] = useState<Collection[]>([]);
+  const [colFilter, setColFilter] = useState('alle');
   const [view, setView] = useState<'liste' | 'karte'>('liste');
   const [mapMode, setMapMode] = useState<(typeof MAP_MODES)[number]>('Touren');
   const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
@@ -53,6 +55,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
   const reload = useCallback(() => {
     setTours(listTours());
     setSports(listSports());
+    setCollections(listCollections());
     onChanged?.();
   }, [onChanged]);
 
@@ -72,8 +75,9 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const inCol = colFilter === 'alle' ? null : toursInCollection(Number(colFilter));
     const list = tours.filter(
-      (t) => (sportFilter === 'alle' || t.sport === sportFilter) && (!q || t.name.toLowerCase().includes(q) || (t.place ?? '').toLowerCase().includes(q)),
+      (t) => (sportFilter === 'alle' || t.sport === sportFilter) && (!inCol || inCol.has(t.id)) && (!q || t.name.toLowerCase().includes(q) || (t.place ?? '').toLowerCase().includes(q)),
     );
     const by: Record<string, (a: Tour, b: Tour) => number> = {
       neu: (a, b) => b.started_at - a.started_at,
@@ -83,7 +87,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       aufstieg: (a, b) => b.ascent - a.ascent,
     };
     return list.sort(by[sort]);
-  }, [tours, query, sportFilter, sort]);
+  }, [tours, query, sportFilter, sort, colFilter]);
 
   const collection = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
@@ -216,6 +220,13 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
               </View>
               <View style={styles.chips}>
                 <Chip label={sportLabel} active={sportFilter !== 'alle'} onPress={() => setSheet('sport')} />
+                {collections.length > 0 && (
+                  <Chip
+                    label={colFilter === 'alle' ? 'Sammlung' : collections.find((x) => String(x.id) === colFilter)?.name ?? 'Sammlung'}
+                    active={colFilter !== 'alle'}
+                    onPress={() => setSheet('col')}
+                  />
+                )}
                 <Chip label="Sortieren" icon={<ArrowDownUp size={16} color={c.text} />} onPress={() => setSheet('sort')} />
                 <Chip label="Importieren" icon={<CloudUpload size={16} color={c.text} />} onPress={onImport} />
               </View>
@@ -363,6 +374,14 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
           return { id: s.id, label: s.name, icon: <I size={20} color={c.accent} /> };
         })]}
         onSelect={setSportFilter}
+        onClose={() => setSheet(null)}
+      />
+      <OptionSheet
+        visible={sheet === 'col'}
+        title="Sammlung"
+        value={colFilter}
+        options={[{ id: 'alle', label: 'Alle Touren' }, ...collections.map((x) => ({ id: String(x.id), label: `${x.name} (${x.count})` }))]}
+        onSelect={setColFilter}
         onClose={() => setSheet(null)}
       />
       <OptionSheet visible={sheet === 'sort'} title="Sortieren nach" value={sort} options={SORTS} onSelect={setSort} onClose={() => setSheet(null)} />

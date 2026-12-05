@@ -1,20 +1,26 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ArchiveRestore, BookOpen, Boxes, Check, Download, Dumbbell, Send, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, ShieldCheck, Trash, X } from 'lucide-react-native';
+import { ArchiveRestore, BookOpen, Boxes, Check, Download, Dumbbell, FolderHeart, ImagePlus, Route, Send, SunMoon, Target, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, ShieldCheck, Trash, X } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, AVATARS } from '@/components/Avatar';
 import { Section } from '@/components/Section';
-import { Button } from '@/components/ui';
-import { exportBackup, importBackup } from '@/lib/backup';
-import { addSport, getSetting, hideSport, listSports, setSetting, type Sport, updateSport } from '@/lib/db';
+import { Button, Segmented } from '@/components/ui';
+import { daysSinceBackup, exportBackup, importBackup } from '@/lib/backup';
+import { pickAvatarPhoto } from '@/lib/avatarPhoto';
+import { getRecSettings, type Settings as RecSettings, setRecSettings } from '@/lib/recordingExtras';
+import { getThemeMode, setThemeMode, type ThemeMode } from '@/theme/appearance';
+import { addSport, type Collection, deleteCollection, getSetting, hideSport, listCollections, listSports, renameCollection, setSetting, type Sport, updateSport } from '@/lib/db';
 import { GUIDE, SERVICES } from '@/lib/guide';
 import { APP_BUILD_DATE, APP_VERSION } from '@/lib/version';
 import { placeNamesEnabled, setPlaceNamesEnabled } from '@/lib/places';
 import { iconFor, SPORT_ICONS } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
 import { MAP_TYPES, useMapType } from '@/theme/map';
+
+const ANNOUNCE = ['Aus', 'Jeden km', 'Alle 5 km'] as const;
+const THEMES = ['Automatisch', 'Hell', 'Dunkel'] as const;
 
 type Draft = { id: string | null; name: string; icon: string };
 
@@ -27,6 +33,45 @@ export default function SettingsScreen() {
   const [places, setPlaces] = useState(placeNamesEnabled());
   const [profileName, setProfileName] = useState(getSetting('profileName') ?? '');
   const [avatar, setAvatar] = useState(getSetting('profileAvatar') ?? AVATARS[0]);
+  const [rs, setRs] = useState(getRecSettings());
+  const updateRs = (p: Partial<RecSettings>) => {
+    setRecSettings(p);
+    setRs(getRecSettings());
+  };
+  const [goalYear, setGoalYear] = useState(getSetting('goalYear') ?? '');
+  const [goalWeek, setGoalWeek] = useState(getSetting('goalWeek') ?? '');
+  const goalHint = goalYear || goalWeek ? [goalYear && `${goalYear} km im Jahr`, goalWeek && `${goalWeek} km pro Woche`].filter(Boolean).join(', ') : 'Noch kein Ziel gesetzt.';
+  const [theme, setTheme] = useState<ThemeMode>(getThemeMode());
+  const [backupDays, setBackupDays] = useState(daysSinceBackup());
+
+  function switchRow(title: string, text: string, value: boolean, onChange: (v: boolean) => void) {
+    return (
+      <View style={styles.settingRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{title}</Text>
+          <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>{text}</Text>
+        </View>
+        <Switch value={value} trackColor={{ true: c.accent }} onValueChange={onChange} />
+      </View>
+    );
+  }
+
+  function goalRow(label: string, value: string, onChange: (v: string) => void) {
+    return (
+      <View style={styles.settingRow}>
+        <Text style={{ flex: 1, fontSize: 16, fontWeight: '600', color: c.text }}>{label}</Text>
+        <TextInput
+          value={value}
+          onChangeText={(v) => onChange(v.replace(/[^0-9]/g, ''))}
+          keyboardType="number-pad"
+          placeholder="–"
+          placeholderTextColor={c.muted}
+          style={[styles.input, { backgroundColor: c.surface2, color: c.text, width: 100, textAlign: 'right' }]}
+        />
+        <Text style={{ fontSize: 16, color: c.muted }}>km</Text>
+      </View>
+    );
+  }
 
   async function onRestore() {
     try {
@@ -38,7 +83,11 @@ export default function SettingsScreen() {
     }
   }
 
-  const reload = useCallback(() => setSports(listSports()), []);
+  const [cols, setCols] = useState<Collection[]>([]);
+  const reload = useCallback(() => {
+    setSports(listSports());
+    setCols(listCollections());
+  }, []);
   useFocusEffect(reload);
 
   function save() {
@@ -100,6 +149,22 @@ export default function SettingsScreen() {
             </Pressable>
           ))}
         </View>
+        <Button
+          variant="secondary"
+          icon={ImagePlus}
+          title="Eigenes Foto wählen"
+          onPress={async () => {
+            try {
+              const uri = await pickAvatarPhoto();
+              if (uri) {
+                setAvatar(uri);
+                setSetting('profileAvatar', uri);
+              }
+            } catch (e) {
+              Alert.alert('Foto konnte nicht übernommen werden', String(e));
+            }
+          }}
+        />
       </Section>
 
       <Section icon={Dumbbell} title="Sportarten" count={sports.length} hint="Sportarten anlegen, umbenennen oder entfernen.">
@@ -129,6 +194,41 @@ export default function SettingsScreen() {
         />
       </Section>
 
+      <Section icon={FolderHeart} title="Sammlungen" count={cols.length} hint="Neue Sammlungen legst du beim Bearbeiten einer Tour an.">
+        {cols.length === 0 && <Text style={{ fontSize: 14, color: c.muted }}>Noch keine Sammlungen.</Text>}
+        {cols.map((x) => (
+          <View key={x.id} style={[styles.row, { borderBottomColor: c.line }]}>
+            <Text style={{ flex: 1, fontSize: 16, color: c.text }}>{x.name} <Text style={{ color: c.muted }}>({x.count})</Text></Text>
+            <Pressable
+              hitSlop={8}
+              style={styles.iconBtn}
+              onPress={() =>
+                Alert.prompt('Sammlung umbenennen', undefined, (v) => {
+                  if (v?.trim()) {
+                    renameCollection(x.id, v.trim());
+                    reload();
+                  }
+                }, 'plain-text', x.name)
+              }
+            >
+              <Pencil size={20} color={c.muted} />
+            </Pressable>
+            <Pressable
+              hitSlop={8}
+              style={styles.iconBtn}
+              onPress={() =>
+                Alert.alert(`„${x.name}“ löschen?`, 'Die Touren selbst bleiben erhalten.', [
+                  { text: 'Abbrechen', style: 'cancel' },
+                  { text: 'Löschen', style: 'destructive', onPress: () => { deleteCollection(x.id); reload(); } },
+                ])
+              }
+            >
+              <Trash size={20} color={c.danger} />
+            </Pressable>
+          </View>
+        ))}
+      </Section>
+
       <Section icon={MapIcon} title="Karten" hint={`Kartentyp: ${mapType.label}. Offline-Karten laden.`}>
         <View style={styles.chips}>
           {MAP_TYPES.map((m) => {
@@ -141,6 +241,46 @@ export default function SettingsScreen() {
           })}
         </View>
         <Button variant="secondary" icon={HardDriveDownload} title="Offline-Karten verwalten" onPress={() => router.push('/offline')} />
+      </Section>
+
+      <Section icon={Route} title="Aufzeichnung" hint="Sprachansage, Akku-Sparmodus, Hinweise.">
+        <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>Sprachansage</Text>
+        <Segmented
+          options={ANNOUNCE}
+          value={rs.announceKm === 0 ? 'Aus' : rs.announceKm === 1 ? 'Jeden km' : 'Alle 5 km'}
+          onChange={(v) => updateRs({ announceKm: v === 'Aus' ? 0 : v === 'Jeden km' ? 1 : 5 })}
+        />
+        <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>Sagt Distanz und Zeit an, auch bei gesperrtem iPhone.</Text>
+        {switchRow("Akku-Sparmodus", "GPS etwas ungenauer und seltener. Hält deutlich länger, Distanz kann leicht abweichen.", rs.powerSave, (v) => updateRs({ powerSave: v }))}
+        {switchRow("Hinweis bei Stillstand", "Mitteilung, wenn die Aufzeichnung läuft, du dich aber 15 Minuten nicht bewegt hast.", rs.stillReminder, (v) => updateRs({ stillReminder: v }))}
+        {switchRow("Akku-Warnung", "Mitteilung bei 20 % und 10 % Akku während der Aufzeichnung.", rs.batteryWarn, (v) => updateRs({ batteryWarn: v }))}
+        <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
+          Auto-Pause ist immer aktiv: Stehst du, läuft die Bewegungszeit nicht weiter. Beim Aufzeichnen siehst du dann oben „Auto-Pause“.
+        </Text>
+      </Section>
+
+      <Section icon={Target} title="Ziele" hint={goalHint}>
+        {goalRow('Jahresziel', goalYear, (v) => {
+          setGoalYear(v);
+          setSetting('goalYear', v);
+        })}
+        {goalRow('Wochenziel', goalWeek, (v) => {
+          setGoalWeek(v);
+          setSetting('goalWeek', v);
+        })}
+        <Text style={{ fontSize: 14, color: c.muted }}>In Kilometern, alle Sportarten zusammen. Der Fortschritt steht in der Statistik.</Text>
+      </Section>
+
+      <Section icon={SunMoon} title="Darstellung" hint={theme === 'auto' ? 'Wie am iPhone eingestellt.' : theme === 'hell' ? 'Immer hell.' : 'Immer dunkel.'}>
+        <Segmented
+          options={THEMES}
+          value={theme === 'auto' ? 'Automatisch' : theme === 'hell' ? 'Hell' : 'Dunkel'}
+          onChange={(v) => {
+            const m = v === 'Hell' ? 'hell' : v === 'Dunkel' ? 'dunkel' : 'auto';
+            setTheme(m);
+            setThemeMode(m);
+          }}
+        />
       </Section>
 
       <Section icon={MapPin} title="Ortsnamen" hint={places ? 'An: Ort am Start jeder Tour.' : 'Aus.'}>
@@ -162,12 +302,26 @@ export default function SettingsScreen() {
         </View>
       </Section>
 
-      <Section icon={ShieldCheck} title="Sicherung" hint="Alle Touren in einer Datei sichern oder zurückholen.">
+      <Section
+        icon={ShieldCheck}
+        title="Sicherung"
+        hint={backupDays == null ? 'Noch keine Sicherung erstellt.' : backupDays === 0 ? 'Letzte Sicherung: heute.' : `Letzte Sicherung vor ${backupDays} Tagen.`}
+      >
         <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
           Speichert alle Touren in einer Datei, z. B. in „Dateien“, auf dem PC oder per AirDrop. Damit kannst du alles auf
           ein neues iPhone übernehmen.
         </Text>
-        <Button variant="secondary" icon={Download} title="Sicherung erstellen" onPress={() => exportBackup().catch((e) => Alert.alert('Fehler', String(e)))} />
+        <Button
+          variant="secondary"
+          icon={Download}
+          title="Sicherung erstellen"
+          onPress={() =>
+            exportBackup()
+              .then(() => setBackupDays(daysSinceBackup()))
+              .catch((e) => Alert.alert('Fehler', String(e)))
+          }
+        />
+        <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>Ist die letzte Sicherung älter als 30 Tage, erinnert dich das Profil daran.</Text>
         <Button variant="secondary" icon={ArchiveRestore} title="Aus Sicherung wiederherstellen" onPress={onRestore} />
       </Section>
 

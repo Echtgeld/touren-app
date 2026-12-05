@@ -1,0 +1,59 @@
+import { useState } from 'react';
+import { type LayoutChangeEvent, Text, View } from 'react-native';
+import Svg, { G, Line, Rect, Text as SvgText } from 'react-native-svg';
+
+import { useColors } from '@/theme/colors';
+
+export type Bar = { label: string; parts: { color: string; value: number }[] };
+
+/** Gestapelte Balken, z. B. km pro Woche nach Sportart */
+export function BarChart({ bars, unit, height = 160 }: { bars: Bar[]; unit: string; height?: number }) {
+  const c = useColors();
+  const [w, setW] = useState(0);
+  const max = Math.max(1, ...bars.map((b) => b.parts.reduce((a, p) => a + p.value, 0)));
+  const top = niceMax(max);
+  const PAD = { left: 34, bottom: 20, top: 8 };
+  const ih = height - PAD.bottom - PAD.top;
+  const bw = bars.length ? (w - PAD.left) / bars.length : 0;
+  return (
+    <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={{ height }}>
+      {w > 0 && (
+        <Svg width={w} height={height}>
+          {[0, top / 2, top].map((t) => {
+            const y = PAD.top + ih - (t / top) * ih;
+            return (
+              <G key={t}>
+                <Line x1={PAD.left} x2={w} y1={y} y2={y} stroke={c.line} strokeDasharray="3 4" />
+                <SvgText x={PAD.left - 6} y={y + 4} fontSize={10} fill={c.muted} textAnchor="end">
+                  {String(Math.round(t))}
+                </SvgText>
+              </G>
+            );
+          })}
+          {bars.map((b, i) => {
+            let y = PAD.top + ih;
+            const x = PAD.left + i * bw + bw * 0.18;
+            return (
+              <G key={i}>
+                {b.parts.map((p, k) => {
+                  const h = (p.value / top) * ih;
+                  y -= h;
+                  return h > 0 ? <Rect key={k} x={x} y={y} width={bw * 0.64} height={h} rx={2} fill={p.color} /> : null;
+                })}
+                <SvgText x={x + bw * 0.32} y={height - 5} fontSize={10} fill={c.muted} textAnchor="middle">
+                  {b.label}
+                </SvgText>
+              </G>
+            );
+          })}
+        </Svg>
+      )}
+      <Text style={{ position: 'absolute', top: -2, left: 0, fontSize: 10, color: c.muted }}>{unit}</Text>
+    </View>
+  );
+}
+
+function niceMax(v: number) {
+  const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000];
+  return steps.find((s) => s * 2 >= v) ? steps.find((s) => s * 2 >= v)! * 2 : Math.ceil(v);
+}

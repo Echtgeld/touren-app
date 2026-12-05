@@ -3,7 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as SQLite from 'expo-sqlite';
 
-import { checkpoint, DB_NAME, mergeBackup } from './db';
+import { checkpoint, DB_NAME, getSetting, mergeBackup, setSetting } from './db';
 
 const dbFile = () => {
   const dir: string = SQLite.defaultDatabaseDirectory;
@@ -18,6 +18,13 @@ export async function exportBackup() {
   if (target.exists) target.delete();
   dbFile().copy(target);
   await Sharing.shareAsync(target.uri, { dialogTitle: 'Sicherung speichern', UTI: 'public.database' });
+  setSetting('lastBackup', String(Date.now()));
+}
+
+/** Tage seit der letzten Sicherung (null = noch nie) */
+export function daysSinceBackup(): number | null {
+  const v = Number(getSetting('lastBackup'));
+  return v ? Math.floor((Date.now() - v) / 86_400_000) : null;
 }
 
 /** Touren aus einer Sicherungsdatei übernehmen (bestehende bleiben erhalten). */

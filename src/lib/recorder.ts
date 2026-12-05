@@ -1,7 +1,8 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 
-import { addPoints, createTour, deleteTour, finishTour, getPoints, getRecordingState, setLastSport, setRecordingState } from './db';
+import { addPoints, createTour, deleteTour, finishTour, getPoints, getRecordingState, getTour, setLastSport, setRecordingState } from './db';
+import { getRecSettings, onLocations, prepareExtras, startExtras, stopExtras } from './recordingExtras';
 
 export const LOCATION_TASK = 'touren-aufzeichnung';
 
@@ -23,16 +24,23 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(LOCATION_TASK, 
       speed: l.coords.speed,
     })),
     );
+    const tour = getTour(state.tourId);
+    await onLocations(
+      data.locations.map((l) => ({ lat: l.coords.latitude, lon: l.coords.longitude, acc: l.coords.accuracy, t: l.timestamp })),
+      tour?.started_at ?? Date.now(),
+    );
   } catch (e) {
     console.warn('Punkte konnten nicht gespeichert werden', e);
   }
 });
 
 async function startUpdates() {
+  // Akku-Sparmodus: etwas ungenauer und seltener, hält deutlich länger
+  const save = getRecSettings().powerSave;
   await Location.startLocationUpdatesAsync(LOCATION_TASK, {
-    accuracy: Location.Accuracy.BestForNavigation,
+    accuracy: save ? Location.Accuracy.High : Location.Accuracy.BestForNavigation,
     activityType: Location.ActivityType.Fitness,
-    distanceInterval: 5,
+    distanceInterval: save ? 15 : 5,
     pausesUpdatesAutomatically: false,
     showsBackgroundLocationIndicator: true,
     foregroundService: {
@@ -60,6 +68,8 @@ export async function startRecording(sport: string) {
   setLastSport(sport);
   const tourId = createTour(sport, Date.now());
   setRecordingState({ tourId, seg: 0, paused: false });
+  await prepareExtras();
+  startExtras();
   await startUpdates();
   return tourId;
 }
@@ -69,12 +79,14 @@ export async function pauseRecording() {
   if (!s) return;
   setRecordingState({ ...s, paused: true });
   await stopUpdates();
+  await stopExtras(true);
 }
 
 export async function resumeRecording() {
   const s = getRecordingState();
   if (!s) return;
   setRecordingState({ ...s, paused: false, seg: s.seg + 1 });
+  startExtras(true);
   await startUpdates();
 }
 
@@ -82,6 +94,7 @@ export async function resumeRecording() {
 export async function stopRecording(): Promise<number | null> {
   const s = getRecordingState();
   await stopUpdates();
+  await stopExtras();
   setRecordingState(null);
   if (!s) return null;
   if (getPoints(s.tourId).length < 2) {

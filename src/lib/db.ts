@@ -49,6 +49,24 @@ db.execSync(`
     ('laufen', 'Laufen', 'run', 3);
 `);
 
+db.execSync(`
+  CREATE TABLE IF NOT EXISTS collections (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS tour_collections (
+    tour_id INTEGER NOT NULL,
+    collection_id INTEGER NOT NULL,
+    PRIMARY KEY (tour_id, collection_id)
+  );
+  CREATE TABLE IF NOT EXISTS markers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tour_id INTEGER NOT NULL,
+    t INTEGER NOT NULL,
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    kind TEXT NOT NULL,
+    note TEXT
+  );
+`);
+
 // Spalten, die später dazugekommen sind
 for (const col of ['place TEXT', 'line TEXT', 'source TEXT', 'notes TEXT', 'rating INTEGER']) {
   try {
@@ -247,6 +265,8 @@ export function updateTourInfo(id: number, name: string, notes: string, rating: 
 export function deleteTour(id: number) {
   db.withTransactionSync(() => {
     db.runSync('DELETE FROM points WHERE tour_id = ?', id);
+    db.runSync('DELETE FROM markers WHERE tour_id = ?', id);
+    db.runSync('DELETE FROM tour_collections WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tours WHERE id = ?', id);
   });
 }
@@ -295,6 +315,14 @@ export function mergeBackup(path: string): { imported: number; skipped: number }
           'INSERT INTO points (tour_id, t, lat, lon, ele, acc, speed, seg) SELECT ?, t, lat, lon, ele, acc, speed, seg FROM backup.points WHERE tour_id = ?',
           Number(r.lastInsertRowId), t.id,
         );
+        try {
+          db.runSync(
+            'INSERT INTO markers (tour_id, t, lat, lon, kind, note) SELECT ?, t, lat, lon, kind, note FROM backup.markers WHERE tour_id = ?',
+            Number(r.lastInsertRowId), t.id,
+          );
+        } catch {
+          // ältere Sicherung ohne Markierungen
+        }
       });
       result.imported++;
     }
@@ -309,3 +337,77 @@ const TOUR_COLUMNS = new Set([
   'name', 'sport', 'started_at', 'ended_at', 'distance', 'total_time', 'moving_time', 'ascent', 'descent',
   'min_ele', 'max_ele', 'avg_speed', 'max_speed', 'place', 'line', 'source', 'notes', 'rating',
 ]);
+
+/* ---------- Tour zuschneiden ---------- */
+
+/** Entfernt Punkte vor `from` und nach `to` (Zeitstempel) und berechnet die Tour neu */
+export function trimTour(id: number, from: number, to: number) {
+  db.withTransactionSync(() => {
+    db.runSync('DELETE FROM points WHERE tour_id = ? AND (t < ? OR t > ?)', id, from, to);
+    db.runSync('DELETE FROM markers WHERE tour_id = ? AND (t < ? OR t > ?)', id, from, to);
+    db.runSync('UPDATE tours SET started_at = ? WHERE id = ?', from, id);
+  });
+  finishTour(id, to);
+}
+
+/* ---------- Sammlungen ---------- */
+
+export type Collection = { id: number; name: string; count: number };
+
+export function listCollections(): Collection[] {
+  return db.getAllSync<Collection>(
+    `SELECT c.id, c.name, (SELECT COUNT(*) FROM tour_collections tc WHERE tc.collection_id = c.id) AS count
+     FROM collections c ORDER BY c.name`,
+  );
+}
+
+export function addCollection(name: string): number {
+  return Number(db.runSync('INSERT INTO collections (name) VALUES (?)', name).lastInsertRowId);
+}
+
+export function renameCollection(id: number, name: string) {
+  db.runSync('UPDATE collections SET name = ? WHERE id = ?', name, id);
+}
+
+export function deleteCollection(id: number) {
+  db.withTransactionSync(() => {
+    db.runSync('DELETE FROM tour_collections WHERE collection_id = ?', id);
+    db.runSync('DELETE FROM collections WHERE id = ?', id);
+  });
+}
+
+export function collectionsOfTour(tourId: number): number[] {
+  return db.getAllSync<{ collection_id: number }>('SELECT collection_id FROM tour_collections WHERE tour_id = ?', tourId).map((r) => r.collection_id);
+}
+
+export function setTourCollections(tourId: number, ids: number[]) {
+  db.withTransactionSync(() => {
+    db.runSync('DELETE FROM tour_collections WHERE tour_id = ?', tourId);
+    for (const cid of ids) db.runSync('INSERT OR IGNORE INTO tour_collections (tour_id, collection_id) VALUES (?, ?)', tourId, cid);
+  });
+}
+
+export function toursInCollection(id: number): Set<number> {
+  return new Set(db.getAllSync<{ tour_id: number }>('SELECT tour_id FROM tour_collections WHERE collection_id = ?', id).map((r) => r.tour_id));
+}
+
+/* ---------- Markierungen ---------- */
+
+export type Marker = { id: number; tour_id: number; t: number; lat: number; lon: number; kind: string; note: string | null };
+
+export function addMarker(m: Omit<Marker, 'id'>) {
+  db.runSync('INSERT INTO markers (tour_id, t, lat, lon, kind, note) VALUES (?, ?, ?, ?, ?, ?)', m.tour_id, m.t, m.lat, m.lon, m.kind, m.note);
+}
+
+export function listMarkers(tourId: number): Marker[] {
+  return db.getAllSync<Marker>('SELECT * FROM markers WHERE tour_id = ? ORDER BY t', tourId);
+}
+
+export function deleteMarker(id: number) {
+  db.runSync('DELETE FROM markers WHERE id = ?', id);
+}
+
+/** Letzter gespeicherter Punkt der laufenden Tour (für Markierungen) */
+export function lastPoint(tourId: number): TrackPoint | null {
+  return db.getFirstSync<TrackPoint>('SELECT * FROM points WHERE tour_id = ? ORDER BY t DESC LIMIT 1', tourId);
+}

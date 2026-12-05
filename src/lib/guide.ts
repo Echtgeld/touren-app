@@ -9,20 +9,32 @@ export const GUIDE = `🐝 *Touren – Kurzanleitung*
 • Unten stehen immer Bewegungszeit und Gesamtzeit
 • Pause und Weiter jederzeit, „Beenden“ speichert die Tour
 • Ebenen-Knopf auf der Karte: Kartentyp wechseln, z. B. Satellit oder Topografisch
+• Pfeil oder Griff am Werte-Bereich: Werte ein- und ausklappen, ganz rechts wischen = kleines Höhenprofil
+• Stecknadel-Knopf: Markierung setzen, z. B. Aussicht oder Einkehr
+• „Auto-Pause“ oben: Du stehst, die Bewegungszeit läuft nicht weiter
+• Einstellungen → Aufzeichnung: Sprachansage, Akku-Sparmodus, Hinweis bei Stillstand, Akku-Warnung
 
 *Statistik*
 • Distanz, Zeit, Aufstieg und Anzahl für Tag, Woche, Monat oder Jahr
+• Ziele mit Fortschritt (in den Einstellungen festlegen)
+• Kilometer der letzten Wochen oder Monate, farbig nach Sportart
+• Kalender: Tage mit Tour sind farbig, antippen öffnet die Tour
 • Persönliche Rekorde, antippen öffnet die Tour
 
 *Profil*
-• Oben deine Summen, darunter „Meine Touren“
+• Oben deine Summen, auch je Sportart, darunter „Meine Touren“
+• Nach Sammlung filtern, z. B. „Lieblingsrunden“
 • Suchen nach Name oder Ort, nach Sportart filtern, sortieren
 • „Kartenansicht“: Zahlen zeigen, wie viele Touren dort starten. Zahl antippen, dann unten die Tour wählen.
 • Heatmap: alle gefahrenen Wege auf einen Blick
 • „Importieren“: GPX-Dateien, z. B. aus Komoot
 
 *Eine Tour ansehen*
-• Stift oben: Name, Sportart, Sterne und Notiz ändern
+• Stift oben: Name, Sportart, Sammlungen, Sterne und Notiz ändern
+• Höhenprofil: steile Stücke sind gelb, orange oder rot
+• „Fotos suchen“: zeigt deine Fotos von unterwegs, auch auf der Karte
+• „Als Bild“: Karte und Werte als Bild teilen, z. B. per WhatsApp
+• „Zuschneiden“: Anfang oder Ende abschneiden, wenn du das Beenden vergessen hast
 • Ins Diagramm tippen: große Karte mit Cursor, die Stelle wird auf der Karte markiert
 • „Nachfahren“: die Tour erscheint beim nächsten Aufzeichnen als Linie auf der Karte
 • „GPX“: Tour als Datei teilen
@@ -34,7 +46,9 @@ export const GUIDE = `🐝 *Touren – Kurzanleitung*
 4. In der App: Profil → Importieren → „vom PC übernehmen“
 
 *Einstellungen*
-• Profil: Name und Profilbild
+• Profil: Name und Profilbild (Symbol oder eigenes Foto)
+• Sammlungen umbenennen oder löschen
+• Ziele, Darstellung (hell, dunkel, automatisch)
 • Sportarten anlegen, umbenennen, entfernen
 • Karten: Kartentyp und Offline-Karten für Gegenden ohne Netz
 • Ortsnamen ein- oder ausschalten
@@ -44,7 +58,7 @@ export const GUIDE = `🐝 *Touren – Kurzanleitung*
 Mit der kostenlosen Apple-ID läuft die App 7 Tage. Dann mit Sideloadly neu aufspielen, deine Touren bleiben erhalten.
 
 *Gut zu wissen*
-Alles bleibt auf dem iPhone, es gibt kein Konto und keinen Server. Ab und zu eine Sicherung machen!`;
+Alles bleibt auf dem iPhone, es gibt kein Konto und keinen Server. Ab und zu eine Sicherung machen, das Profil erinnert nach 30 Tagen daran.`;
 
 export type Service = { name: string; what: string; data: string };
 

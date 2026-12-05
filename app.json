@@ -15,7 +15,11 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Damit die Aufzeichnung auch bei gesperrtem Bildschirm weiterläuft, braucht Touren Zugriff auf deinen Standort im Hintergrund. Die Daten bleiben auf deinem iPhone.",
         "ITSAppUsesNonExemptEncryption": false,
         "UIFileSharingEnabled": true,
-        "LSSupportsOpeningDocumentsInPlace": true
+        "LSSupportsOpeningDocumentsInPlace": true,
+        "UIBackgroundModes": [
+          "location",
+          "audio"
+        ]
       }
     },
     "android": {
@@ -38,7 +42,24 @@
           "isAndroidBackgroundLocationEnabled": true
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Touren zeigt die Fotos, die du während einer Tour gemacht hast, und lässt dich ein Profilbild wählen. Die Fotos bleiben auf deinem iPhone.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Touren zeigt die Fotos, die du während einer Tour gemacht hast, und lässt dich ein Profilbild wählen. Die Fotos bleiben auf deinem iPhone.",
+          "savePhotosPermission": false,
+          "isAccessMediaLocationEnabled": true
+        }
+      ],
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true

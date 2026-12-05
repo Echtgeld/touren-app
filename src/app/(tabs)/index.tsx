@@ -1,18 +1,22 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronDown, ChevronUp, LocateFixed, Navigation, Pause, Play, Square, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, LocateFixed, MapPinPlus, Navigation, Pause, Play, Square, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapTypeButton } from '@/components/MapTypeButton';
+import { MarkerLayer } from '@/components/MarkerLayer';
+import { OptionSheet } from '@/components/OptionSheet';
+import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { Button } from '@/components/ui';
-import { getLastSport, getPoints, getRecordingState, getSetting, getTour, listSports, type RecordingState, setSetting, type Sport } from '@/lib/db';
+import { addMarker, getLastSport, getPoints, getRecordingState, getSetting, getTour, lastPoint, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
 import { clock, distanceParts, meterParts, type Parts, speedParts } from '@/lib/format';
-import { computeStats, toLineString, type TourStats } from '@/lib/geo';
+import { buildProfile, computeStats, type ProfilePoint, toLineString, type TourStats } from '@/lib/geo';
+import { MARKER_KINDS } from '@/lib/markers';
 import { fillMissingPlaces } from '@/lib/places';
 import { ensurePermissions, pauseRecording, restoreRecording, resumeRecording, startRecording, stopRecording } from '@/lib/recorder';
 import { radius, shadow, useColors } from '@/theme/colors';
@@ -40,6 +44,10 @@ export default function RecordScreen() {
   const [stats, setStats] = useState<TourStats | null>(null);
   const [shape, setShape] = useState<GeoJSON.Feature | null>(null);
   const [compact, setCompact] = useState(false);
+  const [markers, setMarkers] = useState<Marker[]>([]);
+  const [profile, setProfile] = useState<ProfilePoint[]>([]);
+  const [standing, setStanding] = useState(false);
+  const [markerSheet, setMarkerSheet] = useState(false);
   const [follow, setFollow] = useState(true);
   const [page, setPage] = useState(0);
   const [pageWidth, setPageWidth] = useState(0);
@@ -64,6 +72,11 @@ export default function RecordScreen() {
     const pts = getPoints(s.tourId);
     setStats(computeStats(pts, tour.started_at));
     setShape(toLineString(pts));
+    setMarkers(listMarkers(s.tourId));
+    setProfile(buildProfile(pts));
+    // Auto-Pause: kein neuer Punkt seit 20 s oder zu langsam → Bewegungszeit steht
+    const last = pts[pts.length - 1];
+    setStanding(!s.paused && !!last && (Date.now() - last.t > 20_000 || (last.speed != null && last.speed >= 0 && last.speed < 0.6)));
   }, []);
 
   useFocusEffect(
@@ -205,6 +218,7 @@ export default function RecordScreen() {
           </GeoJSONSource>
         )}
         {shape && <RouteLayer shape={shape} />}
+        {recording && <MarkerLayer markers={markers} />}
         {hasPermission && <UserLocation heading />}
       </Map>
 
@@ -226,6 +240,11 @@ export default function RecordScreen() {
 
       <View style={[styles.fabs, { top: insets.top + 12 }]}>
         <MapTypeButton />
+        {recording && (
+          <Pressable style={[styles.fab, { backgroundColor: c.surface }, shadow]} onPress={() => setMarkerSheet(true)}>
+            <MapPinPlus size={22} color={c.text} />
+          </Pressable>
+        )}
         {hasPermission && (
           <Pressable
             style={[styles.fab, { backgroundColor: follow ? c.accent : c.surface }, shadow]}
@@ -235,6 +254,32 @@ export default function RecordScreen() {
           </Pressable>
         )}
       </View>
+
+      {recording && standing && (
+        <View style={[styles.autoPause, { backgroundColor: c.surface, top: insets.top + (guide ? 64 : 12) }, shadow]}>
+          <Pause size={14} color={c.accent} />
+          <Text style={{ color: c.text, fontWeight: '600', fontSize: 13 }}>Auto-Pause · Bewegungszeit steht</Text>
+        </View>
+      )}
+
+      <OptionSheet
+        visible={markerSheet}
+        title="Markierung setzen"
+        value=""
+        options={MARKER_KINDS.map((k) => ({ id: k.id, label: `${k.emoji}  ${k.label}` }))}
+        onSelect={(kind) => {
+          const st = getRecordingState();
+          if (!st) return;
+          const p = lastPoint(st.tourId);
+          if (!p) {
+            Alert.alert('Noch kein Standort', 'Warte kurz, bis der erste GPS-Punkt da ist.');
+            return;
+          }
+          addMarker({ tour_id: st.tourId, t: Date.now(), lat: p.lat, lon: p.lon, kind, note: null });
+          refresh();
+        }}
+        onClose={() => setMarkerSheet(false)}
+      />
 
       <View style={[styles.sheet, { backgroundColor: c.surface }, shadow]}>
         <Pressable hitSlop={12} onPress={() => setCompact((v) => !v)} disabled={!recording} style={{ alignSelf: 'stretch', alignItems: 'center', paddingVertical: 2 }}>
@@ -264,10 +309,17 @@ export default function RecordScreen() {
                       ))}
                     </View>
                   ))}
+                  <View style={{ width: pageWidth, justifyContent: 'center' }}>
+                    {profile.filter((p) => p.ele != null).length > 1 ? (
+                      <ProfileChart data={profile.map((p) => ({ x: p.d, y: p.ele }))} unit="m" color={c.accent} height={108} />
+                    ) : (
+                      <Text style={[styles.label, { color: c.muted }]}>Höhenprofil erscheint nach den ersten Metern</Text>
+                    )}
+                  </View>
                 </ScrollView>
               )}
               <View style={styles.dots}>
-                {pages.map((_, i) => (
+                {[...pages, null].map((_, i) => (
                   <View key={i} style={[styles.dot, { backgroundColor: i === page ? c.accent : c.line }]} />
                 ))}
               </View>
@@ -321,6 +373,7 @@ const styles = StyleSheet.create({
     position: 'absolute', left: 16, right: 80, flexDirection: 'row', alignItems: 'center', gap: 8,
     paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.pill,
   },
+  autoPause: { position: 'absolute', left: 16, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
   fab: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   sheet: {
     position: 'absolute',

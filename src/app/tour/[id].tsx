@@ -1,16 +1,20 @@
-import { Camera, Map } from '@maplibre/maplibre-react-native';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronRight, Navigation, Pencil, Share2, Star, Trash, X } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Camera, Map, type MapRef, Marker as MapMarker } from '@maplibre/maplibre-react-native';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Check, ChevronRight, Image as ImageIcon, Images, Navigation, Pencil, Scissors, Share2, Star, Trash, X } from 'lucide-react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapTypeButton } from '@/components/MapTypeButton';
+import { MarkerLayer } from '@/components/MarkerLayer';
+import { ShareCard, shareTourImage } from '@/components/ShareCard';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { Button, Card, ValueGrid } from '@/components/ui';
-import { deleteTour, getPoints, getSport, getTour, listSports, setSetting, updateTourInfo } from '@/lib/db';
+import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, listCollections, listMarkers, listSports, setSetting, setTourCollections, updateTourInfo } from '@/lib/db';
+import { markerEmoji, markerLabel } from '@/lib/markers';
+import { useTourPhotos } from '@/lib/photos';
 import { dateLong, duration, km, kmh, meters, time } from '@/lib/format';
 import { bounds, buildProfile, GRADE_COLORS, gradeColors, toLineString } from '@/lib/geo';
 import { shareTourGpx } from '@/lib/importExport';
@@ -25,14 +29,28 @@ export default function TourDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const tourId = Number(id);
   const [version, setVersion] = useState(0);
+  // nach dem Zuschneiden o. Ä. neu laden
+  useFocusEffect(useCallback(() => setVersion((v) => v + 1), []));
   const tour = useMemo(() => getTour(tourId), [tourId, version]); // eslint-disable-line react-hooks/exhaustive-deps
-  const points = useMemo(() => getPoints(tourId), [tourId]);
+  const points = useMemo(() => getPoints(tourId), [tourId, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const shape = useMemo(() => toLineString(points), [points]);
   const bbox = useMemo(() => bounds(points), [points]);
   const profile = useMemo(() => buildProfile(points), [points]);
   const grades = useMemo(() => gradeColors(profile), [profile]);
   const [cur, setCur] = useState<{ art: string; i: number } | null>(null);
-  const [edit, setEdit] = useState<{ name: string; notes: string; rating: number | null; sport: string } | null>(null);
+  const [edit, setEdit] = useState<{ name: string; notes: string; rating: number | null; sport: string; cols: number[] } | null>(null);
+  const [newCol, setNewCol] = useState('');
+  const markers = useMemo(() => listMarkers(tourId), [tourId, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cols = useMemo(() => {
+    const mine = new Set(collectionsOfTour(tourId));
+    return listCollections().filter((x) => mine.has(x.id));
+  }, [tourId, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { photos, status: photoStatus, load: loadPhotos } = useTourPhotos(tour?.started_at ?? null, tour?.ended_at ?? null);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const mapRef = useRef<MapRef>(null);
+  const shareRef = useRef<View>(null);
+  const [snap, setSnap] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
 
   if (!tour) {
     return (
@@ -87,9 +105,25 @@ export default function TourDetail() {
     );
   }
 
+  async function onShareImage() {
+    setSharing(true);
+    try {
+      const uri = await mapRef.current?.createStaticMapImage({ output: 'file' });
+      setSnap(uri ?? null);
+      // kurz warten, bis das Kartenbild in der Vorschau-Karte gezeichnet ist
+      await new Promise((r) => setTimeout(r, 400));
+      await shareTourImage(shareRef);
+    } catch (e) {
+      Alert.alert('Bild konnte nicht erstellt werden', String(e));
+    } finally {
+      setSharing(false);
+    }
+  }
+
   function save() {
     if (!edit) return;
     updateTourInfo(tourId, edit.name.trim() || tour!.name, edit.notes.trim(), edit.rating, edit.sport);
+    setTourCollections(tourId, edit.cols);
     setEdit(null);
     setVersion((v) => v + 1);
   }
@@ -103,7 +137,7 @@ export default function TourDetail() {
           headerBackTitle: 'Zurück',
           headerRight: () => (
             <View style={{ flexDirection: 'row', gap: 18 }}>
-              <Pressable hitSlop={8} onPress={() => setEdit({ name: tour.name, notes: tour.notes ?? '', rating: tour.rating, sport: tour.sport })}>
+              <Pressable hitSlop={8} onPress={() => setEdit({ name: tour.name, notes: tour.notes ?? '', rating: tour.rating, sport: tour.sport, cols: collectionsOfTour(tourId) })}>
                 <Pencil size={22} color={c.accent} />
               </Pressable>
               <Pressable hitSlop={8} onPress={onDelete}>
@@ -115,9 +149,15 @@ export default function TourDetail() {
       />
       <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={[styles.mapBox, { backgroundColor: c.surface2 }]}>
-          <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false}>
+          <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false}>
             {bbox && <Camera initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
             <RouteLayer shape={shape} />
+            <MarkerLayer markers={markers} onPress={(m) => Alert.alert(`${markerEmoji(m.kind)} ${markerLabel(m.kind)}`, time(m.t))} />
+            {photos.filter((p) => p.lat != null).map((p) => (
+              <MapMarker key={p.id} id={`p${p.id}`} lngLat={[p.lon!, p.lat!]} onPress={() => setPhoto(p.uri)}>
+                <Image source={{ uri: p.uri }} style={styles.photoPin} />
+              </MapMarker>
+            ))}
           </Map>
           <MapTypeButton style={{ position: 'absolute', top: 12, right: 12 }} />
         </View>
@@ -131,6 +171,15 @@ export default function TourDetail() {
               </Text>
             </View>
             {tour.place && <Text style={[styles.meta, { color: c.muted }]}>{tour.place}</Text>}
+            {cols.length > 0 && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                {cols.map((x) => (
+                  <View key={x.id} style={[styles.colChip, { backgroundColor: c.accentSoft }]}>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: c.accentText }}>{x.name}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
             {tour.rating != null && tour.rating > 0 && (
               <View style={{ flexDirection: 'row', gap: 2 }}>
                 {[1, 2, 3, 4, 5].map((n) => (
@@ -146,10 +195,72 @@ export default function TourDetail() {
             </Card>
           ) : null}
 
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button style={{ flex: 1 }} variant="secondary" icon={Navigation} title="Nachfahren" onPress={onFollow} />
-            <Button style={{ flex: 1 }} variant="secondary" icon={Share2} title="GPX" onPress={() => shareTourGpx(tourId)} />
+          <View style={{ gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button style={{ flex: 1 }} variant="secondary" icon={Navigation} title="Nachfahren" onPress={onFollow} />
+              <Button style={{ flex: 1 }} variant="secondary" icon={Share2} title="GPX" onPress={() => shareTourGpx(tourId)} />
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button style={{ flex: 1 }} variant="secondary" icon={ImageIcon} title={sharing ? 'Moment …' : 'Als Bild'} onPress={onShareImage} />
+              <Button
+                style={{ flex: 1 }}
+                variant="secondary"
+                icon={Scissors}
+                title="Zuschneiden"
+                onPress={() => router.push({ pathname: '/zuschneiden', params: { id: String(tourId) } })}
+              />
+            </View>
           </View>
+
+          <Card style={{ gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Images size={20} color={c.accent} />
+              <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }}>Fotos von unterwegs</Text>
+              {photos.length > 0 && <Text style={{ color: c.muted }}>{photos.length}</Text>}
+            </View>
+            {photos.length > 0 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {photos.map((p) => (
+                  <Pressable key={p.id} onPress={() => setPhoto(p.uri)}>
+                    <Image source={{ uri: p.uri }} style={styles.thumb} />
+                  </Pressable>
+                ))}
+              </ScrollView>
+            ) : photoStatus === 'done' ? (
+              <Text style={{ color: c.muted, fontSize: 14 }}>In dieser Zeit hast du keine Fotos gemacht.</Text>
+            ) : photoStatus === 'denied' ? (
+              <Text style={{ color: c.muted, fontSize: 14 }}>Kein Zugriff auf Fotos. Du kannst ihn in den iPhone-Einstellungen unter Touren → Fotos erlauben.</Text>
+            ) : (
+              <>
+                <Text style={{ color: c.muted, fontSize: 14 }}>
+                  Zeigt die Fotos aus deiner Fotos-App, die du während der Tour gemacht hast. Sie bleiben in der Fotos-App.
+                </Text>
+                <Button variant="secondary" icon={Images} title={photoStatus === 'loading' ? 'Suche …' : 'Fotos suchen'} onPress={() => loadPhotos(true)} />
+              </>
+            )}
+          </Card>
+
+          {markers.length > 0 && (
+            <Card style={{ gap: 4 }}>
+              <Text style={{ fontSize: 17, fontWeight: '700', color: c.text, marginBottom: 4 }}>Markierungen</Text>
+              {markers.map((m) => (
+                <View key={m.id} style={[styles.markerRow, { borderBottomColor: c.line }]}>
+                  <Text style={{ fontSize: 20 }}>{markerEmoji(m.kind)}</Text>
+                  <Text style={{ flex: 1, fontSize: 16, color: c.text }}>{markerLabel(m.kind)}</Text>
+                  <Text style={{ color: c.muted }}>{time(m.t)}</Text>
+                  <Pressable
+                    hitSlop={8}
+                    onPress={() => {
+                      deleteMarker(m.id);
+                      setVersion((v) => v + 1);
+                    }}
+                  >
+                    <Trash size={18} color={c.muted} />
+                  </Pressable>
+                </View>
+              ))}
+            </Card>
+          )}
 
           <Card>
             <ValueGrid
@@ -226,6 +337,36 @@ export default function TourDetail() {
           />
           <Text style={[styles.label, { color: c.text }]}>Sportart</Text>
           <SportPicker sports={listSports()} value={edit?.sport ?? null} onChange={(s) => setEdit((e) => (e ? { ...e, sport: s } : e))} />
+          <Text style={[styles.label, { color: c.text }]}>Sammlungen</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {listCollections().map((x) => {
+              const on = edit?.cols.includes(x.id);
+              return (
+                <Pressable
+                  key={x.id}
+                  onPress={() => setEdit((e) => (e ? { ...e, cols: on ? e.cols.filter((v) => v !== x.id) : [...e.cols, x.id] } : e))}
+                  style={[styles.colChip, { backgroundColor: on ? c.accent : c.surface2 }]}
+                >
+                  <Text style={{ fontWeight: '600', color: on ? c.onAccent : c.text }}>{x.name}</Text>
+                </Pressable>
+              );
+            })}
+            <TextInput
+              value={newCol}
+              onChangeText={setNewCol}
+              placeholder="+ Neue Sammlung"
+              placeholderTextColor={c.muted}
+              returnKeyType="done"
+              onSubmitEditing={() => {
+                const n = newCol.trim();
+                if (!n) return;
+                const nid = addCollection(n);
+                setNewCol('');
+                setEdit((e) => (e ? { ...e, cols: [...e.cols, nid] } : e));
+              }}
+              style={[styles.colChip, { backgroundColor: c.surface2, color: c.text, minWidth: 140 }]}
+            />
+          </View>
           <Text style={[styles.label, { color: c.text }]}>Bewertung</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {[1, 2, 3, 4, 5].map((n) => (
@@ -246,6 +387,16 @@ export default function TourDetail() {
           <Button style={{ marginTop: 16 }} icon={Check} title="Speichern" onPress={save} />
         </View>
       </Modal>
+      <Modal visible={photo != null} transparent animationType="fade" onRequestClose={() => setPhoto(null)}>
+        <Pressable style={styles.photoBg} onPress={() => setPhoto(null)}>
+          {photo && <Image source={{ uri: photo }} style={{ width: '100%', height: '80%' }} resizeMode="contain" />}
+          <Text style={{ color: '#fff', marginTop: 12 }}>Tippen zum Schließen</Text>
+        </Pressable>
+      </Modal>
+
+      <View style={{ position: 'absolute', left: -2000, top: 0 }} pointerEvents="none">
+        <ShareCard ref={shareRef} tour={tour} sportName={sport?.name ?? 'Tour'} mapImage={snap} />
+      </View>
     </>
   );
 }
@@ -253,6 +404,11 @@ export default function TourDetail() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   mapBox: { height: 300 },
+  photoPin: { width: 40, height: 40, borderRadius: 8, borderWidth: 2, borderColor: '#fff' },
+  thumb: { width: 96, height: 96, borderRadius: 10 },
+  photoBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' },
+  colChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill },
+  markerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   body: { padding: 16, gap: 16 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   meta: { fontSize: 14, flexShrink: 1 },

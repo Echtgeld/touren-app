@@ -5,8 +5,18 @@ import { Stack } from 'expo-router';
 import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 
+import * as Notifications from 'expo-notifications';
+
 import { recomputeStatsIfNeeded } from '@/lib/db';
+import { applyThemeMode } from '@/theme/appearance';
 import { useColors } from '@/theme/colors';
+
+applyThemeMode();
+
+// Hinweise (Stillstand, Akku) auch anzeigen, wenn die App gerade offen ist
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+});
 
 export default function RootLayout() {
   const c = useColors();

@@ -44,6 +44,13 @@ jobs:
         env:
           CI: 1
 
+      - name: Push-Berechtigung entfernen (kostenlose Apple-ID kann sie nicht signieren, lokale Mitteilungen brauchen sie nicht)
+        run: |
+          for f in $(find ios -name "*.entitlements"); do
+            /usr/libexec/PlistBuddy -c "Delete :aps-environment" "$f" 2>/dev/null || true
+            echo "$f:"; cat "$f"
+          done
+
       - name: CocoaPods installieren
         run: cd ios && pod install
 

@@ -1,11 +1,14 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { ShieldAlert } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, AVATARS } from '@/components/Avatar';
 import { ToursOverview } from '@/components/ToursOverview';
-import { getSetting, listTours, type Tour } from '@/lib/db';
+import { daysSinceBackup } from '@/lib/backup';
+import { getSetting, listSports, listTours, type Sport, type Tour } from '@/lib/db';
 import { duration, km, meters } from '@/lib/format';
+import { iconFor } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
 
 export default function ProfileScreen() {
@@ -13,11 +16,15 @@ export default function ProfileScreen() {
   const [tours, setTours] = useState<Tour[]>([]);
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState(AVATARS[0]);
+  const [sports, setSports] = useState<Sport[]>([]);
+  const [backupDays, setBackupDays] = useState<number | null>(null);
 
   const refresh = useCallback(() => {
     setTours(listTours());
     setName(getSetting('profileName') ?? '');
     setAvatar(getSetting('profileAvatar') ?? AVATARS[0]);
+    setSports(listSports());
+    setBackupDays(daysSinceBackup());
   }, []);
   useFocusEffect(refresh);
 
@@ -31,6 +38,19 @@ export default function ProfileScreen() {
       since: Number.isFinite(first) ? new Date(first).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) : null,
     };
   }, [tours]);
+
+  const perSport = useMemo(() => {
+    const m: Record<string, { n: number; d: number; a: number }> = {};
+    for (const t of tours) {
+      const x = (m[t.sport] ??= { n: 0, d: 0, a: 0 });
+      x.n++;
+      x.d += t.distance;
+      x.a += t.ascent;
+    }
+    return Object.entries(m).sort((a, b) => b[1].d - a[1].d);
+  }, [tours]);
+
+  const needBackup = tours.length >= 3 && (backupDays == null || backupDays > 30);
 
   const header = (
     <View style={{ gap: 16, marginBottom: 8 }}>
@@ -47,6 +67,31 @@ export default function ProfileScreen() {
         <Total label="Aufstieg" value={meters(totals.ascent)} />
         <Total label="Zeit" value={duration(totals.time)} />
       </View>
+      {perSport.length > 1 && (
+        <View style={[styles.totals, { backgroundColor: c.surface, flexDirection: 'column', gap: 10, paddingHorizontal: 14 }]}>
+          {perSport.map(([id, x]) => {
+            const sp = sports.find((s) => s.id === id);
+            const Icon = iconFor(sp?.icon);
+            return (
+              <View key={id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Icon size={18} color={c.accent} />
+                <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={1}>{sp?.name ?? id}</Text>
+                <Text style={{ fontSize: 14, color: c.muted }}>
+                  {x.n} · {km(x.d)} · ↗ {meters(x.a)}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
+      {needBackup && (
+        <Pressable onPress={() => router.navigate('/einstellungen')} style={[styles.banner, { backgroundColor: c.accentSoft }]}>
+          <ShieldAlert size={20} color={c.accentText} />
+          <Text style={{ flex: 1, color: c.accentText, fontSize: 14, lineHeight: 19 }}>
+            {backupDays == null ? 'Du hast noch nie eine Sicherung gemacht.' : `Deine letzte Sicherung ist ${backupDays} Tage alt.`} Tippe hier, um in den Einstellungen eine zu erstellen.
+          </Text>
+        </Pressable>
+      )}
       <Text style={{ fontSize: 20, fontWeight: '800', color: c.text, marginTop: 4 }}>Meine Touren</Text>
     </View>
   );
@@ -65,5 +110,6 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.card },
   totals: { flexDirection: 'row', paddingVertical: 14, paddingHorizontal: 6, borderRadius: radius.card },
 });
