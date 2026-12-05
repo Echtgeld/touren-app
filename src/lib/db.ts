@@ -1,6 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 
-import { computeStats, type TourStats, type TrackPoint } from './geo';
+import { computeStats, simplifyLine, type TourStats, type TrackPoint } from './geo';
 
 // Alle Daten liegen nur in dieser Datei auf dem iPhone.
 const db = SQLite.openDatabaseSync('touren.db');
@@ -48,6 +48,15 @@ db.execSync(`
     ('mtb', 'Mountainbike', 'mtb', 2),
     ('laufen', 'Laufen', 'run', 3);
 `);
+
+// Spalten, die später dazugekommen sind
+for (const col of ['place TEXT', 'line TEXT', 'source TEXT', 'notes TEXT', 'rating INTEGER']) {
+  try {
+    db.execSync(`ALTER TABLE tours ADD COLUMN ${col}`);
+  } catch {
+    // Spalte gibt es schon
+  }
+}
 
 /* ---------- Sportarten ---------- */
 
@@ -102,6 +111,12 @@ export type Tour = {
   max_ele: number | null;
   avg_speed: number;
   max_speed: number;
+  place: string | null;
+  /** vereinfachte Route als JSON [[lon, lat], ...] für Vorschau und Übersichtskarte */
+  line: string | null;
+  source: string | null;
+  notes: string | null;
+  rating: number | null;
 };
 
 /* ---------- Zustand der laufenden Aufzeichnung ---------- */
@@ -162,18 +177,55 @@ export function listTours(): Tour[] {
 
 export function finishTour(id: number, endedAt: number): TourStats {
   const tour = getTour(id)!;
-  const stats = computeStats(getPoints(id), tour.started_at, endedAt);
+  const points = getPoints(id);
+  const stats = computeStats(points, tour.started_at, endedAt);
   db.runSync(
     `UPDATE tours SET ended_at = ?, distance = ?, total_time = ?, moving_time = ?, ascent = ?, descent = ?,
-       min_ele = ?, max_ele = ?, avg_speed = ?, max_speed = ? WHERE id = ?`,
+       min_ele = ?, max_ele = ?, avg_speed = ?, max_speed = ?, line = ? WHERE id = ?`,
     endedAt, stats.distance, stats.totalTime, stats.movingTime, stats.ascent, stats.descent,
-    stats.minEle, stats.maxEle, stats.avgSpeed, stats.maxSpeed, id,
+    stats.minEle, stats.maxEle, stats.avgSpeed, stats.maxSpeed, JSON.stringify(simplifyLine(points)), id,
   );
   return stats;
 }
 
-export function renameTour(id: number, name: string) {
-  db.runSync('UPDATE tours SET name = ? WHERE id = ?', name, id);
+/** Komplette Tour auf einmal anlegen (für den Import). Liefert null, wenn es sie schon gibt. */
+export function insertFullTour(name: string, sport: string, points: TrackPoint[], source: string): number | null {
+  const startedAt = points[0].t;
+  const exists = db.getFirstSync<{ id: number }>('SELECT id FROM tours WHERE started_at = ?', startedAt);
+  if (exists) return null;
+  let id = 0;
+  db.withTransactionSync(() => {
+    const r = db.runSync('INSERT INTO tours (name, sport, started_at, source) VALUES (?, ?, ?, ?)', name, sport, startedAt, source);
+    id = Number(r.lastInsertRowId);
+    for (const p of points) {
+      db.runSync(
+        'INSERT INTO points (tour_id, t, lat, lon, ele, acc, speed, seg) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        id, p.t, p.lat, p.lon, p.ele, p.acc, p.speed, p.seg,
+      );
+    }
+  });
+  finishTour(id, points[points.length - 1].t);
+  return id;
+}
+
+export function setTourPlace(id: number, place: string) {
+  db.runSync('UPDATE tours SET place = ? WHERE id = ?', place, id);
+}
+
+/** Ältere Touren ohne gespeicherte Vorschau-Linie nachrüsten */
+export function backfillLines() {
+  const rows = db.getAllSync<{ id: number }>('SELECT id FROM tours WHERE line IS NULL AND ended_at IS NOT NULL');
+  for (const r of rows) {
+    db.runSync('UPDATE tours SET line = ? WHERE id = ?', JSON.stringify(simplifyLine(getPoints(r.id))), r.id);
+  }
+}
+
+export function toursWithoutPlace(): Tour[] {
+  return db.getAllSync<Tour>('SELECT * FROM tours WHERE place IS NULL AND ended_at IS NOT NULL ORDER BY started_at DESC');
+}
+
+export function updateTourInfo(id: number, name: string, notes: string, rating: number | null, sport: string) {
+  db.runSync('UPDATE tours SET name = ?, notes = ?, rating = ?, sport = ? WHERE id = ?', name, notes || null, rating, sport, id);
 }
 
 export function deleteTour(id: number) {
@@ -192,3 +244,52 @@ export function getSetting(key: string): string | null {
 export function setSetting(key: string, value: string) {
   db.runSync('INSERT OR REPLACE INTO state (key, value) VALUES (?, ?)', `setting:${key}`, value);
 }
+
+/* ---------- Sicherung ---------- */
+
+export const DB_NAME = 'touren.db';
+
+/** Schreibt alle offenen Änderungen in die Datenbankdatei, damit sie vollständig kopiert werden kann. */
+export function checkpoint() {
+  db.execSync('PRAGMA wal_checkpoint(TRUNCATE);');
+}
+
+/** Übernimmt Touren und Sportarten aus einer Sicherungsdatei. Vorhandene Touren (gleiche Startzeit) bleiben unverändert. */
+export function mergeBackup(path: string): { imported: number; skipped: number } {
+  const result = { imported: 0, skipped: 0 };
+  db.execSync(`ATTACH DATABASE '${path.replace(/'/g, "''")}' AS backup`);
+  try {
+    db.execSync('INSERT OR IGNORE INTO sports SELECT id, name, icon, sort, hidden FROM backup.sports');
+    const cols = db.getAllSync<{ name: string }>("SELECT name FROM pragma_table_info('tours', 'backup')").map((c) => c.name);
+    const tours = db.getAllSync<Record<string, unknown> & { id: number; started_at: number }>(
+      'SELECT * FROM backup.tours WHERE ended_at IS NOT NULL',
+    );
+    for (const t of tours) {
+      if (db.getFirstSync('SELECT id FROM tours WHERE started_at = ?', t.started_at)) {
+        result.skipped++;
+        continue;
+      }
+      db.withTransactionSync(() => {
+        const keep = cols.filter((c) => c !== 'id' && TOUR_COLUMNS.has(c));
+        const r = db.runSync(
+          `INSERT INTO tours (${keep.join(', ')}) VALUES (${keep.map(() => '?').join(', ')})`,
+          keep.map((c) => (t[c] ?? null) as SQLite.SQLiteBindValue),
+        );
+        db.runSync(
+          'INSERT INTO points (tour_id, t, lat, lon, ele, acc, speed, seg) SELECT ?, t, lat, lon, ele, acc, speed, seg FROM backup.points WHERE tour_id = ?',
+          Number(r.lastInsertRowId), t.id,
+        );
+      });
+      result.imported++;
+    }
+  } finally {
+    db.execSync('DETACH DATABASE backup');
+  }
+  backfillLines();
+  return result;
+}
+
+const TOUR_COLUMNS = new Set([
+  'name', 'sport', 'started_at', 'ended_at', 'distance', 'total_time', 'moving_time', 'ascent', 'descent',
+  'min_ele', 'max_ele', 'avg_speed', 'max_speed', 'place', 'line', 'source', 'notes', 'rating',
+]);

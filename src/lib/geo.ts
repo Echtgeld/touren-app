@@ -164,3 +164,18 @@ export function bounds(raw: TrackPoint[]): [number, number, number, number] | nu
   }
   return [w, s, e, n];
 }
+
+/** Gleichmäßig ausgedünnte Route [[lon, lat], ...] mit höchstens maxPoints Punkten */
+export function simplifyLine(raw: TrackPoint[], maxPoints = 300): [number, number][] {
+  const pts = usablePoints(raw);
+  if (pts.length <= maxPoints) return pts.map((p) => [round(p.lon), round(p.lat)]);
+  const step = (pts.length - 1) / (maxPoints - 1);
+  const out: [number, number][] = [];
+  for (let i = 0; i < maxPoints; i++) {
+    const p = pts[Math.round(i * step)];
+    out.push([round(p.lon), round(p.lat)]);
+  }
+  return out;
+}
+
+const round = (x: number) => Math.round(x * 1e5) / 1e5;

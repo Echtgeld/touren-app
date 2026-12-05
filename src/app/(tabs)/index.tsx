@@ -1,8 +1,8 @@
-import { Camera, Map, UserLocation } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { LocateFixed, Pause, Play, Square } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { LocateFixed, Navigation, Pause, Play, Square, X } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,14 +10,24 @@ import { MapTypeButton } from '@/components/MapTypeButton';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { Button } from '@/components/ui';
-import { getLastSport, getPoints, getRecordingState, getTour, listSports, type RecordingState, type Sport } from '@/lib/db';
+import { getLastSport, getPoints, getRecordingState, getSetting, getTour, listSports, type RecordingState, setSetting, type Sport } from '@/lib/db';
 import { clock, distanceParts, meterParts, type Parts, speedParts } from '@/lib/format';
 import { computeStats, toLineString, type TourStats } from '@/lib/geo';
+import { fillMissingPlaces } from '@/lib/places';
 import { ensurePermissions, pauseRecording, restoreRecording, resumeRecording, startRecording, stopRecording } from '@/lib/recorder';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
 type Value = { label: string; parts: Parts };
+type Guide = { id: number; name: string; line: [number, number][] };
+
+function loadGuide(): Guide | null {
+  const id = Number(getSetting('guideTour'));
+  if (!id) return null;
+  const t = getTour(id);
+  if (!t?.line) return null;
+  return { id, name: t.name, line: JSON.parse(t.line) };
+}
 
 export default function RecordScreen() {
   const c = useColors();
@@ -32,6 +42,8 @@ export default function RecordScreen() {
   const [follow, setFollow] = useState(true);
   const [page, setPage] = useState(0);
   const [pageWidth, setPageWidth] = useState(0);
+  const [guide, setGuide] = useState<Guide | null>(null);
+  const cameraRef = useRef<CameraRef>(null);
 
   useEffect(() => {
     Location.getForegroundPermissionsAsync().then(async ({ status }) => {
@@ -62,6 +74,20 @@ export default function RecordScreen() {
         if (prev && list.some((s) => s.id === prev)) return prev;
         const last = getLastSport();
         return list.find((s) => s.id === last)?.id ?? list[0]?.id ?? null;
+      });
+      // Vorlage zum Nachfahren (aus der Tourdetail-Seite gesetzt)
+      const g = loadGuide();
+      setGuide((prev) => {
+        if (g && g.id !== prev?.id && !getRecordingState()) {
+          const xs = g.line.map((p) => p[0]);
+          const ys = g.line.map((p) => p[1]);
+          setFollow(false);
+          setTimeout(() => cameraRef.current?.fitBounds(
+            [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+            { padding: { top: 120, bottom: 260, left: 40, right: 40 }, duration: 800 },
+          ), 300);
+        }
+        return g;
       });
       refresh();
       const id = setInterval(refresh, 2000);
@@ -107,7 +133,10 @@ export default function RecordScreen() {
           setRec(null);
           setStats(null);
           setShape(null);
-          if (id) router.push(`/tour/${id}`);
+          if (id) {
+            fillMissingPlaces();
+            router.push(`/tour/${id}`);
+          }
           else Alert.alert('Tour verworfen', 'Es wurden noch keine Wegpunkte aufgezeichnet.');
         },
       },
@@ -143,18 +172,41 @@ export default function RecordScreen() {
         mapStyle={mapStyle}
         logo={false}
         compass
-        compassPosition={{ top: insets.top + 12, left: 16 }}
+        compassPosition={{ top: insets.top + 70, left: 16 }}
         onRegionWillChange={(e) => {
           if (e.nativeEvent.userInteraction) setFollow(false);
         }}
       >
         <Camera
+          ref={cameraRef}
           initialViewState={{ center: [10.45, 51.16], zoom: 5 }}
           trackUserLocation={hasPermission && follow ? 'default' : undefined}
         />
+        {guide && (
+          <GeoJSONSource id="guide" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: guide.line } }}>
+            <Layer id="guide-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8 }} />
+            <Layer id="guide-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#2F6FDE', 'line-width': 5, 'line-dasharray': [1.5, 1.2] }} />
+          </GeoJSONSource>
+        )}
         {shape && <RouteLayer shape={shape} />}
         {hasPermission && <UserLocation heading />}
       </Map>
+
+      {guide && (
+        <View style={[styles.guideChip, { top: insets.top + 12, backgroundColor: c.surface }, shadow]}>
+          <Navigation size={16} color="#2F6FDE" />
+          <Text style={{ flexShrink: 1, color: c.text, fontWeight: '600' }} numberOfLines={1}>Vorlage: {guide.name}</Text>
+          <Pressable
+            hitSlop={10}
+            onPress={() => {
+              setSetting('guideTour', '');
+              setGuide(null);
+            }}
+          >
+            <X size={18} color={c.muted} />
+          </Pressable>
+        </View>
+      )}
 
       <View style={[styles.fabs, { top: insets.top + 12 }]}>
         <MapTypeButton />
@@ -240,6 +292,10 @@ export default function RecordScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   fabs: { position: 'absolute', right: 16, gap: 12 },
+  guideChip: {
+    position: 'absolute', left: 16, right: 80, flexDirection: 'row', alignItems: 'center', gap: 8,
+    paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.pill,
+  },
   fab: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   sheet: {
     position: 'absolute',

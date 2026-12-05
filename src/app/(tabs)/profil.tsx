@@ -1,11 +1,13 @@
-import { useFocusEffect } from 'expo-router';
-import { Check, Info, Map as MapIcon, Pencil, Plus, ShieldCheck, Trash, X } from 'lucide-react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { ArchiveRestore, Check, ChevronRight, Download, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, ShieldCheck, Trash, X } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Card, SectionTitle } from '@/components/ui';
+import { exportBackup, importBackup } from '@/lib/backup';
 import { addSport, hideSport, listSports, type Sport, updateSport } from '@/lib/db';
+import { placeNamesEnabled, setPlaceNamesEnabled } from '@/lib/places';
 import { iconFor, SPORT_ICONS } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
 import { MAP_TYPES, useMapType } from '@/theme/map';
@@ -18,6 +20,17 @@ export default function ProfileScreen() {
   const { mapType, setMapType } = useMapType();
   const [sports, setSports] = useState<Sport[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [places, setPlaces] = useState(placeNamesEnabled());
+
+  async function onRestore() {
+    try {
+      const r = await importBackup();
+      if (r) Alert.alert('Wiederhergestellt', `${r.imported} Touren übernommen${r.skipped ? `, ${r.skipped} waren schon vorhanden` : ''}.`);
+      reload();
+    } catch (e) {
+      Alert.alert('Wiederherstellen fehlgeschlagen', `Die Datei ist keine Touren-Sicherung. (${String(e)})`);
+    }
+  }
 
   const reload = useCallback(() => setSports(listSports()), []);
   useFocusEffect(reload);
@@ -97,8 +110,44 @@ export default function ProfileScreen() {
         </View>
       </Card>
 
+      <Pressable onPress={() => router.push('/offline')}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <HardDriveDownload size={20} color={c.accent} />
+          <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.text }}>Offline-Karten</Text>
+          <ChevronRight size={20} color={c.muted} />
+        </Card>
+      </Pressable>
+
+      <Card style={{ gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <MapPin size={20} color={c.accent} />
+          <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.text }}>Ortsnamen anzeigen</Text>
+          <Switch
+            value={places}
+            trackColor={{ true: c.accent }}
+            onValueChange={(v) => {
+              setPlaces(v);
+              setPlaceNamesEnabled(v);
+            }}
+          />
+        </View>
+        <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
+          Ermittelt den Ort am Start jeder Tour über Apples Kartendienst. Dafür wird nur der Startpunkt an Apple gesendet.
+        </Text>
+      </Card>
+
+      <Card style={{ gap: 10 }}>
+        <SectionTitle icon={ShieldCheck}>Sicherung</SectionTitle>
+        <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
+          Speichert alle Touren in einer Datei, z. B. in „Dateien“, auf dem PC oder per AirDrop. Damit kannst du alles auf
+          ein neues iPhone übernehmen.
+        </Text>
+        <Button variant="secondary" icon={Download} title="Sicherung erstellen" onPress={() => exportBackup().catch((e) => Alert.alert('Fehler', String(e)))} />
+        <Button variant="secondary" icon={ArchiveRestore} title="Aus Sicherung wiederherstellen" onPress={onRestore} />
+      </Card>
+
       <Card style={{ gap: 8 }}>
-        <SectionTitle icon={ShieldCheck}>Deine Daten</SectionTitle>
+        <SectionTitle>Deine Daten</SectionTitle>
         <Text style={{ fontSize: 15, color: c.muted, lineHeight: 21 }}>
           Alle Touren liegen nur auf diesem iPhone. Es gibt kein Konto und keinen Server. Löschst du die App, sind auch die
           Touren weg.

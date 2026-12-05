@@ -1,35 +1,41 @@
 import { Camera, Map } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Trash } from 'lucide-react-native';
-import { useMemo } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Check, Navigation, Pencil, Share2, Star, Trash, X } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MapTypeButton } from '@/components/MapTypeButton';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
-import { MapTypeButton } from '@/components/MapTypeButton';
-import { StatTiles } from '@/components/ui';
-import { deleteTour, getPoints, getSport, getTour } from '@/lib/db';
+import { SportPicker } from '@/components/SportPicker';
+import { Button, Card, StatTiles } from '@/components/ui';
+import { deleteTour, getPoints, getSport, getTour, listSports, setSetting, updateTourInfo } from '@/lib/db';
 import { dateLong, duration, km, kmh, meters, time } from '@/lib/format';
 import { bounds, buildProfile, toLineString } from '@/lib/geo';
+import { shareTourGpx } from '@/lib/importExport';
 import { iconFor } from '@/lib/sports';
-import { useColors } from '@/theme/colors';
+import { radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
 export default function TourDetail() {
-  const colors = useColors();
+  const c = useColors();
+  const insets = useSafeAreaInsets();
   const { mapStyle } = useMapType();
   const { id } = useLocalSearchParams<{ id: string }>();
   const tourId = Number(id);
-  const tour = useMemo(() => getTour(tourId), [tourId]);
+  const [version, setVersion] = useState(0);
+  const tour = useMemo(() => getTour(tourId), [tourId, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const points = useMemo(() => getPoints(tourId), [tourId]);
   const shape = useMemo(() => toLineString(points), [points]);
   const bbox = useMemo(() => bounds(points), [points]);
   const profile = useMemo(() => buildProfile(points), [points]);
+  const [edit, setEdit] = useState<{ name: string; notes: string; rating: number | null; sport: string } | null>(null);
 
   if (!tour) {
     return (
-      <View style={styles.center}>
-        <Text>Tour nicht gefunden.</Text>
+      <View style={[styles.center, { backgroundColor: c.bg }]}>
+        <Text style={{ color: c.text }}>Tour nicht gefunden.</Text>
       </View>
     );
   }
@@ -40,15 +46,20 @@ export default function TourDetail() {
   function onDelete() {
     Alert.alert('Tour löschen?', 'Das kann nicht rückgängig gemacht werden.', [
       { text: 'Abbrechen', style: 'cancel' },
-      {
-        text: 'Löschen',
-        style: 'destructive',
-        onPress: () => {
-          deleteTour(tourId);
-          router.back();
-        },
-      },
+      { text: 'Löschen', style: 'destructive', onPress: () => { deleteTour(tourId); router.back(); } },
     ]);
+  }
+
+  function onFollow() {
+    setSetting('guideTour', String(tourId));
+    router.navigate('/');
+  }
+
+  function save() {
+    if (!edit) return;
+    updateTourInfo(tourId, edit.name.trim() || tour!.name, edit.notes.trim(), edit.rating, edit.sport);
+    setEdit(null);
+    setVersion((v) => v + 1);
   }
 
   return (
@@ -59,34 +70,57 @@ export default function TourDetail() {
           title: tour.name,
           headerBackTitle: 'Zurück',
           headerRight: () => (
-            <Pressable onPress={onDelete} hitSlop={10}>
-              <Trash size={22} color={colors.danger} />
-            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 18 }}>
+              <Pressable hitSlop={8} onPress={() => setEdit({ name: tour.name, notes: tour.notes ?? '', rating: tour.rating, sport: tour.sport })}>
+                <Pencil size={22} color={c.accent} />
+              </Pressable>
+              <Pressable hitSlop={8} onPress={onDelete}>
+                <Trash size={22} color={c.danger} />
+              </Pressable>
+            </View>
           ),
         }}
       />
-      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
-        <View style={[styles.mapBox, { backgroundColor: colors.surface2 }]}>
+      <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
+        <View style={[styles.mapBox, { backgroundColor: c.surface2 }]}>
           <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false}>
-            {bbox && (
-              <Camera
-                initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }}
-              />
-            )}
+            {bbox && <Camera initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
             <RouteLayer shape={shape} />
           </Map>
           <MapTypeButton style={{ position: 'absolute', top: 12, right: 12 }} />
         </View>
 
         <View style={styles.body}>
-          <View style={styles.metaRow}>
-            <SportIcon size={18} color={colors.accent} />
-            <Text style={[styles.meta, { color: colors.muted }]}>
-              {sport?.name ?? 'Tour'} · {dateLong(tour.started_at)} · {time(tour.started_at)}–{time(tour.ended_at ?? tour.started_at)}
-            </Text>
+          <View style={{ gap: 4 }}>
+            <View style={styles.metaRow}>
+              <SportIcon size={18} color={c.accent} />
+              <Text style={[styles.meta, { color: c.muted }]}>
+                {sport?.name ?? 'Tour'} · {dateLong(tour.started_at)} · {time(tour.started_at)}–{time(tour.ended_at ?? tour.started_at)}
+              </Text>
+            </View>
+            {tour.place && <Text style={[styles.meta, { color: c.muted }]}>{tour.place}</Text>}
+            {tour.rating != null && tour.rating > 0 && (
+              <View style={{ flexDirection: 'row', gap: 2 }}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <Star key={n} size={18} color="#F08C00" fill={n <= tour.rating! ? '#F08C00' : 'transparent'} />
+                ))}
+              </View>
+            )}
           </View>
 
-          <StatTiles columns={3}
+          {tour.notes ? (
+            <Card>
+              <Text style={{ fontSize: 15, color: c.text, lineHeight: 21 }}>{tour.notes}</Text>
+            </Card>
+          ) : null}
+
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button style={{ flex: 1 }} variant="secondary" icon={Navigation} title="Nachfahren" onPress={onFollow} />
+            <Button style={{ flex: 1 }} variant="secondary" icon={Share2} title="GPX" onPress={() => shareTourGpx(tourId)} />
+          </View>
+
+          <StatTiles
+            columns={3}
             stats={[
               { label: 'Distanz', value: km(tour.distance) },
               { label: 'Bewegungszeit', value: duration(tour.moving_time) },
@@ -94,29 +128,63 @@ export default function TourDetail() {
               { label: 'Ø Geschwindigkeit', value: kmh(tour.avg_speed) },
               { label: 'Max. Geschwindigkeit', value: kmh(tour.max_speed) },
               { label: 'Pausen', value: duration(Math.max(0, tour.total_time - tour.moving_time)) },
-              { label: 'Bergauf', value: meters(tour.ascent) },
-              { label: 'Bergab', value: meters(tour.descent) },
+              { label: 'Aufstieg', value: meters(tour.ascent) },
+              { label: 'Abstieg', value: meters(tour.descent) },
               { label: 'Höchster Punkt', value: meters(tour.max_ele) },
               { label: 'Tiefster Punkt', value: meters(tour.min_ele) },
             ]}
           />
 
-          <ProfileChart
-            title="Höhenprofil"
-            unit="m"
-            color={colors.accent}
-            data={profile.map((p) => ({ x: p.d, y: p.ele }))}
-          />
-          <ProfileChart
-            title="Geschwindigkeitsprofil"
-            unit="km/h"
-            color={colors.route}
-            decimals={0}
-            minRange={5}
-            data={profile.map((p) => ({ x: p.d, y: p.speed == null ? null : p.speed * 3.6 }))}
-          />
+          <Card style={{ gap: 20 }}>
+            <ProfileChart title="Höhenprofil" unit="m" color={c.accent} data={profile.map((p) => ({ x: p.d, y: p.ele }))} />
+            <ProfileChart
+              title="Geschwindigkeitsprofil"
+              unit="km/h"
+              color={c.route}
+              minRange={5}
+              data={profile.map((p) => ({ x: p.d, y: p.speed == null ? null : p.speed * 3.6 }))}
+            />
+          </Card>
         </View>
       </ScrollView>
+
+      <Modal visible={edit != null} transparent animationType="slide" onRequestClose={() => setEdit(null)}>
+        <Pressable style={styles.backdrop} onPress={() => setEdit(null)} />
+        <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + 16 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={{ flex: 1, fontSize: 18, fontWeight: '700', color: c.text }}>Tour bearbeiten</Text>
+            <Pressable hitSlop={8} onPress={() => setEdit(null)}>
+              <X size={24} color={c.muted} />
+            </Pressable>
+          </View>
+          <Text style={[styles.label, { color: c.text }]}>Name</Text>
+          <TextInput
+            value={edit?.name ?? ''}
+            onChangeText={(name) => setEdit((e) => (e ? { ...e, name } : e))}
+            style={[styles.input, { backgroundColor: c.surface2, color: c.text }]}
+          />
+          <Text style={[styles.label, { color: c.text }]}>Sportart</Text>
+          <SportPicker sports={listSports()} value={edit?.sport ?? null} onChange={(s) => setEdit((e) => (e ? { ...e, sport: s } : e))} />
+          <Text style={[styles.label, { color: c.text }]}>Bewertung</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <Pressable key={n} hitSlop={6} onPress={() => setEdit((e) => (e ? { ...e, rating: e.rating === n ? null : n } : e))}>
+                <Star size={32} color="#F08C00" fill={edit?.rating != null && n <= edit.rating ? '#F08C00' : 'transparent'} />
+              </Pressable>
+            ))}
+          </View>
+          <Text style={[styles.label, { color: c.text }]}>Notiz</Text>
+          <TextInput
+            value={edit?.notes ?? ''}
+            onChangeText={(notes) => setEdit((e) => (e ? { ...e, notes } : e))}
+            placeholder="Wie war die Tour?"
+            placeholderTextColor={c.muted}
+            multiline
+            style={[styles.input, { backgroundColor: c.surface2, color: c.text, minHeight: 90, textAlignVertical: 'top' }]}
+          />
+          <Button style={{ marginTop: 16 }} icon={Check} title="Speichern" onPress={save} />
+        </View>
+      </Modal>
     </>
   );
 }
@@ -124,7 +192,11 @@ export default function TourDetail() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   mapBox: { height: 300 },
-  body: { padding: 16, gap: 20 },
+  body: { padding: 16, gap: 16 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   meta: { fontSize: 14, flexShrink: 1 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
+  sheet: { borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, padding: 16 },
+  label: { fontSize: 15, fontWeight: '600', marginTop: 14, marginBottom: 6 },
+  input: { borderRadius: radius.m, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
 });

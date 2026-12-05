@@ -1,0 +1,33 @@
+import * as DocumentPicker from 'expo-document-picker';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import * as SQLite from 'expo-sqlite';
+
+import { checkpoint, DB_NAME, mergeBackup } from './db';
+
+const dbFile = () => {
+  const dir: string = SQLite.defaultDatabaseDirectory;
+  return new File(dir.startsWith('file://') ? dir : `file://${dir}`, DB_NAME);
+};
+
+/** Komplette Sicherung aller Touren als eine Datei, z. B. in „Dateien“ oder per AirDrop speichern. */
+export async function exportBackup() {
+  checkpoint();
+  const date = new Date().toISOString().slice(0, 10);
+  const target = new File(Paths.cache, `Touren-Sicherung-${date}.db`);
+  if (target.exists) target.delete();
+  dbFile().copy(target);
+  await Sharing.shareAsync(target.uri, { dialogTitle: 'Sicherung speichern', UTI: 'public.database' });
+}
+
+/** Touren aus einer Sicherungsdatei übernehmen (bestehende bleiben erhalten). */
+export async function importBackup() {
+  const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+  if (res.canceled) return null;
+  const picked = new File(res.assets[0].uri);
+  const copy = new File(Paths.cache, 'wiederherstellen.db');
+  if (copy.exists) copy.delete();
+  picked.copy(copy);
+  const path = decodeURIComponent(copy.uri.replace(/^file:\/\//, ''));
+  return mergeBackup(path);
+}
