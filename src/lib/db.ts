@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 
 import { computeStats, simplifyLine, type TourStats, type TrackPoint } from './geo';
+import { findPeaks, type PeakVisit } from './peaks';
 
 // Alle Daten liegen nur in dieser Datei auf dem iPhone.
 const db = SQLite.openDatabaseSync('touren.db');
@@ -65,6 +66,16 @@ db.execSync(`
     kind TEXT NOT NULL,
     note TEXT
   );
+  CREATE TABLE IF NOT EXISTS tour_peaks (
+    tour_id INTEGER NOT NULL,
+    peak_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    ele REAL,
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    t INTEGER NOT NULL,
+    PRIMARY KEY (tour_id, peak_id)
+  );
 `);
 
 // Spalten, die später dazugekommen sind
@@ -98,6 +109,13 @@ export function addSport(name: string, icon: string): string {
 
 export function updateSport(id: string, name: string, icon: string) {
   db.runSync('UPDATE sports SET name = ?, icon = ? WHERE id = ?', name, icon, id);
+}
+
+/** Neue Reihenfolge der Sportarten speichern (ids in gewünschter Reihenfolge). */
+export function reorderSports(ids: string[]) {
+  db.withTransactionSync(() => {
+    ids.forEach((id, i) => db.runSync('UPDATE sports SET sort = ? WHERE id = ?', i + 1, id));
+  });
 }
 
 /** Sportart aus der Auswahl entfernen. Touren mit dieser Sportart bleiben erhalten. */
@@ -203,6 +221,7 @@ export function finishTour(id: number, endedAt: number): TourStats {
     endedAt, stats.distance, stats.totalTime, stats.movingTime, stats.ascent, stats.descent,
     stats.minEle, stats.maxEle, stats.avgSpeed, stats.maxSpeed, JSON.stringify(simplifyLine(points)), id,
   );
+  savePeaks(id, points);
   return stats;
 }
 
@@ -266,6 +285,7 @@ export function deleteTour(id: number) {
   db.withTransactionSync(() => {
     db.runSync('DELETE FROM points WHERE tour_id = ?', id);
     db.runSync('DELETE FROM markers WHERE tour_id = ?', id);
+    db.runSync('DELETE FROM tour_peaks WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tour_collections WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tours WHERE id = ?', id);
   });
@@ -330,6 +350,8 @@ export function mergeBackup(path: string): { imported: number; skipped: number }
     db.execSync('DETACH DATABASE backup');
   }
   backfillLines();
+  if (result.imported > 0) setSetting('peaksVersion', '');
+  backfillPeaks();
   return result;
 }
 
@@ -410,4 +432,50 @@ export function deleteMarker(id: number) {
 /** Letzter gespeicherter Punkt der laufenden Tour (für Markierungen) */
 export function lastPoint(tourId: number): TrackPoint | null {
   return db.getFirstSync<TrackPoint>('SELECT * FROM points WHERE tour_id = ? ORDER BY t DESC LIMIT 1', tourId);
+}
+
+/* ---------- Gipfel ---------- */
+
+export type TourPeak = PeakVisit & { tour_id: number };
+export type PeakVisitRow = TourPeak & { sport: string; tour_name: string; started_at: number };
+
+/** Gipfel einer Tour neu ermitteln und speichern */
+function savePeaks(tourId: number, points: TrackPoint[]) {
+  let found: PeakVisit[] = [];
+  try {
+    found = findPeaks(points);
+  } catch {
+    // Gipfel sind ein Extra, die Tour soll trotzdem gespeichert werden
+  }
+  db.withTransactionSync(() => {
+    db.runSync('DELETE FROM tour_peaks WHERE tour_id = ?', tourId);
+    for (const p of found) {
+      db.runSync(
+        'INSERT OR REPLACE INTO tour_peaks (tour_id, peak_id, name, ele, lat, lon, t) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        tourId, p.id, p.name, p.ele, p.lat, p.lon, p.t,
+      );
+    }
+  });
+}
+
+const PEAKS_VERSION = '1';
+
+/** Gipfel für alle Touren ermitteln, z. B. nach dem ersten Start mit Gipfeln oder nach einer Wiederherstellung */
+export function backfillPeaks() {
+  if (getSetting('peaksVersion') === PEAKS_VERSION) return;
+  const rows = db.getAllSync<{ id: number }>('SELECT id FROM tours WHERE ended_at IS NOT NULL');
+  for (const r of rows) savePeaks(r.id, getPoints(r.id));
+  setSetting('peaksVersion', PEAKS_VERSION);
+}
+
+export function listTourPeaks(tourId: number): TourPeak[] {
+  return db.getAllSync<TourPeak>('SELECT peak_id AS id, tour_id, name, ele, lat, lon, t FROM tour_peaks WHERE tour_id = ? ORDER BY t', tourId);
+}
+
+/** Alle Gipfelbesuche mit Sportart und Datum der Tour, neueste zuerst */
+export function listPeakVisits(): PeakVisitRow[] {
+  return db.getAllSync<PeakVisitRow>(
+    `SELECT p.peak_id AS id, p.tour_id, p.name, p.ele, p.lat, p.lon, p.t, t.sport, t.name AS tour_name, t.started_at
+       FROM tour_peaks p JOIN tours t ON t.id = p.tour_id WHERE t.ended_at IS NOT NULL ORDER BY p.t DESC`,
+  );
 }

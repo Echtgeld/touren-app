@@ -15,11 +15,18 @@ export const GUIDE = `🐝 *Touren – Kurzanleitung*
 • Einstellungen → Aufzeichnung: Sprachansage, Akku-Sparmodus, Hinweis bei Stillstand, Akku-Warnung
 
 *Statistik*
+• Oben nach Sportart filtern oder „Alle“, der Filter gilt für die ganze Seite
 • Distanz, Zeit, Aufstieg und Anzahl für Tag, Woche, Monat oder Jahr
 • Ziele mit Fortschritt (in den Einstellungen festlegen)
-• Kilometer der letzten Wochen oder Monate, farbig nach Sportart
-• Kalender: Tage mit Tour sind farbig, antippen öffnet die Tour
+• Kilometer und Höhenmeter der letzten Wochen oder Monate, seitlich wischen zum Umschalten
+• Gipfel: alle Gipfel, an denen du warst, mit Höhe und Datum
 • Persönliche Rekorde, antippen öffnet die Tour
+• Ganz unten der Kalender zum Aufklappen
+
+*Gipfel sammeln*
+• Führt eine Tour näher als 50 m an einem Gipfel vorbei, wird er gesammelt
+• Die Gipfel stehen bei der Tour und auf ihrer Karte
+• Gipfel aus OpenStreetMap für Deutschland, Österreich, Schweiz und Südtirol, sie liegen in der App (kein Internet nötig)
 
 *Profil*
 • Oben deine Summen, auch je Sportart, darunter „Meine Touren“
@@ -49,7 +56,7 @@ export const GUIDE = `🐝 *Touren – Kurzanleitung*
 • Profil: Name und Profilbild (Symbol oder eigenes Foto)
 • Sammlungen umbenennen oder löschen
 • Ziele, Darstellung (hell, dunkel, automatisch)
-• Sportarten anlegen, umbenennen, entfernen
+• Sportarten anlegen, umbenennen, sortieren (Pfeile), entfernen
 • Karten: Kartentyp und Offline-Karten für Gegenden ohne Netz
 • Ortsnamen ein- oder ausschalten
 • Sicherung erstellen und wiederherstellen
@@ -68,7 +75,7 @@ export const SERVICES: Service[] = [
   { name: 'Sideloadly (PC)', what: 'Spielt die App per Kabel auf das iPhone.', data: 'Deine Apple-ID wird nur zum Signieren an Apple geschickt.' },
   { name: 'Apple-ID (kostenlos)', what: 'Signiert die App, damit das iPhone sie startet. Gilt 7 Tage.', data: 'Keine Touren.' },
   { name: 'iTunes (PC)', what: 'Dateifreigabe: GPX-Dateien vom PC in die App ziehen.', data: 'Bleibt zwischen PC und iPhone.' },
-  { name: 'OpenFreeMap / OpenStreetMap', what: 'Karten Standard, Hell, Bunt und Dunkel.', data: 'Lädt nur Kartenkacheln, keine Touren.' },
+  { name: 'OpenFreeMap / OpenStreetMap', what: 'Karten Standard, Hell, Bunt und Dunkel. Die Gipfel-Liste stammt ebenfalls aus OpenStreetMap und liegt in der App.', data: 'Lädt nur Kartenkacheln, keine Touren.' },
   { name: 'OpenTopoMap', what: 'Topografische Karte mit Höhenlinien.', data: 'Lädt nur Kartenkacheln.' },
   { name: 'Esri World Imagery', what: 'Satellitenbilder.', data: 'Lädt nur Kartenkacheln.' },
   { name: 'Apple Kartendienst', what: 'Ortsname am Start einer Tour, abschaltbar.', data: 'Nur der Startpunkt der Tour.' },

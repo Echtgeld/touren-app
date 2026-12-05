@@ -1,17 +1,21 @@
 import { router, useFocusEffect } from 'expo-router';
-import { CalendarDays, ChartColumn, ChevronLeft, ChevronRight, Target, Trophy } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CalendarDays, ChartColumn, ChevronLeft, ChevronRight, Mountain, Target, Trophy } from 'lucide-react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Card, Segmented, SectionTitle, StatTiles } from '@/components/ui';
+import { Card, Segmented, SectionTitle } from '@/components/ui';
+import { Section } from '@/components/Section';
 import { type Bar, BarChart } from '@/components/BarChart';
-import { getSetting, listSports, listTours, type Sport, type Tour } from '@/lib/db';
+import { getSetting, listPeakVisits, listSports, listTours, type PeakVisitRow, type Sport, type Tour } from '@/lib/db';
+import { iconFor } from '@/lib/sports';
 import { radius } from '@/theme/colors';
 import { dateLong, duration, km, kmh, meters } from '@/lib/format';
 import { useColors } from '@/theme/colors';
 
 const PERIODS = ['Tag', 'Woche', 'Monat', 'Jahr'] as const;
 const CHART_MODES = ['Wochen', 'Monate'] as const;
+const METRICS = ['Kilometer', 'Höhenmeter'] as const;
+type Metric = (typeof METRICS)[number];
 const SPORT_COLORS = ['#3F8F4B', '#2F6FDE', '#E8642C', '#8E44AD', '#D4A017', '#16A2B8', '#C2255C'];
 type Period = (typeof PERIODS)[number];
 
@@ -37,7 +41,7 @@ function records(tours: Tour[]): Record_[] {
   const time = best((t) => t.moving_time);
   if (time) out.push({ label: 'Längste Bewegungszeit', tour: time, value: duration(time.moving_time) });
   const fast = best((t) => t.avg_speed, tours.filter((t) => t.distance >= 1000));
-  if (fast) out.push({ label: 'Schnellster Schnitt (ab 1 km)', tour: fast, value: kmh(fast.avg_speed) });
+  if (fast) out.push({ label: 'Höchste Ø-Geschwindigkeit (ab 1 km)', tour: fast, value: kmh(fast.avg_speed) });
   const high = best((t) => t.max_ele ?? -Infinity);
   if (high?.max_ele != null) out.push({ label: 'Höchster Punkt', tour: high, value: meters(high.max_ele) });
   return out;
@@ -46,21 +50,32 @@ function records(tours: Tour[]): Record_[] {
 export default function StatsScreen() {
   const c = useColors();
   const [period, setPeriod] = useState<Period>('Woche');
-  const [tours, setTours] = useState<Tour[]>([]);
+  const [allTours, setAllTours] = useState<Tour[]>([]);
+  const [allVisits, setAllVisits] = useState<PeakVisitRow[]>([]);
   const [sports, setSports] = useState<Sport[]>([]);
   const [goals, setGoals] = useState({ year: 0, week: 0 });
   const [chartMode, setChartMode] = useState<(typeof CHART_MODES)[number]>('Wochen');
+  const [filter, setFilter] = useState<string>('alle');
+  const [metric, setMetric] = useState<Metric>('Kilometer');
+  const [chartW, setChartW] = useState(0);
+  const pager = useRef<ScrollView>(null);
+  const [showAllPeaks, setShowAllPeaks] = useState(false);
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
   useFocusEffect(
     useCallback(() => {
-      setTours(listTours());
+      setAllTours(listTours());
       setSports(listSports());
+      setAllVisits(listPeakVisits());
       setGoals({ year: Number(getSetting('goalYear')) || 0, week: Number(getSetting('goalWeek')) || 0 });
     }, []),
   );
+
+  // Der Sportart-Filter oben wirkt auf alles auf dieser Seite
+  const tours = useMemo(() => (filter === 'alle' ? allTours : allTours.filter((t) => t.sport === filter)), [allTours, filter]);
+  const visits = useMemo(() => (filter === 'alle' ? allVisits : allVisits.filter((v) => v.sport === filter)), [allVisits, filter]);
 
   const colorOf = useMemo(() => {
     const m: Record<string, string> = {};
@@ -68,7 +83,7 @@ export default function StatsScreen() {
     return (id: string) => m[id] ?? '#999999';
   }, [sports]);
 
-  const bars = useMemo<Bar[]>(() => {
+  const ranges = useMemo(() => {
     const now = new Date();
     const out: { from: number; to: number; label: string }[] = [];
     if (chartMode === 'Wochen') {
@@ -84,14 +99,23 @@ export default function StatsScreen() {
         out.push({ from: d.getTime(), to: new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(), label: d.toLocaleDateString('de-DE', { month: 'narrow' }) });
       }
     }
-    return out.map((r) => {
-      const per: Record<string, number> = {};
-      for (const t of tours) if (t.started_at >= r.from && t.started_at < r.to) per[t.sport] = (per[t.sport] ?? 0) + t.distance / 1000;
-      return { label: r.label, parts: Object.entries(per).map(([id, v]) => ({ color: colorOf(id), value: v })) };
-    });
-  }, [tours, chartMode, colorOf]);
+    return out;
+  }, [chartMode]);
 
-  const usedSports = useMemo(() => sports.filter((sp) => tours.some((t) => t.sport === sp.id)), [sports, tours]);
+  const barsFor = useCallback(
+    (f: (t: Tour) => number): Bar[] =>
+      ranges.map((r) => {
+        const per: Record<string, number> = {};
+        for (const t of tours) if (t.started_at >= r.from && t.started_at < r.to) per[t.sport] = (per[t.sport] ?? 0) + f(t);
+        return { label: r.label, parts: Object.entries(per).map(([id, v]) => ({ color: colorOf(id), value: v })) };
+      }),
+    [ranges, tours, colorOf],
+  );
+  const kmBars = useMemo(() => barsFor((t) => t.distance / 1000), [barsFor]);
+  const hmBars = useMemo(() => barsFor((t) => t.ascent), [barsFor]);
+
+  const usedSports = useMemo(() => sports.filter((sp) => allTours.some((t) => t.sport === sp.id)), [sports, allTours]);
+  const chartSports = useMemo(() => usedSports.filter((sp) => tours.some((t) => t.sport === sp.id)), [usedSports, tours]);
 
   const calendar = useMemo(() => {
     const y = month.getFullYear();
@@ -106,6 +130,19 @@ export default function StatsScreen() {
     return { days, offset, byDay };
   }, [tours, month]);
 
+  // Gipfel: jeder Gipfel einmal, mit Anzahl der Besuche und dem letzten Besuch
+  const peaks = useMemo(() => {
+    const m = new Map<number, { v: PeakVisitRow; count: number }>();
+    for (const v of visits) {
+      const e = m.get(v.id);
+      if (e) e.count++;
+      else m.set(v.id, { v, count: 1 });
+    }
+    const list = [...m.values()];
+    const highest = list.reduce<PeakVisitRow | null>((a, x) => (x.v.ele != null && (!a || x.v.ele > (a.ele ?? -1)) ? x.v : a), null);
+    return { list, highest };
+  }, [visits]);
+
   const yearKm = tours.filter((t) => t.started_at >= periodStart('Jahr')).reduce((a, t) => a + t.distance, 0) / 1000;
   const weekKm = tours.filter((t) => t.started_at >= periodStart('Woche')).reduce((a, t) => a + t.distance, 0) / 1000;
   // Wo man beim Jahresziel heute stehen müsste
@@ -117,35 +154,105 @@ export default function StatsScreen() {
   }, [tours, period]);
   const recs = useMemo(() => records(tours), [tours]);
   const sum = (f: (t: Tour) => number) => selected.reduce((a, t) => a + f(t), 0);
+  const filterName = filter === 'alle' ? null : sports.find((sp) => sp.id === filter)?.name ?? null;
+
+  const showMetric = (m: Metric) => {
+    setMetric(m);
+    pager.current?.scrollTo({ x: m === 'Kilometer' ? 0 : chartW, animated: true });
+  };
+  const onPage = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (chartW > 0) setMetric(Math.round(e.nativeEvent.contentOffset.x / chartW) === 0 ? 'Kilometer' : 'Höhenmeter');
+  };
 
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }}>
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+      {usedSports.length > 1 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -16 }}>
+          <View style={{ width: 8 }} />
+          {[{ id: 'alle', name: 'Alle', icon: '' } as const, ...usedSports].map((sp) => {
+            const on = filter === sp.id;
+            const Icon = sp.id === 'alle' ? null : iconFor(sp.icon);
+            return (
+              <Pressable
+                key={sp.id}
+                onPress={() => setFilter(sp.id)}
+                style={[styles.chip, { backgroundColor: on ? c.accent : c.surface2 }]}
+              >
+                {Icon && <Icon size={16} color={on ? '#fff' : c.text} />}
+                <Text style={{ fontSize: 15, fontWeight: '600', color: on ? '#fff' : c.text }}>{sp.name}</Text>
+              </Pressable>
+            );
+          })}
+          <View style={{ width: 8 }} />
+        </ScrollView>
+      )}
+
       <Segmented options={PERIODS} value={period} onChange={setPeriod} />
-      <Text style={[styles.h2, { color: c.text }]}>{LABEL[period]}</Text>
-      <StatTiles
-        stats={[
-          { label: 'Distanz', value: km(sum((t) => t.distance)) },
-          { label: 'Bewegungszeit', value: duration(sum((t) => t.moving_time)) },
-          { label: 'Aufstieg', value: meters(sum((t) => t.ascent)) },
-          { label: 'Touren', value: String(selected.length) },
-        ]}
-      />
+      <Card style={{ paddingVertical: 12, paddingHorizontal: 8, gap: 8 }}>
+        <Text style={{ fontSize: 15, fontWeight: '700', color: c.text, paddingHorizontal: 8 }}>
+          {LABEL[period]}{filterName ? ` · ${filterName}` : ''}
+        </Text>
+        <View style={{ flexDirection: 'row' }}>
+          {[
+            { label: 'Distanz', value: km(sum((t) => t.distance)) },
+            { label: 'Bewegung', value: duration(sum((t) => t.moving_time)) },
+            { label: 'Aufstieg', value: meters(sum((t) => t.ascent)) },
+            { label: 'Touren', value: String(selected.length) },
+          ].map((x, i) => (
+            <View key={x.label} style={[styles.mini, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.line }]}>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
+              <Text style={{ fontSize: 12, color: c.muted }}>{x.label}</Text>
+            </View>
+          ))}
+        </View>
+      </Card>
 
       {(goals.year > 0 || goals.week > 0) && (
         <Card style={{ gap: 14 }}>
-          <SectionTitle icon={Target}>Ziele</SectionTitle>
+          <SectionTitle icon={Target}>{filterName ? `Ziele · nur ${filterName}` : 'Ziele'}</SectionTitle>
           {goals.week > 0 && <GoalBar label="Diese Woche" value={weekKm} goal={goals.week} />}
           {goals.year > 0 && <GoalBar label={`Jahr ${new Date().getFullYear()}`} value={yearKm} goal={goals.year} mark={yearShare} />}
         </Card>
       )}
 
       <Card style={{ gap: 12 }}>
-        <SectionTitle icon={ChartColumn}>Kilometer</SectionTitle>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flex: 1 }}>
+            <SectionTitle icon={ChartColumn}>{metric}</SectionTitle>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {METRICS.map((m) => (
+              <Pressable key={m} hitSlop={8} onPress={() => showMetric(m)}>
+                <View style={[styles.dot, { backgroundColor: metric === m ? c.accent : c.line }]} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+        <Segmented options={METRICS} value={metric} onChange={showMetric} />
         <Segmented options={CHART_MODES} value={chartMode} onChange={setChartMode} />
-        <BarChart bars={bars} unit="km" />
-        {usedSports.length > 1 && (
+        <View onLayout={(e) => setChartW(e.nativeEvent.layout.width)}>
+          {chartW > 0 && (
+            <ScrollView
+              ref={pager}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={onPage}
+              contentOffset={{ x: metric === 'Kilometer' ? 0 : chartW, y: 0 }}
+            >
+              <View style={{ width: chartW }}>
+                <BarChart bars={kmBars} unit="km" />
+              </View>
+              <View style={{ width: chartW }}>
+                <BarChart bars={hmBars} unit="Hm" />
+              </View>
+            </ScrollView>
+          )}
+        </View>
+        <Text style={{ fontSize: 12, color: c.muted }}>Seitlich wischen: Kilometer und Höhenmeter</Text>
+        {chartSports.length > 1 && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            {usedSports.map((sp) => (
+            {chartSports.map((sp) => (
               <View key={sp.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: colorOf(sp.id) }} />
                 <Text style={{ fontSize: 13, color: c.muted }}>{sp.name}</Text>
@@ -155,11 +262,71 @@ export default function StatsScreen() {
         )}
       </Card>
 
-      <Card style={{ gap: 10 }}>
+      <Card style={{ gap: 8 }}>
+        <SectionTitle icon={Mountain}>Gipfel</SectionTitle>
+        {peaks.list.length === 0 ? (
+          <Text style={{ fontSize: 14, color: c.muted }}>
+            Noch keine Gipfel. Führt eine Tour näher als 50 m an einem Gipfel vorbei, wird er hier gesammelt.
+          </Text>
+        ) : (
+          <>
+            <View style={{ flexDirection: 'row' }}>
+              {[
+                { label: 'Gipfel', value: String(peaks.list.length) },
+                { label: 'Besuche', value: String(visits.length) },
+                { label: 'Höchster', value: peaks.highest?.ele != null ? meters(peaks.highest.ele) : '–' },
+              ].map((x, i) => (
+                <View key={x.label} style={[styles.mini, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.line }]}>
+                  <Text style={{ fontSize: 17, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
+                  <Text style={{ fontSize: 12, color: c.muted }}>{x.label}</Text>
+                </View>
+              ))}
+            </View>
+            {(showAllPeaks ? peaks.list : peaks.list.slice(0, 5)).map(({ v, count }) => (
+              <Pressable key={v.id} style={[styles.row, { borderBottomColor: c.line }]} onPress={() => router.push(`/tour/${v.tour_id}`)}>
+                <View style={styles.peakPin}>
+                  <Mountain size={15} color="#fff" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={1}>{v.name}</Text>
+                  <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
+                    {dateLong(v.t)}{count > 1 ? ` · ${count}× oben` : ''}
+                  </Text>
+                </View>
+                {v.ele != null && <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }}>{meters(v.ele)}</Text>}
+              </Pressable>
+            ))}
+            {peaks.list.length > 5 && (
+              <Pressable onPress={() => setShowAllPeaks((x) => !x)} hitSlop={6}>
+                <Text style={{ fontSize: 15, fontWeight: '600', color: c.accentText, paddingTop: 4 }}>
+                  {showAllPeaks ? 'Weniger anzeigen' : `Alle ${peaks.list.length} Gipfel anzeigen`}
+                </Text>
+              </Pressable>
+            )}
+          </>
+        )}
+      </Card>
+
+      {recs.length > 0 && (
+        <Card style={{ gap: 4 }}>
+          <SectionTitle icon={Trophy}>Persönliche Rekorde</SectionTitle>
+          {recs.map((r) => (
+            <Pressable key={r.label} style={[styles.row, { borderBottomColor: c.line }]} onPress={() => router.push(`/tour/${r.tour.id}`)}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13, color: c.muted }}>{r.label}</Text>
+                <Text style={{ fontSize: 15, color: c.text }} numberOfLines={1}>{r.tour.name} · {dateLong(r.tour.started_at)}</Text>
+              </View>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: c.accentText }}>{r.value}</Text>
+            </Pressable>
+          ))}
+        </Card>
+      )}
+
+      <Section icon={CalendarDays} title="Kalender" hint="Tage mit Tour sind farbig.">
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ flex: 1 }}>
-            <SectionTitle icon={CalendarDays}>{month.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</SectionTitle>
-          </View>
+          <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: c.text }}>
+            {month.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}
+          </Text>
           <Pressable hitSlop={8} onPress={() => setMonth((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))} style={styles.navBtn}>
             <ChevronLeft size={22} color={c.text} />
           </Pressable>
@@ -181,12 +348,7 @@ export default function StatsScreen() {
             const list = calendar.byDay[day];
             const has = !!list?.length;
             return (
-              <Pressable
-                key={day}
-                style={styles.calCell}
-                disabled={!has}
-                onPress={() => (list!.length === 1 ? router.push(`/tour/${list![0].id}`) : router.push(`/tour/${list![list!.length - 1].id}`))}
-              >
+              <Pressable key={day} style={styles.calCell} disabled={!has} onPress={() => router.push(`/tour/${list![list!.length - 1].id}`)}>
                 <View style={[styles.calDay, has && { backgroundColor: colorOf(list![0].sport) }]}>
                   <Text style={{ fontSize: 14, fontWeight: has ? '700' : '400', color: has ? '#fff' : c.text }}>{day}</Text>
                 </View>
@@ -194,22 +356,7 @@ export default function StatsScreen() {
             );
           })}
         </View>
-      </Card>
-
-      {recs.length > 0 && (
-        <Card style={{ gap: 4 }}>
-          <SectionTitle icon={Trophy}>Persönliche Rekorde</SectionTitle>
-          {recs.map((r) => (
-            <Pressable key={r.label} style={[styles.row, { borderBottomColor: c.line }]} onPress={() => router.push(`/tour/${r.tour.id}`)}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 13, color: c.muted }}>{r.label}</Text>
-                <Text style={{ fontSize: 15, color: c.text }} numberOfLines={1}>{r.tour.name} · {dateLong(r.tour.started_at)}</Text>
-              </View>
-              <Text style={{ fontSize: 18, fontWeight: '800', color: c.accentText }}>{r.value}</Text>
-            </Pressable>
-          ))}
-        </Card>
-      )}
+      </Section>
     </ScrollView>
   );
 
@@ -239,7 +386,10 @@ export default function StatsScreen() {
 }
 
 const styles = StyleSheet.create({
-  h2: { fontSize: 18, fontWeight: '700' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill },
+  mini: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 4 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  peakPin: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#8A5A2B', alignItems: 'center', justifyContent: 'center' },
   navBtn: { padding: 6 },
   calRow: { flexDirection: 'row' },
   calHead: { width: `${100 / 7}%`, textAlign: 'center', fontSize: 12 },

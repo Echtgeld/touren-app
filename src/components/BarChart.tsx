@@ -54,6 +54,6 @@ export function BarChart({ bars, unit, height = 160 }: { bars: Bar[]; unit: stri
 }
 
 function niceMax(v: number) {
-  const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000];
+  const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000];
   return steps.find((s) => s * 2 >= v) ? steps.find((s) => s * 2 >= v)! * 2 : Math.ceil(v);
 }

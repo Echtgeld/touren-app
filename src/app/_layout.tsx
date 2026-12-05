@@ -7,7 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import * as Notifications from 'expo-notifications';
 
-import { recomputeStatsIfNeeded } from '@/lib/db';
+import { backfillPeaks, recomputeStatsIfNeeded } from '@/lib/db';
 import { applyThemeMode } from '@/theme/appearance';
 import { useColors } from '@/theme/colors';
 
@@ -22,6 +22,9 @@ export default function RootLayout() {
   const c = useColors();
   useEffect(() => {
     recomputeStatsIfNeeded();
+    // Gipfel für ältere Touren nachtragen (einmalig), kurz nach dem Start
+    const t = setTimeout(() => backfillPeaks(), 1500);
+    return () => clearTimeout(t);
   }, []);
   return (
     <>

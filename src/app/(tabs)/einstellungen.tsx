@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ArchiveRestore, BookOpen, Boxes, Check, Download, Dumbbell, FolderHeart, ImagePlus, Route, Send, SunMoon, Target, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, ShieldCheck, Trash, X } from 'lucide-react-native';
+import { ArchiveRestore, BookOpen, ChevronDown, ChevronUp, Boxes, Check, Download, Dumbbell, FolderHeart, ImagePlus, Route, Send, SunMoon, Target, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, ShieldCheck, Trash, X } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,7 +11,7 @@ import { daysSinceBackup, exportBackup, importBackup } from '@/lib/backup';
 import { pickAvatarPhoto } from '@/lib/avatarPhoto';
 import { getRecSettings, type Settings as RecSettings, setRecSettings } from '@/lib/recordingExtras';
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/theme/appearance';
-import { addSport, type Collection, deleteCollection, getSetting, hideSport, listCollections, listSports, renameCollection, setSetting, type Sport, updateSport } from '@/lib/db';
+import { addSport, type Collection, deleteCollection, getSetting, hideSport, listCollections, listSports, renameCollection, reorderSports, setSetting, type Sport, updateSport } from '@/lib/db';
 import { GUIDE, SERVICES } from '@/lib/guide';
 import { APP_BUILD_DATE, APP_VERSION } from '@/lib/version';
 import { placeNamesEnabled, setPlaceNamesEnabled } from '@/lib/places';
@@ -34,6 +34,14 @@ export default function SettingsScreen() {
   const [profileName, setProfileName] = useState(getSetting('profileName') ?? '');
   const [avatar, setAvatar] = useState(getSetting('profileAvatar') ?? AVATARS[0]);
   const [rs, setRs] = useState(getRecSettings());
+  const moveSport = (i: number, dir: -1 | 1) => {
+    const ids = sports.map((x) => x.id);
+    const j = i + dir;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    reorderSports(ids);
+    setSports(listSports());
+  };
   const updateRs = (p: Partial<RecSettings>) => {
     setRecSettings(p);
     setRs(getRecSettings());
@@ -167,8 +175,8 @@ export default function SettingsScreen() {
         />
       </Section>
 
-      <Section icon={Dumbbell} title="Sportarten" count={sports.length} hint="Sportarten anlegen, umbenennen oder entfernen.">
-        {sports.map((s) => {
+      <Section icon={Dumbbell} title="Sportarten" count={sports.length} hint="Sportarten anlegen, umbenennen, sortieren oder entfernen. Die Reihenfolge gilt für die Auswahl beim Aufzeichnen.">
+        {sports.map((s, i) => {
           const Icon = iconFor(s.icon);
           return (
             <View key={s.id} style={[styles.row, { borderBottomColor: c.line }]}>
@@ -176,6 +184,12 @@ export default function SettingsScreen() {
                 <Icon size={20} color={c.accent} />
               </View>
               <Text style={{ flex: 1, fontSize: 16, color: c.text }}>{s.name}</Text>
+              <Pressable hitSlop={6} style={styles.iconBtn} disabled={i === 0} onPress={() => moveSport(i, -1)} accessibilityLabel="nach oben">
+                <ChevronUp size={20} color={i === 0 ? c.line : c.muted} />
+              </Pressable>
+              <Pressable hitSlop={6} style={styles.iconBtn} disabled={i === sports.length - 1} onPress={() => moveSport(i, 1)} accessibilityLabel="nach unten">
+                <ChevronDown size={20} color={i === sports.length - 1 ? c.line : c.muted} />
+              </Pressable>
               <Pressable hitSlop={8} style={styles.iconBtn} onPress={() => setDraft({ id: s.id, name: s.name, icon: s.icon })}>
                 <Pencil size={20} color={c.muted} />
               </Pressable>

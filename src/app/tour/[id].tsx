@@ -1,6 +1,6 @@
 import { Camera, Map, type MapRef, Marker as MapMarker } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronRight, Image as ImageIcon, Images, Navigation, Pencil, Scissors, Share2, Star, Trash, X } from 'lucide-react-native';
+import { Check, ChevronRight, Image as ImageIcon, Images, Mountain, Navigation, Pencil, Scissors, Share2, Star, Trash, X } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,7 +12,7 @@ import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { Button, Card, ValueGrid } from '@/components/ui';
-import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, listCollections, listMarkers, listSports, setSetting, setTourCollections, updateTourInfo } from '@/lib/db';
+import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, listCollections, listMarkers, listSports, listTourPeaks, setSetting, setTourCollections, updateTourInfo } from '@/lib/db';
 import { markerEmoji, markerLabel } from '@/lib/markers';
 import { useTourPhotos } from '@/lib/photos';
 import { dateLong, duration, km, kmh, meters, time } from '@/lib/format';
@@ -41,6 +41,7 @@ export default function TourDetail() {
   const [edit, setEdit] = useState<{ name: string; notes: string; rating: number | null; sport: string; cols: number[] } | null>(null);
   const [newCol, setNewCol] = useState('');
   const markers = useMemo(() => listMarkers(tourId), [tourId, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const peaks = useMemo(() => listTourPeaks(tourId), [tourId, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const cols = useMemo(() => {
     const mine = new Set(collectionsOfTour(tourId));
     return listCollections().filter((x) => mine.has(x.id));
@@ -152,6 +153,13 @@ export default function TourDetail() {
           <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false}>
             {bbox && <Camera initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
             <RouteLayer shape={shape} />
+            {peaks.map((p) => (
+              <MapMarker key={`g${p.id}`} id={`g${p.id}`} lngLat={[p.lon, p.lat]} onPress={() => Alert.alert(p.name, [p.ele != null ? meters(p.ele) : null, time(p.t)].filter(Boolean).join(' · '))}>
+                <View style={styles.peakPin}>
+                  <Mountain size={16} color="#fff" />
+                </View>
+              </MapMarker>
+            ))}
             <MarkerLayer markers={markers} onPress={(m) => Alert.alert(`${markerEmoji(m.kind)} ${markerLabel(m.kind)}`, time(m.t))} />
             {photos.filter((p) => p.lat != null).map((p) => (
               <MapMarker key={p.id} id={`p${p.id}`} lngLat={[p.lon!, p.lat!]} onPress={() => setPhoto(p.uri)}>
@@ -239,6 +247,24 @@ export default function TourDetail() {
               </>
             )}
           </Card>
+
+          {peaks.length > 0 && (
+            <Card style={{ gap: 4 }}>
+              <Text style={{ fontSize: 17, fontWeight: '700', color: c.text, marginBottom: 4 }}>
+                {peaks.length === 1 ? '1 Gipfel' : `${peaks.length} Gipfel`}
+              </Text>
+              {peaks.map((p) => (
+                <View key={p.id} style={[styles.markerRow, { borderBottomColor: c.line }]}>
+                  <View style={[styles.peakPin, { width: 28, height: 28 }]}>
+                    <Mountain size={15} color="#fff" />
+                  </View>
+                  <Text style={{ flex: 1, fontSize: 16, color: c.text }} numberOfLines={1}>{p.name}</Text>
+                  {p.ele != null && <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{meters(p.ele)}</Text>}
+                  <Text style={{ color: c.muted }}>{time(p.t)}</Text>
+                </View>
+              ))}
+            </Card>
+          )}
 
           {markers.length > 0 && (
             <Card style={{ gap: 4 }}>
@@ -402,6 +428,7 @@ export default function TourDetail() {
 }
 
 const styles = StyleSheet.create({
+  peakPin: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#8A5A2B', borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   mapBox: { height: 300 },
   photoPin: { width: 40, height: 40, borderRadius: 8, borderWidth: 2, borderColor: '#fff' },
