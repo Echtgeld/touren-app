@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
 
-import { colors } from '@/theme/colors';
+import { useColors } from '@/theme/colors';
 
 type Props = {
   title: string;
@@ -18,6 +18,7 @@ const H = 150;
 const PAD = { left: 40, right: 8, top: 10, bottom: 22 };
 
 export function ProfileChart({ title, data, unit, color, decimals = 0, minRange = 10 }: Props) {
+  const colors = useColors();
   const [w, setW] = useState(0);
   const pts = data.filter((p): p is { x: number; y: number } => p.y != null && Number.isFinite(p.y));
 
@@ -26,8 +27,8 @@ export function ProfileChart({ title, data, unit, color, decimals = 0, minRange 
   if (pts.length < 2) {
     return (
       <View style={styles.box}>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.empty}>Noch nicht genug Daten</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+        <Text style={[styles.empty, { color: colors.muted }]}>Noch nicht genug Daten</Text>
       </View>
     );
   }
@@ -56,33 +57,33 @@ export function ProfileChart({ title, data, unit, color, decimals = 0, minRange 
 
   return (
     <View style={styles.box} onLayout={onLayout}>
-      <Text style={styles.title}>{title}</Text>
+      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       {w > 0 && (
         <Svg width={w} height={H}>
           {ticksY.map((t) => (
-            <Line key={`g${t}`} x1={PAD.left} x2={w - PAD.right} y1={sy(t)} y2={sy(t)} stroke={colors.border} strokeWidth={1} />
+            <Line key={`g${t}`} x1={PAD.left} x2={w - PAD.right} y1={sy(t)} y2={sy(t)} stroke={colors.line} strokeWidth={1} />
           ))}
           <Path d={area} fill={color} fillOpacity={0.18} />
           <Path d={line} stroke={color} strokeWidth={2} fill="none" />
           {ticksY.map((t) => (
-            <SvgText key={`t${t}`} x={PAD.left - 6} y={sy(t) + 4} fontSize={10} fill={colors.textMuted} textAnchor="end">
+            <SvgText key={`t${t}`} x={PAD.left - 6} y={sy(t) + 4} fontSize={10} fill={colors.muted} textAnchor="end">
               {fmt(t)}
             </SvgText>
           ))}
-          <SvgText x={PAD.left} y={H - 6} fontSize={10} fill={colors.textMuted}>0 km</SvgText>
-          <SvgText x={w - PAD.right} y={H - 6} fontSize={10} fill={colors.textMuted} textAnchor="end">
+          <SvgText x={PAD.left} y={H - 6} fontSize={10} fill={colors.muted}>0 km</SvgText>
+          <SvgText x={w - PAD.right} y={H - 6} fontSize={10} fill={colors.muted} textAnchor="end">
             {(maxX / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km
           </SvgText>
         </Svg>
       )}
-      <Text style={styles.unit}>{unit}</Text>
+      <Text style={[styles.unit, { color: colors.muted }]}>{unit}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   box: { gap: 6 },
-  title: { fontSize: 16, fontWeight: '700', color: colors.text },
-  empty: { fontSize: 14, color: colors.textMuted, paddingVertical: 20 },
-  unit: { position: 'absolute', top: 2, right: 8, fontSize: 12, color: colors.textMuted },
+  title: { fontSize: 16, fontWeight: '700' },
+  empty: { fontSize: 14, paddingVertical: 20 },
+  unit: { position: 'absolute', top: 2, right: 8, fontSize: 12 },
 });

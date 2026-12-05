@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 
-import { addPoints, createTour, deleteTour, finishTour, getPoints, getRecordingState, setRecordingState } from './db';
+import { addPoints, createTour, deleteTour, finishTour, getPoints, getRecordingState, setLastSport, setRecordingState } from './db';
 
 export const LOCATION_TASK = 'touren-aufzeichnung';
 
@@ -53,6 +53,7 @@ export async function ensurePermissions(): Promise<'always' | 'foreground' | 'de
 }
 
 export async function startRecording(sport: string) {
+  setLastSport(sport);
   const tourId = createTour(sport, Date.now());
   setRecordingState({ tourId, seg: 0, paused: false });
   await startUpdates();

@@ -1,20 +1,23 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Camera, Map } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Trash } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
-import { StatGrid } from '@/components/StatGrid';
-import { deleteTour, getPoints, getTour } from '@/lib/db';
+import { MapTypeButton } from '@/components/MapTypeButton';
+import { StatTiles } from '@/components/ui';
+import { deleteTour, getPoints, getSport, getTour } from '@/lib/db';
 import { dateLong, duration, km, kmh, meters, time } from '@/lib/format';
 import { bounds, buildProfile, toLineString } from '@/lib/geo';
-import { sportOf } from '@/lib/sports';
-import { colors } from '@/theme/colors';
-import { MAP_STYLE_URL } from '@/theme/map';
+import { iconFor } from '@/lib/sports';
+import { useColors } from '@/theme/colors';
+import { useMapType } from '@/theme/map';
 
 export default function TourDetail() {
+  const colors = useColors();
+  const { mapStyle } = useMapType();
   const { id } = useLocalSearchParams<{ id: string }>();
   const tourId = Number(id);
   const tour = useMemo(() => getTour(tourId), [tourId]);
@@ -31,7 +34,8 @@ export default function TourDetail() {
     );
   }
 
-  const sport = sportOf(tour.sport);
+  const sport = getSport(tour.sport);
+  const SportIcon = iconFor(sport?.icon);
 
   function onDelete() {
     Alert.alert('Tour löschen?', 'Das kann nicht rückgängig gemacht werden.', [
@@ -54,18 +58,16 @@ export default function TourDetail() {
           headerShown: true,
           title: tour.name,
           headerBackTitle: 'Zurück',
-          headerTintColor: colors.primary,
-          headerTitleStyle: { color: colors.text },
           headerRight: () => (
             <Pressable onPress={onDelete} hitSlop={10}>
-              <Ionicons name="trash-outline" size={22} color={colors.route} />
+              <Trash size={22} color={colors.danger} />
             </Pressable>
           ),
         }}
       />
-      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-        <View style={styles.mapBox}>
-          <Map style={StyleSheet.absoluteFill} mapStyle={MAP_STYLE_URL} logo={false}>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
+        <View style={[styles.mapBox, { backgroundColor: colors.surface2 }]}>
+          <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false}>
             {bbox && (
               <Camera
                 initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }}
@@ -73,17 +75,18 @@ export default function TourDetail() {
             )}
             <RouteLayer shape={shape} />
           </Map>
+          <MapTypeButton style={{ position: 'absolute', top: 12, right: 12 }} />
         </View>
 
         <View style={styles.body}>
           <View style={styles.metaRow}>
-            <Ionicons name={sport.icon} size={18} color={colors.primary} />
-            <Text style={styles.meta}>
-              {sport.label} · {dateLong(tour.started_at)} · {time(tour.started_at)}–{time(tour.ended_at ?? tour.started_at)}
+            <SportIcon size={18} color={colors.accent} />
+            <Text style={[styles.meta, { color: colors.muted }]}>
+              {sport?.name ?? 'Tour'} · {dateLong(tour.started_at)} · {time(tour.started_at)}–{time(tour.ended_at ?? tour.started_at)}
             </Text>
           </View>
 
-          <StatGrid
+          <StatTiles columns={3}
             stats={[
               { label: 'Distanz', value: km(tour.distance) },
               { label: 'Bewegungszeit', value: duration(tour.moving_time) },
@@ -101,7 +104,7 @@ export default function TourDetail() {
           <ProfileChart
             title="Höhenprofil"
             unit="m"
-            color={colors.primary}
+            color={colors.accent}
             data={profile.map((p) => ({ x: p.d, y: p.ele }))}
           />
           <ProfileChart
@@ -119,10 +122,9 @@ export default function TourDetail() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  mapBox: { height: 300, backgroundColor: colors.surface },
+  mapBox: { height: 300 },
   body: { padding: 16, gap: 20 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  meta: { fontSize: 14, color: colors.textMuted, flexShrink: 1 },
+  meta: { fontSize: 14, flexShrink: 1 },
 });

@@ -1,13 +1,24 @@
-import type Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps } from 'react';
+import {
+  Compass, Dog, Footprints, Kayak, Mountain, MountainSnow, PersonCycling, PersonRunning,
+  PersonSwimming, PersonWalking, PersonWalkingStick, Sailboat, Snowflake, TreePine,
+  type LucideIcon,
+} from 'lucide-react-native';
 
-export type SportId = 'wandern' | 'rad' | 'mtb' | 'laufen';
+export const SPORT_ICONS: Record<string, LucideIcon> = {
+  walk: PersonWalking,
+  hike: PersonWalkingStick,
+  bike: PersonCycling,
+  mtb: Mountain,
+  run: PersonRunning,
+  swim: PersonSwimming,
+  kayak: Kayak,
+  sail: Sailboat,
+  ski: Snowflake,
+  alpine: MountainSnow,
+  steps: Footprints,
+  forest: TreePine,
+  dog: Dog,
+  compass: Compass,
+};
 
-export const SPORTS: { id: SportId; label: string; icon: ComponentProps<typeof Ionicons>['name'] }[] = [
-  { id: 'wandern', label: 'Wandern', icon: 'walk' },
-  { id: 'rad', label: 'Fahrrad', icon: 'bicycle' },
-  { id: 'mtb', label: 'Mountainbike', icon: 'trail-sign' },
-  { id: 'laufen', label: 'Laufen', icon: 'fitness' },
-];
-
-export const sportOf = (id: string) => SPORTS.find((s) => s.id === id) ?? SPORTS[0];
+export const iconFor = (key: string | undefined): LucideIcon => SPORT_ICONS[key ?? ''] ?? Footprints;

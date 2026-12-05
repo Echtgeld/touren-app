@@ -35,7 +35,57 @@ db.execSync(`
   );
   CREATE INDEX IF NOT EXISTS idx_points_tour ON points (tour_id, t);
   CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT);
+  CREATE TABLE IF NOT EXISTS sports (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    icon TEXT NOT NULL,
+    sort INTEGER NOT NULL DEFAULT 0,
+    hidden INTEGER NOT NULL DEFAULT 0
+  );
+  INSERT OR IGNORE INTO sports (id, name, icon, sort) VALUES
+    ('wandern', 'Wandern', 'hike', 0),
+    ('rad', 'Fahrrad', 'bike', 1),
+    ('mtb', 'Mountainbike', 'mtb', 2),
+    ('laufen', 'Laufen', 'run', 3);
 `);
+
+/* ---------- Sportarten ---------- */
+
+export type Sport = { id: string; name: string; icon: string; sort: number; hidden: number };
+
+export function listSports(): Sport[] {
+  return db.getAllSync<Sport>('SELECT * FROM sports WHERE hidden = 0 ORDER BY sort, name');
+}
+
+/** Liefert auch ausgeblendete Sportarten, damit alte Touren ihren Namen behalten. */
+export function getSport(id: string): Sport | null {
+  return db.getFirstSync<Sport>('SELECT * FROM sports WHERE id = ?', id);
+}
+
+export function addSport(name: string, icon: string): string {
+  const id = `s${Date.now()}`;
+  const max = db.getFirstSync<{ m: number | null }>('SELECT MAX(sort) AS m FROM sports')?.m ?? 0;
+  db.runSync('INSERT INTO sports (id, name, icon, sort) VALUES (?, ?, ?, ?)', id, name, icon, max + 1);
+  return id;
+}
+
+export function updateSport(id: string, name: string, icon: string) {
+  db.runSync('UPDATE sports SET name = ?, icon = ? WHERE id = ?', name, icon, id);
+}
+
+/** Sportart aus der Auswahl entfernen. Touren mit dieser Sportart bleiben erhalten. */
+export function hideSport(id: string) {
+  db.runSync('UPDATE sports SET hidden = 1 WHERE id = ?', id);
+  if (getLastSport() === id) db.runSync('DELETE FROM state WHERE key = ?', 'lastSport');
+}
+
+export function getLastSport(): string | null {
+  return db.getFirstSync<{ value: string }>('SELECT value FROM state WHERE key = ?', 'lastSport')?.value ?? null;
+}
+
+export function setLastSport(id: string) {
+  db.runSync('INSERT OR REPLACE INTO state (key, value) VALUES (?, ?)', 'lastSport', id);
+}
 
 export type Tour = {
   id: number;
@@ -79,7 +129,8 @@ export function createTour(sport: string, startedAt: number): number {
 function defaultName(sport: string, t: number) {
   const h = new Date(t).getHours();
   const tageszeit = h < 11 ? 'Morgen' : h < 14 ? 'Mittag' : h < 18 ? 'Nachmittag' : 'Abend';
-  const art = { wandern: 'Wanderung', rad: 'Radtour', mtb: 'MTB-Tour', laufen: 'Lauf' }[sport] ?? 'Tour';
+  const known: Record<string, string> = { wandern: 'Wanderung', rad: 'Radtour', mtb: 'MTB-Tour', laufen: 'Lauf' };
+  const art = known[sport] ?? getSport(sport)?.name ?? 'Tour';
   return `${art} am ${tageszeit}`;
 }
 
@@ -130,4 +181,14 @@ export function deleteTour(id: number) {
     db.runSync('DELETE FROM points WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tours WHERE id = ?', id);
   });
+}
+
+/* ---------- Einstellungen ---------- */
+
+export function getSetting(key: string): string | null {
+  return db.getFirstSync<{ value: string }>('SELECT value FROM state WHERE key = ?', `setting:${key}`)?.value ?? null;
+}
+
+export function setSetting(key: string, value: string) {
+  db.runSync('INSERT OR REPLACE INTO state (key, value) VALUES (?, ?)', `setting:${key}`, value);
 }

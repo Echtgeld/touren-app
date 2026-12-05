@@ -1,14 +1,48 @@
-// Farbpalette: helle, kartenzentrierte Outdoor-Optik mit grünem Akzent.
-export const colors = {
-  primary: '#4E8A1E',
-  primaryDark: '#3A6B12',
-  primaryLight: '#E8F2DD',
-  text: '#1E2A1A',
-  textMuted: '#6B7566',
-  background: '#FFFFFF',
-  surface: '#F4F5F1',
-  border: '#E2E5DD',
-  route: '#E4572E',
+import { useColorScheme } from 'react-native';
+
+// Farben wie in der Einkaufsliste: hell/dunkel automatisch, grüner Akzent, weiße Karten.
+const light = {
+  bg: '#F2F3F5',
+  surface: '#FFFFFF',
+  surface2: '#F2F4F1',
+  text: '#1B1D1F',
+  muted: '#6F7479',
+  line: '#E7E9EC',
+  accent: '#3F8F4B',
+  accentSoft: '#E4F1E5',
+  accentText: '#2D6B37',
+  danger: '#D64545',
+  route: '#E8642C',
+  onAccent: '#FFFFFF',
 };
 
-export const radius = { s: 8, m: 14, l: 22, pill: 999 };
+const dark: typeof light = {
+  bg: '#0F1112',
+  surface: '#1B1E20',
+  surface2: '#25292B',
+  text: '#EEF0F1',
+  muted: '#9AA1A6',
+  line: '#2C3033',
+  accent: '#5CB86A',
+  accentSoft: '#1F3324',
+  accentText: '#8FD49A',
+  danger: '#FF6B6B',
+  route: '#FF7A3D',
+  onAccent: '#FFFFFF',
+};
+
+export type Colors = typeof light;
+
+export function useColors(): Colors {
+  return useColorScheme() === 'dark' ? dark : light;
+}
+
+export const radius = { s: 9, m: 12, card: 16, l: 22, pill: 999 };
+
+export const shadow = {
+  shadowColor: '#101828',
+  shadowOpacity: 0.08,
+  shadowRadius: 12,
+  shadowOffset: { width: 0, height: 4 },
+  elevation: 2,
+};

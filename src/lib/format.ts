@@ -17,3 +17,27 @@ export const dateLong = (ms: number) =>
   new Date(ms).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
 
 export const time = (ms: number) => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+
+/** Zahl und Einheit getrennt, für große Anzeigen */
+export type Parts = [value: string, unit: string];
+
+const de = (n: number, d = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+export function distanceParts(m: number): Parts {
+  return m < 1000 ? [de(m), 'm'] : [de(m / 1000, m < 100000 ? 2 : 1), 'km'];
+}
+
+export const speedParts = (ms: number | null): Parts => (ms == null ? ['–', 'km/h'] : [de(ms * 3.6, 1), 'km/h']);
+
+export const meterParts = (m: number | null): Parts => (m == null ? ['–', 'm'] : [de(m), 'm']);
+
+/** Uhrzeit-artige Dauer: 0:42:07 bzw. 42:07 */
+export function clock(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const mm = String(m).padStart(2, '0');
+  const ss = String(sec).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}

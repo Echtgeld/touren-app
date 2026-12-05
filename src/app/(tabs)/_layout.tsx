@@ -1,39 +1,35 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
+import { ChartColumn, Route, User } from 'lucide-react-native';
 
-import { colors } from '@/theme/colors';
+import { useColors } from '@/theme/colors';
 
 export default function TabLayout() {
+  const c = useColors();
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        headerTitleStyle: { fontWeight: '700', color: colors.text },
+        tabBarActiveTintColor: c.accent,
+        tabBarInactiveTintColor: c.muted,
+        tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.line },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        headerStyle: { backgroundColor: c.bg },
+        headerTitleAlign: 'left',
+        headerTitleStyle: { fontSize: 26, fontWeight: '800', color: c.text },
         headerShadowVisible: false,
+        sceneStyle: { backgroundColor: c.bg },
       }}
     >
       <Tabs.Screen
         name="index"
-        options={{
-          title: 'Aufzeichnen',
-          headerShown: false,
-          tabBarIcon: ({ color, size }) => <Ionicons name="navigate-circle" size={size} color={color as string} />,
-        }}
-      />
-      <Tabs.Screen
-        name="touren"
-        options={{
-          title: 'Touren',
-          tabBarIcon: ({ color, size }) => <Ionicons name="map" size={size} color={color as string} />,
-        }}
+        options={{ title: 'Aufzeichnen', headerShown: false, tabBarIcon: ({ color }) => <Route size={24} color={color as string} /> }}
       />
       <Tabs.Screen
         name="statistik"
-        options={{
-          title: 'Statistik',
-          tabBarIcon: ({ color, size }) => <Ionicons name="stats-chart" size={size} color={color as string} />,
-        }}
+        options={{ title: 'Statistik', tabBarIcon: ({ color }) => <ChartColumn size={24} color={color as string} /> }}
+      />
+      <Tabs.Screen
+        name="profil"
+        options={{ title: 'Profil', tabBarIcon: ({ color }) => <User size={24} color={color as string} /> }}
       />
     </Tabs>
   );
