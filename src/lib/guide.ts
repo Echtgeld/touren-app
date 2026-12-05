@@ -18,7 +18,7 @@ export const GUIDE = `🐝 *Touren – Kurzanleitung*
 • Oben nach Sportart filtern oder „Alle“, der Filter gilt für die ganze Seite
 • Distanz, Zeit, Aufstieg und Anzahl für Tag, Woche, Monat oder Jahr
 • Ziele mit Fortschritt (in den Einstellungen festlegen)
-• Kilometer und Höhenmeter der letzten Wochen oder Monate, seitlich wischen zum Umschalten
+• Kilometer, Höhenmeter und Zeit der letzten Wochen oder Monate, seitlich wischen zum Umschalten
 • Gipfel: alle Gipfel, an denen du warst, mit Höhe und Datum
 • Persönliche Rekorde, antippen öffnet die Tour
 • Ganz unten der Kalender zum Aufklappen

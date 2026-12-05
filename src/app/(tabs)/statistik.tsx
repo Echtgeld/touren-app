@@ -14,7 +14,7 @@ import { useColors } from '@/theme/colors';
 
 const PERIODS = ['Tag', 'Woche', 'Monat', 'Jahr'] as const;
 const CHART_MODES = ['Wochen', 'Monate'] as const;
-const METRICS = ['Kilometer', 'Höhenmeter'] as const;
+const METRICS = ['Kilometer', 'Höhenmeter', 'Zeit'] as const;
 type Metric = (typeof METRICS)[number];
 const SPORT_COLORS = ['#3F8F4B', '#2F6FDE', '#E8642C', '#8E44AD', '#D4A017', '#16A2B8', '#C2255C'];
 type Period = (typeof PERIODS)[number];
@@ -113,6 +113,7 @@ export default function StatsScreen() {
   );
   const kmBars = useMemo(() => barsFor((t) => t.distance / 1000), [barsFor]);
   const hmBars = useMemo(() => barsFor((t) => t.ascent), [barsFor]);
+  const timeBars = useMemo(() => barsFor((t) => t.moving_time / 3600), [barsFor]);
 
   const usedSports = useMemo(() => sports.filter((sp) => allTours.some((t) => t.sport === sp.id)), [sports, allTours]);
   const chartSports = useMemo(() => usedSports.filter((sp) => tours.some((t) => t.sport === sp.id)), [usedSports, tours]);
@@ -158,10 +159,10 @@ export default function StatsScreen() {
 
   const showMetric = (m: Metric) => {
     setMetric(m);
-    pager.current?.scrollTo({ x: m === 'Kilometer' ? 0 : chartW, animated: true });
+    pager.current?.scrollTo({ x: METRICS.indexOf(m) * chartW, animated: true });
   };
   const onPage = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (chartW > 0) setMetric(Math.round(e.nativeEvent.contentOffset.x / chartW) === 0 ? 'Kilometer' : 'Höhenmeter');
+    if (chartW > 0) setMetric(METRICS[Math.max(0, Math.min(METRICS.length - 1, Math.round(e.nativeEvent.contentOffset.x / chartW)))]);
   };
 
   return (
@@ -218,7 +219,7 @@ export default function StatsScreen() {
       <Card style={{ gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ flex: 1 }}>
-            <SectionTitle icon={ChartColumn}>{metric}</SectionTitle>
+            <SectionTitle icon={ChartColumn}>{metric === 'Zeit' ? 'Bewegungszeit (Stunden)' : metric}</SectionTitle>
           </View>
           <View style={{ flexDirection: 'row', gap: 6 }}>
             {METRICS.map((m) => (
@@ -238,7 +239,7 @@ export default function StatsScreen() {
               pagingEnabled
               showsHorizontalScrollIndicator={false}
               onMomentumScrollEnd={onPage}
-              contentOffset={{ x: metric === 'Kilometer' ? 0 : chartW, y: 0 }}
+              contentOffset={{ x: METRICS.indexOf(metric) * chartW, y: 0 }}
             >
               <View style={{ width: chartW }}>
                 <BarChart bars={kmBars} unit="km" />
@@ -246,10 +247,13 @@ export default function StatsScreen() {
               <View style={{ width: chartW }}>
                 <BarChart bars={hmBars} unit="Hm" />
               </View>
+              <View style={{ width: chartW }}>
+                <BarChart bars={timeBars} unit="Std." />
+              </View>
             </ScrollView>
           )}
         </View>
-        <Text style={{ fontSize: 12, color: c.muted }}>Seitlich wischen: Kilometer und Höhenmeter</Text>
+        <Text style={{ fontSize: 12, color: c.muted }}>Seitlich wischen: Kilometer, Höhenmeter und Bewegungszeit</Text>
         {chartSports.length > 1 && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
             {chartSports.map((sp) => (
