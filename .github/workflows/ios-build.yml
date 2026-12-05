@@ -1,11 +1,9 @@
 name: iPhone-App bauen
 
 # Baut eine unsignierte .ipa-Datei, die mit Sideloadly aufs iPhone gespielt wird.
-# Läuft bei jeder Änderung auf "main" und kann im Tab "Actions" auch per Hand gestartet werden.
+# Wird nur per Hand gestartet (Tab "Actions" → "iPhone-App bauen" → "Run workflow"),
+# damit nicht jede Zwischenänderung eine neue Version erzeugt.
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 
 concurrency:
