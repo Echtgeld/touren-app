@@ -22,9 +22,24 @@ const openTopoMap: StyleSpecification = {
   layers: [{ id: 'otm', type: 'raster', source: 'otm' }],
 };
 
+const satellite: StyleSpecification = {
+  version: 8,
+  sources: {
+    esri: {
+      type: 'raster',
+      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: 'Bilder © Esri, Maxar, Earthstar Geographics und GIS-Community',
+    },
+  },
+  layers: [{ id: 'esri', type: 'raster', source: 'esri' }],
+};
+
 export const MAP_TYPES = [
   { id: 'standard', label: 'Standard', style: 'https://tiles.openfreemap.org/styles/liberty' },
   { id: 'topo', label: 'Topografisch', style: openTopoMap },
+  { id: 'satellit', label: 'Satellit', style: satellite },
   { id: 'hell', label: 'Hell', style: 'https://tiles.openfreemap.org/styles/positron' },
   { id: 'bunt', label: 'Bunt', style: 'https://tiles.openfreemap.org/styles/bright' },
   { id: 'dunkel', label: 'Dunkel', style: 'https://tiles.openfreemap.org/styles/dark' },
