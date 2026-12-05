@@ -1,6 +1,6 @@
 import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, Map, type MapRef } from '@maplibre/maplibre-react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowDownUp, ChevronDown, CloudUpload, List, Map as MapIcon, Search, X } from 'lucide-react-native';
+import { ArrowDownUp, ArrowUp, ChevronDown, CloudUpload, List, Map as MapIcon, Search, X } from 'lucide-react-native';
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -39,6 +39,8 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const startsRef = useRef<GeoJSONSourceRef>(null);
+  const listRef = useRef<FlatList<Tour>>(null);
+  const [scrolled, setScrolled] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [tours, setTours] = useState<Tour[]>([]);
   const [sports, setSports] = useState<Sport[]>([]);
@@ -115,6 +117,19 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
     type: 'FeatureCollection',
     features: collection.features.filter((f) => picked.includes(f.properties!.id)),
   }), [collection, picked]);
+  // Start (A) und Ziel (B) der ausgewählten Touren
+  const pickedEnds = useMemo<GeoJSON.FeatureCollection>(() => ({
+    type: 'FeatureCollection',
+    features: pickedLines.features.flatMap((f) => {
+      const co = (f.geometry as GeoJSON.LineString).coordinates;
+      if (co.length < 2) return [];
+      const a = co[0];
+      const b = co[co.length - 1];
+      const loop = Math.abs(a[0] - b[0]) < 0.0005 && Math.abs(a[1] - b[1]) < 0.0005;
+      const pt = (c: number[], label: string): GeoJSON.Feature => ({ type: 'Feature', properties: { label }, geometry: { type: 'Point', coordinates: c } });
+      return loop ? [pt(a, 'A')] : [pt(b, 'B'), pt(a, 'A')];
+    }),
+  }), [pickedLines]);
 
   const bbox = useMemo<[number, number, number, number] | null>(() => {
     let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
@@ -196,6 +211,12 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {view === 'liste' ? (
         <FlatList
+          ref={listRef}
+          onScroll={(e) => {
+            const s = e.nativeEvent.contentOffset.y > 800;
+            if (s !== scrolled) setScrolled(s);
+          }}
+          scrollEventThrottle={200}
           data={filtered}
           keyExtractor={(t) => String(t.id)}
           contentContainerStyle={{ padding: 16, paddingBottom: 100, gap: 4 }}
@@ -277,6 +298,24 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                 <GeoJSONSource id="picked" data={pickedLines}>
                   <Layer id="picked-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 7 }} />
                   <Layer id="picked-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.route, 'line-width': 4 }} />
+                </GeoJSONSource>
+                <GeoJSONSource id="picked-ends" data={pickedEnds}>
+                  <Layer
+                    id="picked-ends-circle"
+                    type="circle"
+                    paint={{
+                      'circle-color': ['match', ['get', 'label'], 'B', '#E8642C', c.accent],
+                      'circle-radius': 11,
+                      'circle-stroke-color': '#ffffff',
+                      'circle-stroke-width': 2,
+                    }}
+                  />
+                  <Layer
+                    id="picked-ends-label"
+                    type="symbol"
+                    layout={{ 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-allow-overlap': true, 'text-ignore-placement': true }}
+                    paint={{ 'text-color': '#ffffff' }}
+                  />
                 </GeoJSONSource>
                 <GeoJSONSource id="starts" ref={startsRef} data={starts} cluster clusterRadius={45} clusterMaxZoom={22}>
                   <Layer
@@ -365,6 +404,16 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       </Pressable>
       )}
 
+      {view === 'liste' && scrolled && (
+        <Pressable
+          accessibilityLabel="nach oben"
+          style={[styles.toTop, { backgroundColor: c.accent }, shadow]}
+          onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
+        >
+          <ArrowUp size={22} color={c.onAccent} />
+        </Pressable>
+      )}
+
       <OptionSheet
         visible={sheet === 'sport'}
         title="Sportart"
@@ -420,6 +469,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 14, paddingVertical: 10, alignItems: 'center' },
   badge: { position: 'absolute', top: 4, left: 4, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 18, fontWeight: '700' },
+  toTop: { position: 'absolute', right: 16, bottom: 16, width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   floating: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22, paddingVertical: 14, borderRadius: radius.pill },
   mapTop: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', gap: 10, alignItems: 'center' },
   mapHint: { position: 'absolute', top: 70, alignSelf: 'center', fontSize: 13, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, overflow: 'hidden' },
