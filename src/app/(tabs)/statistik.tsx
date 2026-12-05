@@ -28,6 +28,40 @@ function periodStart(p: Period, now = new Date()) {
 }
 
 const LABEL: Record<Period, string> = { Tag: 'Heute', Woche: 'Diese Woche', Monat: 'Dieser Monat', Jahr: 'Dieses Jahr' };
+const PREV: Record<Period, string> = { Tag: 'dem Vortag', Woche: 'der Vorwoche', Monat: 'dem Vormonat', Jahr: 'dem Vorjahr' };
+
+/** Zeitraum `off` Schritte vor (negativ) oder nach dem aktuellen */
+function periodRange(p: Period, off: number) {
+  const d = new Date(periodStart(p));
+  const shift = (x: Date, k: number) => {
+    const y = new Date(x);
+    if (p === 'Tag') y.setDate(y.getDate() + k);
+    if (p === 'Woche') y.setDate(y.getDate() + 7 * k);
+    if (p === 'Monat') y.setMonth(y.getMonth() + k);
+    if (p === 'Jahr') y.setFullYear(y.getFullYear() + k);
+    return y;
+  };
+  const from = shift(d, off);
+  const to = shift(d, off + 1);
+  let label = LABEL[p];
+  if (off !== 0) {
+    if (p === 'Tag') label = from.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+    if (p === 'Woche') {
+      const end = new Date(to.getTime() - 86_400_000);
+      label = `${from.getDate()}.${from.getMonth() + 1}. – ${end.getDate()}.${end.getMonth() + 1}.${end.getFullYear()}`;
+    }
+    if (p === 'Monat') label = from.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+    if (p === 'Jahr') label = String(from.getFullYear());
+  }
+  return { from: from.getTime(), to: to.getTime(), label };
+}
+
+function changePct(now: number, before: number): number | null {
+  if (before <= 0) return null;
+  return Math.round(((now - before) / before) * 100);
+}
+
+const fmtHm = (v: number) => (v >= 10000 ? `${Math.round(v / 1000)}k` : v >= 1000 ? `${(v / 1000).toFixed(1).replace('.', ',')}k` : String(Math.round(v)));
 
 type Record_ = { label: string; tour: Tour; value: string };
 
@@ -56,6 +90,7 @@ export default function StatsScreen() {
   const [goals, setGoals] = useState({ year: 0, week: 0 });
   const [chartMode, setChartMode] = useState<(typeof CHART_MODES)[number]>('Wochen');
   const [filter, setFilter] = useState<string>('alle');
+  const [offset, setOffset] = useState(0);
   const [metric, setMetric] = useState<Metric>('Kilometer');
   const [chartW, setChartW] = useState(0);
   const pager = useRef<ScrollView>(null);
@@ -149,10 +184,27 @@ export default function StatsScreen() {
   // Wo man beim Jahresziel heute stehen müsste
   const yearShare = (Date.now() - periodStart('Jahr')) / (365 * 86_400_000);
 
-  const selected = useMemo(() => {
-    const from = periodStart(period);
-    return tours.filter((t) => t.started_at >= from);
-  }, [tours, period]);
+  const range = useMemo(() => periodRange(period, offset), [period, offset]);
+  const selected = useMemo(() => tours.filter((t) => t.started_at >= range.from && t.started_at < range.to), [tours, range]);
+  const previous = useMemo(() => {
+    const r = periodRange(period, offset - 1);
+    return tours.filter((t) => t.started_at >= r.from && t.started_at < r.to);
+  }, [tours, period, offset]);
+  const sumPrev = (f: (t: Tour) => number) => previous.reduce((a, t) => a + f(t), 0);
+  // Je Sportart im gewählten Zeitraum, wie bei Komoot „Nach Sportart“
+  const bySport = useMemo(() => {
+    const m = new Map<string, { n: number; time: number; dist: number }>();
+    for (const t of selected) {
+      const e = m.get(t.sport) ?? { n: 0, time: 0, dist: 0 };
+      e.n++;
+      e.time += t.moving_time;
+      e.dist += t.distance;
+      m.set(t.sport, e);
+    }
+    const list = [...m.entries()].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.time - a.time);
+    const max = Math.max(1, ...list.map((x) => x.time));
+    return { list, max };
+  }, [selected]);
   const recs = useMemo(() => records(tours), [tours]);
   const sum = (f: (t: Tour) => number) => selected.reduce((a, t) => a + f(t), 0);
   const filterName = filter === 'alle' ? null : sports.find((sp) => sp.id === filter)?.name ?? null;
@@ -188,24 +240,64 @@ export default function StatsScreen() {
         </ScrollView>
       )}
 
-      <Segmented options={PERIODS} value={period} onChange={setPeriod} />
+      <Segmented
+        options={PERIODS}
+        value={period}
+        onChange={(p) => {
+          setPeriod(p);
+          setOffset(0);
+        }}
+      />
       <Card style={{ paddingVertical: 12, paddingHorizontal: 8, gap: 8 }}>
-        <Text style={{ fontSize: 15, fontWeight: '700', color: c.text, paddingHorizontal: 8 }}>
-          {LABEL[period]}{filterName ? ` · ${filterName}` : ''}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 8 }}>
+          <Text style={{ flex: 1, fontSize: 15, fontWeight: '700', color: c.text }} numberOfLines={1}>
+            {range.label}{filterName ? ` · ${filterName}` : ''}
+          </Text>
+          <Pressable hitSlop={8} onPress={() => setOffset((o) => o - 1)} style={styles.navBtn}>
+            <ChevronLeft size={22} color={c.text} />
+          </Pressable>
+          <Pressable hitSlop={8} disabled={offset === 0} onPress={() => setOffset((o) => Math.min(0, o + 1))} style={styles.navBtn}>
+            <ChevronRight size={22} color={offset === 0 ? c.line : c.text} />
+          </Pressable>
+        </View>
         <View style={{ flexDirection: 'row' }}>
           {[
-            { label: 'Distanz', value: km(sum((t) => t.distance)) },
-            { label: 'Bewegung', value: duration(sum((t) => t.moving_time)) },
-            { label: 'Aufstieg', value: meters(sum((t) => t.ascent)) },
-            { label: 'Touren', value: String(selected.length) },
+            { label: 'Distanz', value: km(sum((t) => t.distance)), pct: changePct(sum((t) => t.distance), sumPrev((t) => t.distance)) },
+            { label: 'Bewegung', value: duration(sum((t) => t.moving_time)), pct: changePct(sum((t) => t.moving_time), sumPrev((t) => t.moving_time)) },
+            { label: 'Aufstieg', value: meters(sum((t) => t.ascent)), pct: changePct(sum((t) => t.ascent), sumPrev((t) => t.ascent)) },
+            { label: 'Touren', value: String(selected.length), pct: changePct(selected.length, previous.length) },
           ].map((x, i) => (
             <View key={x.label} style={[styles.mini, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.line }]}>
               <Text style={{ fontSize: 17, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
               <Text style={{ fontSize: 12, color: c.muted }}>{x.label}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: x.pct == null ? c.muted : x.pct >= 0 ? c.accentText : c.danger }}>
+                {x.pct == null ? '–' : `${x.pct > 0 ? '+' : ''}${x.pct} %`}
+              </Text>
             </View>
           ))}
         </View>
+        <Text style={{ fontSize: 12, color: c.muted, paddingHorizontal: 8 }}>
+          Prozent: Vergleich mit {PREV[period]}
+        </Text>
+        {filter === 'alle' && bySport.list.length > 1 && (
+          <View style={{ gap: 10, paddingHorizontal: 8, paddingTop: 6 }}>
+            {bySport.list.map((x) => (
+              <View key={x.id} style={{ gap: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+                  <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={1}>
+                    {sports.find((sp) => sp.id === x.id)?.name ?? 'Tour'}
+                  </Text>
+                  <Text style={{ fontSize: 13, color: c.muted }}>
+                    {x.n === 1 ? '1 Tour' : `${x.n} Touren`} · {km(x.dist)} · {duration(x.time)}
+                  </Text>
+                </View>
+                <View style={[styles.track, { height: 8, backgroundColor: c.surface2 }]}>
+                  <View style={{ height: 8, borderRadius: 4, width: `${(x.time / bySport.max) * 100}%`, backgroundColor: colorOf(x.id) }} />
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
       </Card>
 
       {(goals.year > 0 || goals.week > 0) && (
@@ -242,13 +334,13 @@ export default function StatsScreen() {
               contentOffset={{ x: METRICS.indexOf(metric) * chartW, y: 0 }}
             >
               <View style={{ width: chartW }}>
-                <BarChart bars={kmBars} unit="km" />
+                <BarChart bars={kmBars} unit="km" valueLabel={(v) => String(Math.round(v))} />
               </View>
               <View style={{ width: chartW }}>
-                <BarChart bars={hmBars} unit="Hm" />
+                <BarChart bars={hmBars} unit="Hm" valueLabel={fmtHm} />
               </View>
               <View style={{ width: chartW }}>
-                <BarChart bars={timeBars} unit="Std." />
+                <BarChart bars={timeBars} unit="Std." valueLabel={(v) => (v < 10 ? v.toFixed(1).replace('.', ',') : String(Math.round(v)))} />
               </View>
             </ScrollView>
           )}

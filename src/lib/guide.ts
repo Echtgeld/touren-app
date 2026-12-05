@@ -16,7 +16,9 @@ export const GUIDE = `🐝 *Touren – Kurzanleitung*
 
 *Statistik*
 • Oben nach Sportart filtern oder „Alle“, der Filter gilt für die ganze Seite
-• Distanz, Zeit, Aufstieg und Anzahl für Tag, Woche, Monat oder Jahr
+• Distanz, Zeit, Aufstieg und Anzahl für Tag, Woche, Monat oder Jahr, mit Pfeilen auch frühere Zeiträume
+• Prozentzahl: Vergleich mit dem Zeitraum davor
+• Darunter „nach Sportart“ mit Balken
 • Ziele mit Fortschritt (in den Einstellungen festlegen)
 • Kilometer, Höhenmeter und Zeit der letzten Wochen oder Monate, seitlich wischen zum Umschalten
 • Gipfel: alle Gipfel, an denen du warst, mit Höhe und Datum

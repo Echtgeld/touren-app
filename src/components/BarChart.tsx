@@ -7,12 +7,12 @@ import { useColors } from '@/theme/colors';
 export type Bar = { label: string; parts: { color: string; value: number }[] };
 
 /** Gestapelte Balken, z. B. km pro Woche nach Sportart */
-export function BarChart({ bars, unit, height = 160 }: { bars: Bar[]; unit: string; height?: number }) {
+export function BarChart({ bars, unit, height = 170, valueLabel }: { bars: Bar[]; unit: string; height?: number; valueLabel?: (v: number) => string }) {
   const c = useColors();
   const [w, setW] = useState(0);
   const max = Math.max(1, ...bars.map((b) => b.parts.reduce((a, p) => a + p.value, 0)));
   const top = niceMax(max);
-  const PAD = { left: 34, bottom: 20, top: 8 };
+  const PAD = { left: 34, bottom: 20, top: valueLabel ? 20 : 8 };
   const ih = height - PAD.bottom - PAD.top;
   const bw = bars.length ? (w - PAD.left) / bars.length : 0;
   return (
@@ -40,6 +40,11 @@ export function BarChart({ bars, unit, height = 160 }: { bars: Bar[]; unit: stri
                   y -= h;
                   return h > 0 ? <Rect key={k} x={x} y={y} width={bw * 0.64} height={h} rx={2} fill={p.color} /> : null;
                 })}
+                {valueLabel && y < PAD.top + ih && (
+                  <SvgText x={x + bw * 0.32} y={y - 4} fontSize={9} fill={c.muted} textAnchor="middle">
+                    {valueLabel(b.parts.reduce((a, p) => a + p.value, 0))}
+                  </SvgText>
+                )}
                 <SvgText x={x + bw * 0.32} y={height - 5} fontSize={10} fill={c.muted} textAnchor="middle">
                   {b.label}
                 </SvgText>
