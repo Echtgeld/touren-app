@@ -12,7 +12,7 @@ export function ShareCard({ ref, tour, sportName, mapImage }: { ref: RefObject<V
   const values = [
     { label: 'Zeit', value: duration(tour.moving_time) },
     { label: 'Distanz', value: km(tour.distance) },
-    { label: 'Ø-Geschw.', value: kmh(tour.avg_speed) },
+    { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
     { label: 'Aufstieg', value: meters(tour.ascent) },
   ];
   return (

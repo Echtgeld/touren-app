@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { ChartColumn, Route, Settings, User } from 'lucide-react-native';
+import { ChartColumn, Route, Settings, Signpost, User } from 'lucide-react-native';
 
 import { useColors } from '@/theme/colors';
 
@@ -22,6 +22,10 @@ export default function TabLayout() {
       <Tabs.Screen
         name="profil"
         options={{ title: 'Profil', tabBarIcon: ({ color }) => <User size={24} color={color as string} /> }}
+      />
+      <Tabs.Screen
+        name="planen"
+        options={{ title: 'Planen', headerTitle: 'Geplante Touren', tabBarIcon: ({ color }) => <Signpost size={24} color={color as string} /> }}
       />
       <Tabs.Screen
         name="index"

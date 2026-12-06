@@ -2,7 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-import { getPoints, getTour, insertFullTour, listSports } from './db';
+import { getPlan, getPoints, getTour, insertFullTour, listSports } from './db';
 import { parseGpx, toGpx } from './gpx';
 
 /** Sportart aus Name/Typ der GPX-Datei erraten, sonst die Vorgabe */
@@ -97,4 +97,31 @@ export async function shareTourGpx(tourId: number) {
   file.create();
   file.write(toGpx(tour.name, getPoints(tourId)));
   await Sharing.shareAsync(file.uri, { mimeType: 'application/gpx+xml', UTI: 'com.topografix.gpx', dialogTitle: 'Tour als GPX teilen' });
+}
+
+/** Geplante Tour als GPX teilen (ohne Zeitstempel), z. B. für Komoot oder ein Navi */
+export async function sharePlanGpx(planId: number) {
+  const plan = getPlan(planId);
+  if (!plan) return;
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const line = JSON.parse(plan.line) as [number, number, number?][];
+  const pts = line
+    .map((p) => `      <trkpt lat="${p[1].toFixed(7)}" lon="${p[0].toFixed(7)}">${p[2] != null ? `<ele>${Number(p[2]).toFixed(1)}</ele>` : ''}</trkpt>`)
+    .join('\n');
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Touren" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>${esc(plan.name)}</name>
+    <trkseg>
+${pts}
+    </trkseg>
+  </trk>
+</gpx>
+`;
+  const safe = plan.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Geplante Tour';
+  const file = new File(Paths.cache, `${safe}.gpx`);
+  if (file.exists) file.delete();
+  file.create();
+  file.write(xml);
+  await Sharing.shareAsync(file.uri, { mimeType: 'application/gpx+xml', UTI: 'com.topografix.gpx', dialogTitle: 'Geplante Tour als GPX teilen' });
 }

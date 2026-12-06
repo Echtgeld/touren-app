@@ -18,6 +18,7 @@ export default function ProfileScreen() {
   const [avatar, setAvatar] = useState(AVATARS[0]);
   const [sports, setSports] = useState<Sport[]>([]);
   const [backupDays, setBackupDays] = useState<number | null>(null);
+  const [totalsMode, setTotalsMode] = useState('gesamt');
 
   const refresh = useCallback(() => {
     setTours(listTours());
@@ -25,11 +26,19 @@ export default function ProfileScreen() {
     setAvatar(getSetting('profileAvatar') ?? AVATARS[0]);
     setSports(listSports());
     setBackupDays(daysSinceBackup());
+    setTotalsMode(getSetting('profileTotals') ?? 'gesamt');
   }, []);
   useFocusEffect(refresh);
 
+  // Summen oben: alle Touren oder nur dieses Jahr (Einstellungen → Profil)
+  const yearOnly = totalsMode === 'jahr';
+  const sumTours = useMemo(() => {
+    if (!yearOnly) return tours;
+    const from = new Date(new Date().getFullYear(), 0, 1).getTime();
+    return tours.filter((t) => t.started_at >= from);
+  }, [tours, yearOnly]);
   const totals = useMemo(() => {
-    const sum = (f: (t: Tour) => number) => tours.reduce((a, t) => a + f(t), 0);
+    const sum = (f: (t: Tour) => number) => sumTours.reduce((a, t) => a + f(t), 0);
     const first = tours.reduce((a, t) => Math.min(a, t.started_at), Infinity);
     return {
       distance: sum((t) => t.distance),
@@ -37,18 +46,18 @@ export default function ProfileScreen() {
       time: sum((t) => t.moving_time),
       since: Number.isFinite(first) ? new Date(first).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) : null,
     };
-  }, [tours]);
+  }, [tours, sumTours]);
 
   const perSport = useMemo(() => {
     const m: Record<string, { n: number; d: number; a: number }> = {};
-    for (const t of tours) {
+    for (const t of sumTours) {
       const x = (m[t.sport] ??= { n: 0, d: 0, a: 0 });
       x.n++;
       x.d += t.distance;
       x.a += t.ascent;
     }
     return Object.entries(m).sort((a, b) => b[1].d - a[1].d);
-  }, [tours]);
+  }, [sumTours]);
 
   const needBackup = tours.length >= 3 && (backupDays == null || backupDays > 30);
 
@@ -58,11 +67,11 @@ export default function ProfileScreen() {
         <Avatar emoji={avatar} size={64} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }} numberOfLines={1}>{name || 'Mein Profil'}</Text>
-          {totals.since && <Text style={{ fontSize: 14, color: c.muted }}>Unterwegs seit {totals.since}</Text>}
+          {totals.since && <Text style={{ fontSize: 14, color: c.muted }}>Unterwegs seit {totals.since}{yearOnly ? ` · Summen ${new Date().getFullYear()}` : ''}</Text>}
         </View>
       </View>
       <View style={[styles.totals, { backgroundColor: c.surface }]}>
-        <Total label="Touren" value={String(tours.length)} />
+        <Total label="Touren" value={String(sumTours.length)} />
         <Total label="Zeit" value={duration(totals.time)} />
         <Total label="Distanz" value={km(totals.distance)} />
         <Total label="Aufstieg" value={meters(totals.ascent)} />

@@ -5,7 +5,7 @@ export const GUIDE = `🐝 *Touren – Kurzanleitung*
 *Aufzeichnen*
 • Unten auf „Aufzeichnen“, Sportart wählen (vorausgewählt ist die vom letzten Mal) und Start tippen
 • Das iPhone darf gesperrt in die Tasche, die Aufzeichnung läuft weiter. Dafür beim Standort „Immer“ erlauben.
-• Werte nach links wischen: zweite Seite mit Höhe, Ø-Geschwindigkeit, min. und max. Höhe
+• Werte nach links wischen: zweite Seite mit Höhe, Ø-Tempo, tiefster und höchster Punkt
 • Unten stehen immer Bewegungszeit und Gesamtzeit
 • Pause und Weiter jederzeit, „Beenden“ speichert die Tour
 • Ebenen-Knopf auf der Karte: Kartentyp wechseln, z. B. Satellit oder Topografisch
@@ -13,6 +13,14 @@ export const GUIDE = `🐝 *Touren – Kurzanleitung*
 • Stecknadel-Knopf: Markierung setzen, z. B. Aussicht oder Einkehr
 • „Auto-Pause“ oben: Du stehst, die Bewegungszeit läuft nicht weiter
 • Einstellungen → Aufzeichnung: Sprachansage, Akku-Sparmodus, Hinweis bei Stillstand, Akku-Warnung
+
+*Planen*
+• Unten auf „Planen“, dann „Neue Tour planen“
+• Auf die Karte tippen: Start, weitere Punkte, Ziel. Die App sucht den Weg dazwischen
+• Punkt antippen = entfernen, „Zurück“ nimmt den letzten Punkt weg
+• „Wegen folgen“ aus: gerade Linien, geht auch ohne Netz
+• Unten Zeit (geschätzt), Distanz, Auf- und Abstieg und das Höhenprofil
+• Speichern, dann „Nachfahren“ (Linie beim Aufzeichnen) oder als GPX teilen
 
 *Statistik*
 • Oben Sportart und Zeitraum (Tag, Woche, Monat, Jahr) wählen
@@ -36,8 +44,8 @@ export const GUIDE = `🐝 *Touren – Kurzanleitung*
 • „Import“: GPX-Dateien, z. B. aus Komoot
 
 *Eine Tour ansehen*
-• Oben Zeit, Distanz, Ø-Geschwindigkeit und Aufstieg
-• Darunter Gipfel, Höhenprofil (steile Stücke gelb, orange, rot), Geschwindigkeit, Fotos
+• Oben Zeit, Distanz, Ø-Tempo und Aufstieg
+• Darunter Gipfel, Höhenprofil (steile Stücke gelb, orange, rot), Tempo, Fotos
 • Ins Diagramm tippen: Werte an der Stelle. Auf die Überschrift tippen: große Karte mit Cursor
 • Drei Punkte oben rechts: Bearbeiten (Name, Sportart, Sammlungen, Sterne, Notiz), Nachfahren, GPX teilen, Als Bild teilen, Zuschneiden, Löschen
 • „Fotos suchen“: zeigt deine Fotos von unterwegs, auch auf der Karte
@@ -74,5 +82,6 @@ export const SERVICES: Service[] = [
   { name: 'OpenFreeMap / OpenStreetMap', what: 'Karten Standard, Hell, Bunt und Dunkel. Die Gipfel-Liste stammt ebenfalls aus OpenStreetMap und liegt in der App.', data: 'Lädt nur Kartenkacheln, keine Touren.' },
   { name: 'OpenTopoMap', what: 'Topografische Karte mit Höhenlinien.', data: 'Lädt nur Kartenkacheln.' },
   { name: 'Esri World Imagery', what: 'Satellitenbilder.', data: 'Lädt nur Kartenkacheln.' },
+  { name: 'BRouter (brouter.de)', what: 'Sucht beim Planen den Weg zwischen deinen Punkten (kostenlos).', data: 'Nur die gesetzten Wegpunkte einer Planung.' },
   { name: 'Apple Kartendienst', what: 'Ortsname am Start einer Tour, abschaltbar.', data: 'Nur der Startpunkt der Tour.' },
 ];

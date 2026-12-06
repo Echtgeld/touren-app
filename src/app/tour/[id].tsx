@@ -1,11 +1,11 @@
-import { Camera, Map, type MapRef, Marker as MapMarker } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, Map, type MapRef, Marker as MapMarker } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronRight, Ellipsis, Image as ImageIcon, Images, Mountain, Navigation, Pencil, Scissors, Share2, Star, Trash, X } from 'lucide-react-native';
+import { Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mountain, Navigation, Pencil, Scissors, Share2, Star, Trash, X } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MapTypeButton } from '@/components/MapTypeButton';
+import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { OptionSheet } from '@/components/OptionSheet';
 import { ShareCard, shareTourImage } from '@/components/ShareCard';
@@ -50,6 +50,7 @@ export default function TourDetail() {
   const { photos, status: photoStatus, load: loadPhotos } = useTourPhotos(tour?.started_at ?? null, tour?.ended_at ?? null);
   const [photo, setPhoto] = useState<string | null>(null);
   const mapRef = useRef<MapRef>(null);
+  const cameraRef = useRef<CameraRef>(null);
   const shareRef = useRef<View>(null);
   const [snap, setSnap] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -146,7 +147,7 @@ export default function TourDetail() {
       <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={[styles.mapBox, { backgroundColor: c.surface2 }]}>
           <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false}>
-            {bbox && <Camera initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
+            {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
             <RouteLayer shape={shape} />
             {peaks.map((p) => (
               <MapMarker key={`g${p.id}`} id={`g${p.id}`} lngLat={[p.lon, p.lat]} onPress={() => Alert.alert(p.name, [p.ele != null ? meters(p.ele) : null, time(p.t)].filter(Boolean).join(' · '))}>
@@ -163,6 +164,14 @@ export default function TourDetail() {
             ))}
           </Map>
           <MapTypeButton style={{ position: 'absolute', top: 12, right: 12 }} />
+          {bbox && (
+            <MapRoundButton
+              icon={Expand}
+              label="Ganze Tour zeigen"
+              style={{ position: 'absolute', top: 68, right: 12 }}
+              onPress={() => cameraRef.current?.fitBounds(bbox, { padding: { top: 40, bottom: 40, left: 40, right: 70 }, duration: 500 })}
+            />
+          )}
         </View>
 
         <View style={styles.body}>
@@ -194,11 +203,11 @@ export default function TourDetail() {
 
           <Card>
             <ValueGrid
-              columns={4}
+              columns={2}
               items={[
                 { label: 'Zeit', value: duration(tour.moving_time) },
                 { label: 'Distanz', value: km(tour.distance) },
-                { label: 'Ø-Geschw.', value: kmh(tour.avg_speed) },
+                { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
                 { label: 'Aufstieg', value: meters(tour.ascent) },
               ]}
             />
@@ -245,14 +254,14 @@ export default function TourDetail() {
               items={[
                 { label: 'Aufstieg', value: meters(tour.ascent) },
                 { label: 'Abstieg', value: meters(tour.descent) },
-                { label: 'Max. Höhe', value: meters(tour.max_ele) },
-                { label: 'Min. Höhe', value: meters(tour.min_ele) },
+                { label: 'Höchster Punkt', value: meters(tour.max_ele) },
+                { label: 'Tiefster Punkt', value: meters(tour.min_ele) },
               ]}
             />
           </Card>
 
           <Card style={{ gap: 14 }}>
-            <ChartHead title="Geschwindigkeit" art="tempo" />
+            <ChartHead title="Tempo" art="tempo" />
             <ProfileChart
               unit="km/h"
               color={c.route}
@@ -266,8 +275,8 @@ export default function TourDetail() {
             <ValueGrid
               columns={2}
               items={[
-                { label: 'Ø-Geschwindigkeit', value: kmh(tour.avg_speed) },
-                { label: 'Max. Geschwindigkeit', value: kmh(tour.max_speed) },
+                { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
+                { label: 'Max. Tempo', value: kmh(tour.max_speed) },
                 { label: 'Gesamtzeit', value: duration(tour.total_time) },
                 { label: 'Pausen', value: duration(Math.max(0, tour.total_time - tour.moving_time)) },
               ]}

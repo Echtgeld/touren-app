@@ -66,6 +66,19 @@ db.execSync(`
     kind TEXT NOT NULL,
     note TEXT
   );
+  CREATE TABLE IF NOT EXISTS plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    sport TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    waypoints TEXT NOT NULL,
+    line TEXT NOT NULL,
+    routed INTEGER NOT NULL DEFAULT 1,
+    distance REAL DEFAULT 0,
+    ascent REAL DEFAULT 0,
+    descent REAL DEFAULT 0,
+    duration REAL DEFAULT 0
+  );
   CREATE TABLE IF NOT EXISTS tour_peaks (
     tour_id INTEGER NOT NULL,
     peak_id INTEGER NOT NULL,
@@ -346,6 +359,15 @@ export function mergeBackup(path: string): { imported: number; skipped: number }
       });
       result.imported++;
     }
+    try {
+      db.execSync(
+        `INSERT INTO plans (name, sport, created_at, waypoints, line, routed, distance, ascent, descent, duration)
+           SELECT name, sport, created_at, waypoints, line, routed, distance, ascent, descent, duration FROM backup.plans
+           WHERE created_at NOT IN (SELECT created_at FROM plans)`,
+      );
+    } catch {
+      // ältere Sicherung ohne geplante Touren
+    }
   } finally {
     db.execSync('DETACH DATABASE backup');
   }
@@ -478,4 +500,52 @@ export function listPeakVisits(): PeakVisitRow[] {
     `SELECT p.peak_id AS id, p.tour_id, p.name, p.ele, p.lat, p.lon, p.t, t.sport, t.name AS tour_name, t.started_at
        FROM tour_peaks p JOIN tours t ON t.id = p.tour_id WHERE t.ended_at IS NOT NULL ORDER BY p.t DESC`,
   );
+}
+
+/* ---------- Geplante Touren ---------- */
+
+export type Plan = {
+  id: number;
+  name: string;
+  sport: string;
+  created_at: number;
+  /** Wegpunkte als JSON [[lon, lat], …] */
+  waypoints: string;
+  /** Route als JSON [[lon, lat, höhe?], …] */
+  line: string;
+  routed: number;
+  distance: number;
+  ascent: number;
+  descent: number;
+  duration: number;
+};
+export type PlanInput = Omit<Plan, 'id' | 'created_at'>;
+
+export function listPlans(): Plan[] {
+  return db.getAllSync<Plan>('SELECT * FROM plans ORDER BY created_at DESC');
+}
+
+export function getPlan(id: number): Plan | null {
+  return db.getFirstSync<Plan>('SELECT * FROM plans WHERE id = ?', id);
+}
+
+/** Neue Planung speichern (id = null) oder vorhandene überschreiben. Liefert die id. */
+export function savePlan(id: number | null, p: PlanInput): number {
+  if (id) {
+    db.runSync(
+      'UPDATE plans SET name = ?, sport = ?, waypoints = ?, line = ?, routed = ?, distance = ?, ascent = ?, descent = ?, duration = ? WHERE id = ?',
+      p.name, p.sport, p.waypoints, p.line, p.routed, p.distance, p.ascent, p.descent, p.duration, id,
+    );
+    return id;
+  }
+  const r = db.runSync(
+    'INSERT INTO plans (name, sport, created_at, waypoints, line, routed, distance, ascent, descent, duration) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    p.name, p.sport, Date.now(), p.waypoints, p.line, p.routed, p.distance, p.ascent, p.descent, p.duration,
+  );
+  return Number(r.lastInsertRowId);
+}
+
+export function deletePlan(id: number) {
+  db.runSync('DELETE FROM plans WHERE id = ?', id);
+  if (getSetting('guideTour') === `p:${id}`) setSetting('guideTour', '');
 }

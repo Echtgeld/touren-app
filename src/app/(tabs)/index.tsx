@@ -13,7 +13,7 @@ import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { Button } from '@/components/ui';
-import { addMarker, getLastSport, getPoints, getRecordingState, getSetting, getTour, lastPoint, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
+import { addMarker, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getTour, lastPoint, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
 import { clock, distanceParts, meterParts, type Parts, speedParts } from '@/lib/format';
 import { buildProfile, computeStats, type ProfilePoint, toLineString, type TourStats } from '@/lib/geo';
 import { MARKER_KINDS } from '@/lib/markers';
@@ -26,7 +26,15 @@ type Value = { label: string; parts: Parts };
 type Guide = { id: number; name: string; line: [number, number][] };
 
 function loadGuide(): Guide | null {
-  const id = Number(getSetting('guideTour'));
+  const raw = getSetting('guideTour') ?? '';
+  // geplante Tour („p:<id>“) oder aufgezeichnete Tour (<id>)
+  if (raw.startsWith('p:')) {
+    const plan = getPlan(Number(raw.slice(2)));
+    if (!plan) return null;
+    const line = (JSON.parse(plan.line) as number[][]).map((p) => [p[0], p[1]] as [number, number]);
+    return { id: -plan.id, name: plan.name, line };
+  }
+  const id = Number(raw);
   if (!id) return null;
   const t = getTour(id);
   if (!t?.line) return null;
@@ -182,15 +190,15 @@ export default function RecordScreen() {
   const pages: Value[][] = [
     [
       { label: 'Distanz', parts: distanceParts(stats?.distance ?? 0) },
-      { label: 'Geschw.', parts: speedParts(stats?.currentSpeed ?? null) },
+      { label: 'Tempo', parts: speedParts(stats?.currentSpeed ?? null) },
       { label: 'Aufstieg', parts: meterParts(stats?.ascent ?? 0) },
       { label: 'Abstieg', parts: meterParts(stats?.descent ?? 0) },
     ],
     [
       { label: 'Höhe', parts: meterParts(stats?.currentEle ?? null) },
-      { label: 'Ø-Geschw.', parts: speedParts(stats && stats.movingTime > 0 ? stats.avgSpeed : null) },
-      { label: 'Min. Höhe', parts: meterParts(stats?.minEle ?? null) },
-      { label: 'Max. Höhe', parts: meterParts(stats?.maxEle ?? null) },
+      { label: 'Ø-Tempo', parts: speedParts(stats && stats.movingTime > 0 ? stats.avgSpeed : null) },
+      { label: 'Tiefster Punkt', parts: meterParts(stats?.minEle ?? null) },
+      { label: 'Höchster Punkt', parts: meterParts(stats?.maxEle ?? null) },
     ],
   ];
 
@@ -311,7 +319,7 @@ export default function RecordScreen() {
                   ))}
                   <View style={{ width: pageWidth, justifyContent: 'center' }}>
                     {profile.filter((p) => p.ele != null).length > 1 ? (
-                      <ProfileChart data={profile.map((p) => ({ x: p.d, y: p.ele }))} unit="m" color={c.accent} height={64} />
+                      <ProfileChart data={profile.map((p) => ({ x: p.d, y: p.ele }))} unit="m" color={c.accent} height={96} />
                     ) : (
                       <Text style={[styles.label, { color: c.muted }]}>Höhenprofil erscheint nach den ersten Metern</Text>
                     )}
@@ -333,7 +341,7 @@ export default function RecordScreen() {
                   <Text style={[styles.label, { color: c.muted, textAlign: 'left' }]}>Bewegungszeit</Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={[styles.timeSmall, { color: c.text }]}>{clock(stats?.totalTime ?? 0)}</Text>
+                  <Text style={[styles.time, { color: c.text }]}>{clock(stats?.totalTime ?? 0)}</Text>
                   <Text style={[styles.label, { color: c.muted, textAlign: 'right' }]}>Gesamtzeit</Text>
                 </View>
                 <Pressable onPress={() => setCompact((v) => !v)} style={[styles.collapse, { backgroundColor: c.surface }]} hitSlop={6}>
@@ -386,18 +394,17 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3 },
-  page: { flexDirection: 'row' },
-  cell: { width: '25%', alignItems: 'center', paddingHorizontal: 2 },
+  page: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 4 },
+  cell: { width: '50%', alignItems: 'center', paddingHorizontal: 2 },
   valueRow: { textAlign: 'center' },
-  value: { fontSize: 19, fontWeight: '700', letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
+  value: { fontSize: 21, fontWeight: '700', letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
   unit: { fontSize: 12, fontWeight: '500' },
-  label: { fontSize: 11, textAlign: 'center' },
+  label: { fontSize: 12, textAlign: 'center' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   fixed: { borderRadius: radius.card, padding: 10, gap: 6 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  time: { fontSize: 24, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-  timeSmall: { fontSize: 17, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  time: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   collapse: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   buttons: { flexDirection: 'row', gap: 10 },
 });

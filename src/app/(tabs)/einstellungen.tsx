@@ -21,6 +21,7 @@ import { MAP_TYPES, useMapType } from '@/theme/map';
 
 const ANNOUNCE = ['Aus', 'Jeden km', 'Alle 5 km'] as const;
 const THEMES = ['Automatisch', 'Hell', 'Dunkel'] as const;
+const TOTALS = ['Alle Touren', 'Dieses Jahr'] as const;
 
 type Draft = { id: string | null; name: string; icon: string };
 
@@ -33,6 +34,7 @@ export default function SettingsScreen() {
   const [places, setPlaces] = useState(placeNamesEnabled());
   const [profileName, setProfileName] = useState(getSetting('profileName') ?? '');
   const [avatar, setAvatar] = useState(getSetting('profileAvatar') ?? AVATARS[0]);
+  const [totalsMode, setTotalsMode] = useState(getSetting('profileTotals') ?? 'gesamt');
   const [rs, setRs] = useState(getRecSettings());
   const moveSport = (i: number, dir: -1 | 1) => {
     const ids = sports.map((x) => x.id);
@@ -171,6 +173,16 @@ export default function SettingsScreen() {
             } catch (e) {
               Alert.alert('Foto konnte nicht übernommen werden', String(e));
             }
+          }}
+        />
+        <Text style={[styles.label, { color: c.text }]}>Summen oben im Profil</Text>
+        <Segmented
+          options={TOTALS}
+          value={totalsMode === 'jahr' ? 'Dieses Jahr' : 'Alle Touren'}
+          onChange={(v) => {
+            const m = v === 'Dieses Jahr' ? 'jahr' : 'gesamt';
+            setTotalsMode(m);
+            setSetting('profileTotals', m);
           }}
         />
       </Section>

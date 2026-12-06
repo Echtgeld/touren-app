@@ -53,3 +53,13 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: '700', marginBottom: 8 },
   option: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
 });
+
+/** Runder Knopf in gleicher Größe wie der Kartentyp-Knopf, z. B. „alles zeigen“ */
+export function MapRoundButton({ icon: Icon, onPress, style, label }: { icon: typeof Layers; onPress: () => void; style?: object; label: string }) {
+  const c = useColors();
+  return (
+    <Pressable accessibilityLabel={label} style={[styles.fab, { backgroundColor: c.surface }, shadow, style]} onPress={onPress}>
+      <Icon size={22} color={c.text} />
+    </Pressable>
+  );
+}

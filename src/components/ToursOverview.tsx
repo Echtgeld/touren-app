@@ -1,11 +1,11 @@
-import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, Map, type MapRef } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, Map, type MapRef, Marker as MapMarker } from '@maplibre/maplibre-react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowDownUp, ArrowUp, ChevronDown, CloudUpload, List, Map as MapIcon, Search, X } from 'lucide-react-native';
+import { ArrowDownUp, ArrowUp, Expand, Mountain, ChevronDown, CloudUpload, List, Map as MapIcon, Search, X } from 'lucide-react-native';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
-import { MapTypeButton } from '@/components/MapTypeButton';
+import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { RouteThumb } from '@/components/RouteThumb';
 import { Segmented } from '@/components/ui';
@@ -140,7 +140,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       for (const v of listPeakVisits()) {
         if (!ids.has(v.tour_id) || seen.has(v.id)) continue;
         seen.add(v.id);
-        features.push({ type: 'Feature', properties: { name: v.name }, geometry: { type: 'Point', coordinates: [v.lon, v.lat] } });
+        features.push({ type: 'Feature', properties: { name: v.name, id: v.id }, geometry: { type: 'Point', coordinates: [v.lon, v.lat] } });
       }
     }
     return { type: 'FeatureCollection', features };
@@ -375,20 +375,13 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                 </GeoJSONSource>
               </>
             )}
-            <GeoJSONSource id="peaks" data={peakPoints}>
-              <Layer
-                id="peaks-circle"
-                type="circle"
-                paint={{ 'circle-color': '#8A5A2B', 'circle-radius': 6, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 }}
-              />
-              <Layer
-                id="peaks-name"
-                type="symbol"
-                minzoom={11}
-                layout={{ 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true }}
-                paint={{ 'text-color': '#5A3A1A', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 }}
-              />
-            </GeoJSONSource>
+            {peakPoints.features.map((f) => (
+              <MapMarker key={String(f.properties!.id)} id={`gipfel${f.properties!.id}`} lngLat={(f.geometry as GeoJSON.Point).coordinates as [number, number]}>
+                <View style={styles.peakPin}>
+                  <Mountain size={13} color="#fff" />
+                </View>
+              </MapMarker>
+            ))}
           </Map>
           <View style={styles.mapTop}>
             <View style={{ flex: 1 }}>
@@ -403,9 +396,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
             </View>
             <MapTypeButton />
           </View>
-          {!heat && picked.length === 0 && (
-            <Text style={[styles.mapHint, { backgroundColor: c.surface, color: c.muted }]}>Tippe auf eine Zahl, um die Touren dort zu sehen</Text>
-          )}
+          <MapRoundButton icon={Expand} label="Alle Touren zeigen" style={styles.fitBtn} onPress={() => { setPicked([]); showAll(); }} />
           {!heat && pickedTours.length > 0 && (
             <View style={styles.carouselWrap}>
               <View style={styles.carouselHead}>
@@ -524,8 +515,9 @@ const styles = StyleSheet.create({
   name: { fontSize: 18, fontWeight: '700' },
   toTop: { position: 'absolute', right: 16, bottom: 16, width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   floating: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22, paddingVertical: 14, borderRadius: radius.pill },
+  peakPin: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#8A5A2B', borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  fitBtn: { position: 'absolute', top: 68, right: 12 },
   mapTop: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', gap: 10, alignItems: 'center' },
-  mapHint: { position: 'absolute', top: 70, alignSelf: 'center', fontSize: 13, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, overflow: 'hidden' },
   carouselWrap: { position: 'absolute', left: 0, right: 0, bottom: 16, gap: 8 },
   carouselHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },
   carouselTitle: { fontSize: 15, fontWeight: '700', paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, overflow: 'hidden' },

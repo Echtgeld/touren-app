@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Mountain, Target, Trophy } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Card, SectionTitle } from '@/components/ui';
@@ -8,17 +8,23 @@ import { OptionSheet } from '@/components/OptionSheet';
 import { Section } from '@/components/Section';
 import { type Bar, BarChart } from '@/components/BarChart';
 import { getSetting, listPeakVisits, listSports, listTours, type PeakVisitRow, type Sport, type Tour } from '@/lib/db';
+import { summarizePeaks } from '@/lib/peakStats';
 import { iconFor } from '@/lib/sports';
 import { radius, sportColor } from '@/theme/colors';
 import { dateLong, duration, km, kmh, meters } from '@/lib/format';
 import { useColors } from '@/theme/colors';
 
-const PERIODS = ['Tag', 'Woche', 'Monat', 'Jahr'] as const;
+const PERIODS = ['Alle', 'Jahr', 'Monat', 'Woche', 'Tag'] as const;
 type Period = (typeof PERIODS)[number];
-const CHART_MODES = ['Wochen', 'Monate'] as const;
+const PERIOD_LABEL: Record<Period, string> = { Alle: 'Alle Touren', Jahr: 'Jahr', Monat: 'Monat', Woche: 'Woche', Tag: 'Tag' };
+const CHART_MODES = ['Wochen', 'Monate', 'Jahre'] as const;
 type ChartMode = (typeof CHART_MODES)[number];
 const METRICS = ['Zeit', 'Distanz', 'Aufstieg', 'Gipfel'] as const;
 type Metric = (typeof METRICS)[number];
+type Range = { from: number; to: number; label: string; prev: string };
+
+const DAY = 86_400_000;
+const monthName = (d: Date) => d.toLocaleDateString('de-DE', { month: 'long' });
 
 function periodStart(p: Period, now = new Date()) {
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -28,11 +34,9 @@ function periodStart(p: Period, now = new Date()) {
   return d.getTime();
 }
 
-const LABEL: Record<Period, string> = { Tag: 'Heute', Woche: 'Diese Woche', Monat: 'Dieser Monat', Jahr: 'Dieses Jahr' };
-const PREV: Record<Period, string> = { Tag: 'Vortag', Woche: 'Vorwoche', Monat: 'Vormonat', Jahr: 'Vorjahr' };
-
-/** Zeitraum `off` Schritte vor (negativ) oder nach dem aktuellen */
-function periodRange(p: Period, off: number) {
+/** Zeitraum `off` Schritte vor (negativ) dem aktuellen, mit Überschrift und Name des Vergleichszeitraums */
+function periodRange(p: Period, off: number): Range {
+  if (p === 'Alle') return { from: 0, to: 8.64e15, label: 'Alle Touren', prev: '' };
   const d = new Date(periodStart(p));
   const shift = (x: Date, k: number) => {
     const y = new Date(x);
@@ -44,17 +48,35 @@ function periodRange(p: Period, off: number) {
   };
   const from = shift(d, off);
   const to = shift(d, off + 1);
-  let label = LABEL[p];
-  if (p === 'Jahr') label = String(from.getFullYear());
-  else if (p === 'Monat') label = from.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
-  else if (off !== 0) {
-    if (p === 'Tag') label = from.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
-    if (p === 'Woche') {
-      const end = new Date(to.getTime() - 86_400_000);
-      label = `${from.getDate()}.${from.getMonth() + 1}. – ${end.getDate()}.${end.getMonth() + 1}.${end.getFullYear()}`;
-    }
+  const before = shift(d, off - 1);
+  if (p === 'Jahr') return { from: from.getTime(), to: to.getTime(), label: String(from.getFullYear()), prev: String(before.getFullYear()) };
+  if (p === 'Monat') return { from: from.getTime(), to: to.getTime(), label: from.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), prev: monthName(before) };
+  if (p === 'Woche') {
+    const end = new Date(to.getTime() - DAY);
+    const label = off === 0 ? 'Diese Woche' : `${from.getDate()}.${from.getMonth() + 1}. – ${end.getDate()}.${end.getMonth() + 1}.${end.getFullYear()}`;
+    return { from: from.getTime(), to: to.getTime(), label, prev: 'Vorwoche' };
   }
-  return { from: from.getTime(), to: to.getTime(), label };
+  const label = off === 0 ? 'Heute' : from.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+  return { from: from.getTime(), to: to.getTime(), label, prev: 'Vortag' };
+}
+
+/** Ein Balken des Diagramms als Zeitraum, `k` Schritte verschoben */
+function bucketRange(mode: ChartMode, from: number, k = 0): Range {
+  const d = new Date(from);
+  if (mode === 'Wochen') {
+    const a = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * k);
+    const b = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 7);
+    const e = new Date(b.getTime() - DAY);
+    return { from: a.getTime(), to: b.getTime(), label: `${a.getDate()}.${a.getMonth() + 1}. – ${e.getDate()}.${e.getMonth() + 1}.${e.getFullYear()}`, prev: 'Vorwoche' };
+  }
+  if (mode === 'Monate') {
+    const a = new Date(d.getFullYear(), d.getMonth() + k, 1);
+    const b = new Date(a.getFullYear(), a.getMonth() + 1, 1);
+    return { from: a.getTime(), to: b.getTime(), label: a.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), prev: monthName(new Date(a.getFullYear(), a.getMonth() - 1, 1)) };
+  }
+  const a = new Date(d.getFullYear() + k, 0, 1);
+  const b = new Date(a.getFullYear() + 1, 0, 1);
+  return { from: a.getTime(), to: b.getTime(), label: String(a.getFullYear()), prev: String(a.getFullYear() - 1) };
 }
 
 function changePct(now: number, before: number): number | null {
@@ -67,7 +89,7 @@ const fmtHm = (v: number) => (v >= 10000 ? `${Math.round(v / 1000)}k` : v >= 100
 
 type Record_ = { label: string; tour: Tour; value: string };
 
-/** Persönliche Rekorde: Zeit, Distanz, Aufstieg, höchster Punkt, Ø-Geschwindigkeit */
+/** Persönliche Rekorde: Zeit, Distanz, Aufstieg, höchster Punkt, Ø-Tempo */
 function records(tours: Tour[]): Record_[] {
   const best = (f: (t: Tour) => number, list = tours) => list.reduce<Tour | null>((a, t) => (!a || f(t) > f(a) ? t : a), null);
   const out: Record_[] = [];
@@ -80,7 +102,7 @@ function records(tours: Tour[]): Record_[] {
   const high = best((t) => t.max_ele ?? -Infinity);
   if (high?.max_ele != null) out.push({ label: 'Höchster Punkt', tour: high, value: meters(high.max_ele) });
   const fast = best((t) => t.avg_speed, tours.filter((t) => t.distance >= 1000));
-  if (fast) out.push({ label: 'Höchste Ø-Geschw. (ab 1 km)', tour: fast, value: kmh(fast.avg_speed) });
+  if (fast) out.push({ label: 'Höchstes Ø-Tempo (ab 1 km)', tour: fast, value: kmh(fast.avg_speed) });
   return out;
 }
 
@@ -91,12 +113,12 @@ export default function StatsScreen() {
   const [filter, setFilter] = useState<string>('alle');
   const [metric, setMetric] = useState<Metric>('Zeit');
   const [chartMode, setChartMode] = useState<ChartMode>('Monate');
+  const [sel, setSel] = useState<number | null>(null);
   const [sheet, setSheet] = useState<null | 'sport' | 'period' | 'metric' | 'mode'>(null);
   const [allTours, setAllTours] = useState<Tour[]>([]);
   const [allVisits, setAllVisits] = useState<PeakVisitRow[]>([]);
   const [sports, setSports] = useState<Sport[]>([]);
   const [goals, setGoals] = useState({ year: 0, week: 0 });
-  const [showAllPeaks, setShowAllPeaks] = useState(false);
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -109,16 +131,16 @@ export default function StatsScreen() {
       setGoals({ year: Number(getSetting('goalYear')) || 0, week: Number(getSetting('goalWeek')) || 0 });
     }, []),
   );
+  // Auswahl im Diagramm aufheben, wenn sich Zeitraum, Sportart oder Einteilung ändern
+  useEffect(() => setSel(null), [period, offset, filter, chartMode]);
 
+  const inRange = (t: number, r: { from: number; to: number }) => t >= r.from && t < r.to;
   // Sportart und Zeitraum oben wirken auf alles auf dieser Seite
   const tours = useMemo(() => (filter === 'alle' ? allTours : allTours.filter((t) => t.sport === filter)), [allTours, filter]);
   const visits = useMemo(() => (filter === 'alle' ? allVisits : allVisits.filter((v) => v.sport === filter)), [allVisits, filter]);
   const range = useMemo(() => periodRange(period, offset), [period, offset]);
-  const prevRange = useMemo(() => periodRange(period, offset - 1), [period, offset]);
-  const inRange = (t: number, r: { from: number; to: number }) => t >= r.from && t < r.to;
-  const selected = useMemo(() => tours.filter((t) => inRange(t.started_at, range)), [tours, range]);
-  const previous = useMemo(() => tours.filter((t) => inRange(t.started_at, prevRange)), [tours, prevRange]);
-  const rangeVisits = useMemo(() => visits.filter((v) => inRange(v.started_at, range)), [visits, range]);
+  const inPeriod = useMemo(() => tours.filter((t) => inRange(t.started_at, range)), [tours, range]);
+  const periodVisits = useMemo(() => visits.filter((v) => inRange(v.started_at, range)), [visits, range]);
 
   const colorOf = useMemo(() => {
     const m: Record<string, string> = {};
@@ -129,29 +151,25 @@ export default function StatsScreen() {
   const usedSports = useMemo(() => sports.filter((sp) => allTours.some((t) => t.sport === sp.id)), [sports, allTours]);
 
   /* ---------- Diagramm ---------- */
-  const buckets = useMemo(() => {
+  const buckets = useMemo<Range[]>(() => {
     const anchor = new Date(Math.min(range.to - 1, Date.now()));
-    const out: { from: number; to: number; label: string }[] = [];
-    if (chartMode === 'Monate') {
-      // Beim Jahr: Januar bis Dezember dieses Jahres, sonst die letzten 12 Monate bis zum gewählten Zeitraum
-      const y = anchor.getFullYear();
-      const startM = period === 'Jahr' ? 0 : anchor.getMonth() - 11;
-      for (let i = 0; i < 12; i++) {
-        const d = new Date(y, startM + i, 1);
-        out.push({ from: d.getTime(), to: new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(), label: d.toLocaleDateString('de-DE', { month: 'short' }).replace('.', '').slice(0, 3) });
-      }
-    } else {
-      const monday = periodStart('Woche', anchor);
-      for (let i = 11; i >= 0; i--) {
-        const from = monday - i * 7 * 86_400_000;
-        const d = new Date(from);
-        out.push({ from, to: from + 7 * 86_400_000, label: `${d.getDate()}.${d.getMonth() + 1}` });
-      }
+    if (chartMode === 'Jahre') {
+      const first = tours.reduce((a, t) => Math.min(a, t.started_at), Date.now());
+      const y0 = Math.max(new Date(first).getFullYear(), anchor.getFullYear() - 11);
+      const n = anchor.getFullYear() - y0 + 1;
+      return Array.from({ length: Math.max(n, 1) }, (_, i) => bucketRange('Jahre', new Date(y0, 0, 1).getTime(), i));
     }
-    return out;
-  }, [range, chartMode, period]);
+    if (chartMode === 'Monate') {
+      // Beim Jahr: Januar bis Dezember dieses Jahres, sonst die letzten 12 Monate
+      const start = period === 'Jahr' ? new Date(anchor.getFullYear(), 0, 1) : new Date(anchor.getFullYear(), anchor.getMonth() - 11, 1);
+      return Array.from({ length: 12 }, (_, i) => bucketRange('Monate', start.getTime(), i));
+    }
+    const monday = periodStart('Woche', anchor);
+    return Array.from({ length: 12 }, (_, i) => bucketRange('Wochen', monday, i - 11));
+  }, [range, chartMode, period, tours]);
 
   const bars = useMemo<Bar[]>(() => {
+    const now = Date.now();
     return buckets.map((b) => {
       const per: Record<string, number> = {};
       if (metric === 'Gipfel') {
@@ -162,32 +180,37 @@ export default function StatsScreen() {
       }
       // gleiche Reihenfolge wie die Sportarten, damit die Farben im Stapel immer gleich liegen
       const parts = sports.filter((sp) => per[sp.id]).map((sp) => ({ color: colorOf(sp.id), value: per[sp.id] }));
-      return { label: b.label, parts };
+      const d = new Date(b.from);
+      const label = chartMode === 'Jahre' ? `’${String(d.getFullYear()).slice(2)}` : chartMode === 'Monate' ? d.toLocaleDateString('de-DE', { month: 'short' }).replace('.', '').slice(0, 3) : `${d.getDate()}.${d.getMonth() + 1}`;
+      return { label, parts, strong: inRange(now, b) };
     });
-  }, [buckets, metric, tours, visits, sports, colorOf]);
-  const barLabel = metric === 'Zeit' ? fmtHours : metric === 'Aufstieg' ? fmtHm : (v: number) => String(Math.round(v));
+  }, [buckets, metric, tours, visits, sports, colorOf, chartMode]);
+  const barLabel = metric === 'Zeit' ? fmtHours : metric === 'Aufstieg' ? fmtHm : metric === 'Distanz' ? (v: number) => (v < 100 ? v.toFixed(1).replace('.', ',') : String(Math.round(v))) : (v: number) => String(Math.round(v));
   const chartSports = useMemo(() => {
     const ids = new Set<string>();
     for (const t of tours) if (t.started_at >= buckets[0].from && t.started_at < buckets[buckets.length - 1].to) ids.add(t.sport);
     return sports.filter((sp) => ids.has(sp.id));
   }, [tours, buckets, sports]);
 
-  /* ---------- Gipfel, Sportarten, Rekorde ---------- */
-  const peaks = useMemo(() => {
-    const m = new Map<number, { v: PeakVisitRow; count: number }>();
-    for (const v of rangeVisits) {
-      const e = m.get(v.id);
-      if (e) e.count++;
-      else m.set(v.id, { v, count: 1 });
-    }
-    const list = [...m.values()];
-    const highest = list.reduce<PeakVisitRow | null>((a, x) => (x.v.ele != null && (!a || x.v.ele > (a.ele ?? -1)) ? x.v : a), null);
-    return { list, highest };
-  }, [rangeVisits]);
+  /* ---------- Kacheln: Zeitraum oben oder angetippter Balken ---------- */
+  const shown: Range = sel != null && buckets[sel] ? buckets[sel] : range;
+  const prevShown: Range | null =
+    sel != null && buckets[sel] ? bucketRange(chartMode, buckets[sel].from, -1) : period === 'Alle' ? null : periodRange(period, offset - 1);
+  const shownTours = useMemo(() => tours.filter((t) => inRange(t.started_at, shown)), [tours, shown]);
+  const prevTours = useMemo(() => (prevShown ? tours.filter((t) => inRange(t.started_at, prevShown)) : []), [tours, prevShown]);
+  const sum = (list: Tour[], f: (t: Tour) => number) => list.reduce((a, t) => a + f(t), 0);
+  const pct = (f: (t: Tour) => number) => (prevShown ? changePct(sum(shownTours, f), sum(prevTours, f)) : null);
+  const tiles = [
+    { label: 'Touren', value: String(shownTours.length), pct: prevShown ? changePct(shownTours.length, prevTours.length) : null },
+    { label: 'Zeit', value: duration(sum(shownTours, (t) => t.moving_time)), pct: pct((t) => t.moving_time) },
+    { label: 'Distanz', value: km(sum(shownTours, (t) => t.distance)), pct: pct((t) => t.distance) },
+    { label: 'Aufstieg', value: meters(sum(shownTours, (t) => t.ascent)), pct: pct((t) => t.ascent) },
+  ];
 
+  /* ---------- Sportarten, Gipfel, Rekorde ---------- */
   const bySport = useMemo(() => {
     const m = new Map<string, { n: number; time: number; dist: number }>();
-    for (const t of selected) {
+    for (const t of inPeriod) {
       const e = m.get(t.sport) ?? { n: 0, time: 0, dist: 0 };
       e.n++;
       e.time += t.moving_time;
@@ -197,9 +220,10 @@ export default function StatsScreen() {
     const list = [...m.entries()].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.time - a.time);
     const max = Math.max(1, ...list.map((x) => x.time));
     return { list, max };
-  }, [selected]);
+  }, [inPeriod]);
 
-  const recs = useMemo(() => records(selected), [selected]);
+  const peaks = useMemo(() => summarizePeaks(periodVisits), [periodVisits]);
+  const recs = useMemo(() => records(inPeriod), [inPeriod]);
 
   const calendar = useMemo(() => {
     const y = month.getFullYear();
@@ -216,60 +240,60 @@ export default function StatsScreen() {
 
   const yearKm = tours.filter((t) => t.started_at >= periodStart('Jahr')).reduce((a, t) => a + t.distance, 0) / 1000;
   const weekKm = tours.filter((t) => t.started_at >= periodStart('Woche')).reduce((a, t) => a + t.distance, 0) / 1000;
-  const yearShare = (Date.now() - periodStart('Jahr')) / (365 * 86_400_000);
-
-  const sum = (list: Tour[], f: (t: Tour) => number) => list.reduce((a, t) => a + f(t), 0);
-  const tiles = [
-    { label: 'Touren', value: String(selected.length), pct: changePct(selected.length, previous.length) },
-    { label: 'Zeit', value: duration(sum(selected, (t) => t.moving_time)), pct: changePct(sum(selected, (t) => t.moving_time), sum(previous, (t) => t.moving_time)) },
-    { label: 'Distanz', value: km(sum(selected, (t) => t.distance)), pct: changePct(sum(selected, (t) => t.distance), sum(previous, (t) => t.distance)) },
-    { label: 'Aufstieg', value: meters(sum(selected, (t) => t.ascent)), pct: changePct(sum(selected, (t) => t.ascent), sum(previous, (t) => t.ascent)) },
-  ];
+  const yearShare = (Date.now() - periodStart('Jahr')) / (365 * DAY);
   const filterLabel = filter === 'alle' ? 'Alle Sportarten' : sportName(filter);
+  const modes = period === 'Alle' ? CHART_MODES : CHART_MODES.filter((m) => m !== 'Jahre');
 
   return (
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
       <View style={styles.dropRow}>
         <Drop label={filterLabel} active={filter !== 'alle'} onPress={() => setSheet('sport')} grow />
-        <Drop label={period} onPress={() => setSheet('period')} />
+        <Drop label={PERIOD_LABEL[period]} onPress={() => setSheet('period')} />
       </View>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 38 }}>
         <Text style={{ flex: 1, fontSize: 24, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>
-          {range.label}
+          {shown.label}
         </Text>
-        <Pressable hitSlop={8} onPress={() => setOffset((o) => o - 1)} style={[styles.arrow, { backgroundColor: c.surface2 }]}>
-          <ChevronLeft size={22} color={c.text} />
-        </Pressable>
-        <Pressable hitSlop={8} disabled={offset === 0} onPress={() => setOffset((o) => Math.min(0, o + 1))} style={[styles.arrow, { backgroundColor: c.surface2 }]}>
-          <ChevronRight size={22} color={offset === 0 ? c.line : c.text} />
-        </Pressable>
+        {sel != null ? (
+          <Pressable hitSlop={8} onPress={() => setSel(null)} style={[styles.reset, { backgroundColor: c.surface2 }]}>
+            <Text style={{ fontSize: 14, fontWeight: '600', color: c.text }}>Ganzer Zeitraum</Text>
+          </Pressable>
+        ) : period !== 'Alle' ? (
+          <>
+            <Pressable hitSlop={8} onPress={() => setOffset((o) => o - 1)} style={[styles.arrow, { backgroundColor: c.surface2 }]}>
+              <ChevronLeft size={22} color={c.text} />
+            </Pressable>
+            <Pressable hitSlop={8} disabled={offset === 0} onPress={() => setOffset((o) => Math.min(0, o + 1))} style={[styles.arrow, { backgroundColor: c.surface2 }]}>
+              <ChevronRight size={22} color={offset === 0 ? c.line : c.text} />
+            </Pressable>
+          </>
+        ) : null}
       </View>
 
-      <Card style={{ paddingVertical: 12, paddingHorizontal: 6 }}>
-        <View style={{ flexDirection: 'row' }}>
-          {tiles.map((x, i) => (
-            <View key={x.label} style={[styles.mini, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.line }]}>
-              <Text style={{ fontSize: 12, color: c.muted }}>{x.label}</Text>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
-              <Text style={{ fontSize: 12, fontWeight: '600', color: x.pct == null ? c.muted : x.pct >= 0 ? '#9BB53A' : c.muted }}>
-                {x.pct == null ? '–' : `${x.pct > 0 ? '+' : ''}${x.pct} %`}
+      <View style={styles.tiles}>
+        {tiles.map((x) => (
+          <View key={x.label} style={[styles.tile, { backgroundColor: c.surface }]}>
+            <Text style={{ fontSize: 14, color: c.muted }}>{x.label}</Text>
+            <Text style={{ fontSize: 24, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
+            {prevShown && (
+              <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
+                <Text style={{ fontWeight: '700', color: x.pct != null && x.pct > 0 ? '#9BB53A' : c.muted }}>
+                  {x.pct == null ? '–' : `${x.pct > 0 ? '+' : ''}${x.pct} %`}
+                </Text>
+                {` gegen ${prevShown.prev}`}
               </Text>
-            </View>
-          ))}
-        </View>
-        <Text style={{ fontSize: 12, color: c.muted, textAlign: 'center', marginTop: 6 }}>Prozent gegen {PREV[period]}</Text>
-      </Card>
+            )}
+          </View>
+        ))}
+      </View>
 
       <Card style={{ gap: 10 }}>
         <View style={styles.dropRow}>
-          <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1}>
-            {chartMode === 'Monate' ? 'Monat für Monat' : 'Woche für Woche'}
-          </Text>
           <Drop label={metric} small onPress={() => setSheet('metric')} />
           <Drop label={chartMode} small onPress={() => setSheet('mode')} />
         </View>
-        <BarChart bars={bars} unit="" axis={false} valueLabel={barLabel} />
+        <BarChart bars={bars} unit="" axis={false} valueLabel={barLabel} selected={sel} onSelect={setSel} />
         {chartSports.length > 1 && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 }}>
             {chartSports.map((sp) => (
@@ -279,47 +303,6 @@ export default function StatsScreen() {
               </View>
             ))}
           </View>
-        )}
-      </Card>
-
-      <Card style={{ gap: 8 }}>
-        <SectionTitle icon={Mountain}>Gipfel</SectionTitle>
-        {peaks.list.length === 0 ? (
-          <Text style={{ fontSize: 14, color: c.muted }}>Keine Gipfel in diesem Zeitraum. Führt eine Tour näher als 50 m an einem Gipfel vorbei, wird er gesammelt.</Text>
-        ) : (
-          <>
-            <View style={{ flexDirection: 'row' }}>
-              {[
-                { label: 'Gipfel', value: String(peaks.list.length) },
-                { label: 'Besuche', value: String(rangeVisits.length) },
-                { label: 'Höchster Gipfel', value: peaks.highest?.ele != null ? meters(peaks.highest.ele) : '–' },
-              ].map((x, i) => (
-                <View key={x.label} style={[styles.mini, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.line }]}>
-                  <Text style={{ fontSize: 12, color: c.muted }}>{x.label}</Text>
-                  <Text style={{ fontSize: 17, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
-                </View>
-              ))}
-            </View>
-            {(showAllPeaks ? peaks.list : peaks.list.slice(0, 5)).map(({ v, count }) => (
-              <Pressable key={v.id} style={[styles.row, { borderBottomColor: c.line }]} onPress={() => router.push(`/tour/${v.tour_id}`)}>
-                <View style={styles.peakPin}>
-                  <Mountain size={15} color="#fff" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={1}>{v.name}</Text>
-                  <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{dateLong(v.t)}{count > 1 ? ` · ${count}× oben` : ''}</Text>
-                </View>
-                {v.ele != null && <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }}>{meters(v.ele)}</Text>}
-              </Pressable>
-            ))}
-            {peaks.list.length > 5 && (
-              <Pressable onPress={() => setShowAllPeaks((x) => !x)} hitSlop={6}>
-                <Text style={{ fontSize: 15, fontWeight: '600', color: c.accentText, paddingTop: 4 }}>
-                  {showAllPeaks ? 'Weniger anzeigen' : `Alle ${peaks.list.length} Gipfel anzeigen`}
-                </Text>
-              </Pressable>
-            )}
-          </>
         )}
       </Card>
 
@@ -341,6 +324,47 @@ export default function StatsScreen() {
           ))}
         </Card>
       )}
+
+      <Card style={{ gap: 12 }}>
+        <SectionTitle icon={Mountain}>Gipfel</SectionTitle>
+        {peaks.list.length === 0 ? (
+          <Text style={{ fontSize: 14, color: c.muted }}>Keine Gipfel in diesem Zeitraum. Führt eine Tour näher als 50 m an einem Gipfel vorbei, wird er gesammelt.</Text>
+        ) : (
+          <>
+            <View style={{ flexDirection: 'row' }}>
+              {[
+                { label: 'Gipfel', value: String(peaks.list.length) },
+                { label: 'Besuche', value: String(peaks.visits) },
+                { label: 'Höchster Gipfel', value: peaks.list[0]?.ele != null ? meters(peaks.list[0].ele) : '–' },
+              ].map((x, i) => (
+                <View key={x.label} style={[styles.mini, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.line }]}>
+                  <Text style={{ fontSize: 20, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
+                  <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{x.label}</Text>
+                </View>
+              ))}
+            </View>
+            <View style={{ gap: 6 }}>
+              {peaks.list.slice(0, 3).map((x, i) => (
+                <Pressable key={x.id} onPress={() => router.push(`/tour/${x.lastTour}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={styles.peakPin}>
+                    <Mountain size={14} color="#fff" />
+                  </View>
+                  <Text style={{ flex: 1, fontSize: 15, color: c.text }} numberOfLines={1}>{i + 1}. {x.name}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }}>{meters(x.ele)}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable
+              onPress={() => router.push({ pathname: '/gipfel', params: { sport: filter, from: String(range.from), to: String(range.to), title: range.label } })}
+              style={[styles.linkRow, { borderTopColor: c.line }]}
+            >
+              <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: c.text }}>Gesammelte Gipfel</Text>
+              <Text style={{ fontSize: 15, color: c.muted }}>{peaks.list.length}</Text>
+              <ChevronRight size={20} color={c.muted} />
+            </Pressable>
+          </>
+        )}
+      </Card>
 
       {recs.length > 0 && (
         <Card style={{ gap: 4 }}>
@@ -416,17 +440,17 @@ export default function StatsScreen() {
         visible={sheet === 'period'}
         title="Zeitraum"
         value={period}
-        options={PERIODS.map((p) => ({ id: p, label: p }))}
+        options={PERIODS.map((p) => ({ id: p, label: PERIOD_LABEL[p] }))}
         onSelect={(id) => {
-          setPeriod(id as Period);
+          const p = id as Period;
+          setPeriod(p);
           setOffset(0);
-          if (id === 'Jahr' || id === 'Monat') setChartMode('Monate');
-          else setChartMode('Wochen');
+          setChartMode(p === 'Alle' ? 'Jahre' : p === 'Jahr' || p === 'Monat' ? 'Monate' : 'Wochen');
         }}
         onClose={() => setSheet(null)}
       />
       <OptionSheet visible={sheet === 'metric'} title="Diagramm zeigt" value={metric} options={METRICS.map((m) => ({ id: m, label: m }))} onSelect={(id) => setMetric(id as Metric)} onClose={() => setSheet(null)} />
-      <OptionSheet visible={sheet === 'mode'} title="Einteilung" value={chartMode} options={CHART_MODES.map((m) => ({ id: m, label: m }))} onSelect={(id) => setChartMode(id as ChartMode)} onClose={() => setSheet(null)} />
+      <OptionSheet visible={sheet === 'mode'} title="Einteilung" value={chartMode} options={modes.map((m) => ({ id: m, label: m }))} onSelect={(id) => setChartMode(id as ChartMode)} onClose={() => setSheet(null)} />
     </ScrollView>
   );
 
@@ -434,7 +458,7 @@ export default function StatsScreen() {
     return (
       <Pressable
         onPress={onPress}
-        style={[styles.drop, small && { paddingHorizontal: 10, paddingVertical: 6 }, grow && { flex: 1 }, { backgroundColor: active ? c.accentSoft : c.surface2 }]}
+        style={[styles.drop, small && { paddingHorizontal: 12, paddingVertical: 7 }, grow && { flex: 1 }, { backgroundColor: active ? c.accentSoft : c.surface2 }]}
       >
         <Text style={{ flexShrink: 1, fontSize: small ? 14 : 15, fontWeight: '600', color: active ? c.accentText : c.text }} numberOfLines={1}>{label}</Text>
         <ChevronDown size={16} color={active ? c.accentText : c.muted} />
@@ -468,12 +492,17 @@ export default function StatsScreen() {
 }
 
 
+
 const styles = StyleSheet.create({
   dropRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   drop: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill },
   arrow: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
+  reset: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile: { width: '48.5%', flexGrow: 1, borderRadius: radius.card, paddingVertical: 12, paddingHorizontal: 14, gap: 2 },
   mini: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 4 },
-  peakPin: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#8A5A2B', alignItems: 'center', justifyContent: 'center' },
+  peakPin: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#8A5A2B', alignItems: 'center', justifyContent: 'center' },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
   navBtn: { padding: 6 },
   calRow: { flexDirection: 'row' },
   calHead: { width: `${100 / 7}%`, textAlign: 'center', fontSize: 12 },
