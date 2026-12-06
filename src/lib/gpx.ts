@@ -36,6 +36,38 @@ export function parseGpx(xml: string): ParsedGpx {
   return { name, type, points: points.filter((p) => Number.isFinite(p.t)) };
 }
 
+/**
+ * Liest eine Route für die Planung: Trackpunkte oder Routenpunkte, Zeit nicht nötig
+ * (geplante Touren aus Komoot und von Webseiten haben meist keine Zeiten). Reihenfolge wie in der Datei.
+ */
+export function parseGpxRoute(xml: string): ParsedGpx {
+  const doc = parser.parse(xml)?.gpx;
+  if (!doc) throw new Error('Keine GPX-Datei');
+  const points: TrackPoint[] = [];
+  let name = text(doc.metadata?.name);
+  let type: string | null = null;
+  const add = (p: Record<string, unknown>, seg: number) => {
+    const lat = Number(p.lat);
+    const lon = Number(p.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const ele = text(p.ele);
+    points.push({ t: points.length * 1000, lat, lon, ele: ele != null && ele !== '' ? Number(ele) : null, acc: null, speed: null, seg });
+  };
+  for (const trk of arr(doc.trk)) {
+    name = name ?? text(trk.name);
+    type = type ?? text(trk.type);
+    for (const s of arr(trk.trkseg)) for (const p of arr(s.trkpt) as Record<string, unknown>[]) add(p, 0);
+  }
+  if (points.length < 2) {
+    for (const rte of arr(doc.rte)) {
+      name = name ?? text(rte.name);
+      type = type ?? text(rte.type);
+      for (const p of arr(rte.rtept) as Record<string, unknown>[]) add(p, 0);
+    }
+  }
+  return { name, type, points };
+}
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function toGpx(name: string, points: TrackPoint[]): string {

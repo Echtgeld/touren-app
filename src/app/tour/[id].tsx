@@ -1,6 +1,6 @@
 import { Camera, type CameraRef, Map, type MapRef, Marker as MapMarker } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mountain, Navigation, Pencil, Scissors, Share2, Star, Trash, X } from 'lucide-react-native';
+import { Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mountain, Navigation, Pencil, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,7 +18,7 @@ import { markerEmoji, markerLabel } from '@/lib/markers';
 import { useTourPhotos } from '@/lib/photos';
 import { dateLong, duration, km, kmh, meters, time } from '@/lib/format';
 import { bounds, buildProfile, GRADE_COLORS, gradeColors, toLineString } from '@/lib/geo';
-import { shareTourGpx } from '@/lib/importExport';
+import { planFromTour, shareTourGpx } from '@/lib/importExport';
 import { iconFor } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
@@ -420,6 +420,7 @@ export default function TourDetail() {
         options={[
           { id: 'edit', label: 'Bearbeiten', icon: <Pencil size={20} color={c.text} /> },
           { id: 'follow', label: 'Nachfahren', icon: <Navigation size={20} color={c.text} /> },
+          { id: 'plan', label: 'Als Planung speichern', icon: <Signpost size={20} color={c.text} /> },
           { id: 'gpx', label: 'GPX teilen', icon: <Share2 size={20} color={c.text} /> },
           { id: 'image', label: 'Als Bild teilen', icon: <ImageIcon size={20} color={c.text} /> },
           { id: 'trim', label: 'Zuschneiden', icon: <Scissors size={20} color={c.text} /> },
@@ -430,6 +431,10 @@ export default function TourDetail() {
           setTimeout(() => {
             if (id === 'edit') setEdit({ name: tour.name, notes: tour.notes ?? '', rating: tour.rating, sport: tour.sport, cols: collectionsOfTour(tourId) });
             if (id === 'follow') onFollow();
+            if (id === 'plan') {
+              const pid = planFromTour(tourId);
+              if (pid) router.push(`/plan/${pid}`);
+            }
             if (id === 'gpx') shareTourGpx(tourId);
             if (id === 'image') onShareImage();
             if (id === 'trim') router.push({ pathname: '/zuschneiden', params: { id: String(tourId) } });

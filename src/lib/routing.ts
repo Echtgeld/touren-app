@@ -12,7 +12,9 @@ export type RoutePoint = [number, number, number?];
 export type RouteResult = { line: RoutePoint[]; distance: number; ascent: number; descent: number; duration: number; routed: boolean };
 
 /** BRouter-Profil je Sportart (Symbol der Sportart aus den Einstellungen) */
-export function brouterProfile(sportIcon: string | undefined): { profile: string; kind: 'fuss' | 'rad' } {
+export function brouterProfile(sportIcon: string | undefined, sportName?: string): { profile: string; kind: 'fuss' | 'rad' } {
+  // Rennrad: eigenes Profil, bevorzugt Asphalt
+  if (sportIcon === 'road' || /renn|road/i.test(sportName ?? '')) return { profile: 'fastbike', kind: 'rad' };
   switch (sportIcon) {
     case 'bike':
     case 'mtb':
@@ -29,9 +31,9 @@ export function hikingTime(distance: number, ascent: number, descent: number) {
   return (Math.max(h, v) + Math.min(h, v) / 2) * 3600;
 }
 
-/** Fahrzeit grob: 15 km/h plus 10 Minuten je 100 Hm */
-export function bikeTime(distance: number, ascent: number) {
-  return (distance / 1000 / 15) * 3600 + (ascent / 100) * 600;
+/** Fahrzeit grob: 15 km/h (Rennrad 25 km/h) plus 10 Minuten je 100 Hm */
+export function bikeTime(distance: number, ascent: number, kmh = 15) {
+  return (distance / 1000 / kmh) * 3600 + (ascent / 100) * 600;
 }
 
 function climb(line: RoutePoint[]) {
@@ -79,6 +81,49 @@ export async function brouterRoute(points: LngLat[], profile: string, kind: 'fus
   const distance = Number(props['track-length']) || lengthOf(line);
   const { up, down } = climb(line);
   const ascent = Number(props['filtered ascend']) || up;
-  const duration = kind === 'rad' ? bikeTime(distance, ascent) : hikingTime(distance, ascent, down);
+  const duration = kind === 'rad' ? bikeTime(distance, ascent, profile === 'fastbike' ? 25 : 15) : hikingTime(distance, ascent, down);
   return { line, distance, ascent, descent: down, duration, routed: true };
+}
+
+/** Route aus einer fertigen Linie (GPX-Datei oder gefahrene Tour) */
+export function routeFromLine(line: RoutePoint[], kind: 'fuss' | 'rad'): RouteResult {
+  const distance = lengthOf(line);
+  const { up, down } = climb(line);
+  const hasEle = line.some((p) => p[2] != null);
+  return {
+    line,
+    distance,
+    ascent: up,
+    descent: down,
+    duration: kind === 'rad' ? bikeTime(distance, up) : hikingTime(distance, up, down),
+    routed: hasEle,
+  };
+}
+
+/** Wegpunkte aus einer Linie: Start, Ziel und dazwischen etwa alle 1–2 km, höchstens 25 */
+export function waypointsFromLine(line: RoutePoint[]): LngLat[] {
+  const total = lengthOf(line);
+  const step = Math.max(1000, total / 24);
+  const out: LngLat[] = [[line[0][0], line[0][1]]];
+  let d = 0;
+  for (let i = 1; i < line.length; i++) {
+    d += haversine(line[i - 1][1], line[i - 1][0], line[i][1], line[i][0]);
+    if (d >= step && i < line.length - 1) {
+      out.push([line[i][0], line[i][1]]);
+      d = 0;
+    }
+  }
+  const last = line[line.length - 1];
+  out.push([last[0], last[1]]);
+  return out;
+}
+
+/** Linie auf höchstens max Punkte ausdünnen (für Speicher und Anzeige) */
+export function thinLine(line: RoutePoint[], max = 3000): RoutePoint[] {
+  if (line.length <= max) return line;
+  const k = line.length / max;
+  const out: RoutePoint[] = [];
+  for (let i = 0; i < max; i++) out.push(line[Math.floor(i * k)]);
+  out.push(line[line.length - 1]);
+  return out;
 }

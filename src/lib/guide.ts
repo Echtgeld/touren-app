@@ -20,7 +20,14 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Suchfeld oben: Orte, Hütten und Gipfel finden. Treffer antippen, dann das Fähnchen antippen = Wegpunkt
 • Ab etwa Zoomstufe 11 stehen Gipfelnamen mit Höhe auf der Karte
 • Auf die Karte tippen: Start, weitere Punkte, Ziel. Die App sucht den Weg dazwischen
-• Punkt antippen = entfernen, „Zurück“ nimmt den letzten Punkt weg
+• Auf die blaue Linie tippen: Punkt wird dazwischen eingefügt. Nah an einem Gipfel tippen: Punkt rastet genau dort ein
+• Punkt antippen: Verschieben (dann neue Stelle antippen), Entfernen, beim Start „Auch als Ziel“ für eine Rundtour
+• Unten: Zurück (letzter Punkt weg), Rundtour, Umkehren (Richtung tauschen), Speichern
+• Höhenprofil antippen oder darüber wischen: die Stelle wird auf der Karte gezeigt
+• Sterne vergeben, die Liste der Planungen lässt sich sortieren, auch nach Sternen
+• „GPX importieren“: fertige Route (z. B. aus Komoot) als Planung übernehmen
+• Bei einer gefahrenen Tour: drei Punkte → „Als Planung speichern“
+• Rennrad: Sportart mit Rennrad-Symbol oder „Rennrad“ im Namen plant auf Asphalt
 • „Wegen folgen“ aus: gerade Linien, geht auch ohne Netz
 • Unten Zeit (geschätzt), Distanz, Auf- und Abstieg und das Höhenprofil
 • Speichern, dann „Nachfahren“ (Linie beim Aufzeichnen) oder als GPX teilen

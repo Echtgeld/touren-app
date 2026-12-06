@@ -2,8 +2,10 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-import { getPlan, getPoints, getTour, insertFullTour, listSports } from './db';
-import { parseGpx, toGpx } from './gpx';
+import { getPlan, getPoints, getSport, getTour, insertFullTour, listSports, savePlan } from './db';
+import type { TrackPoint } from './geo';
+import { brouterProfile, routeFromLine, type RoutePoint, thinLine, waypointsFromLine } from './routing';
+import { parseGpx, parseGpxRoute, toGpx } from './gpx';
 
 /** Sportart aus Name/Typ der GPX-Datei erraten, sonst die Vorgabe */
 function guessSport(name: string | null, type: string | null, fallback: string): string {
@@ -124,4 +126,52 @@ ${pts}
   file.create();
   file.write(xml);
   await Sharing.shareAsync(file.uri, { mimeType: 'application/gpx+xml', UTI: 'com.topografix.gpx', dialogTitle: 'Geplante Tour als GPX teilen' });
+}
+
+/** Aus Trackpunkten (GPX oder gefahrene Tour) eine Planung machen. Liefert die id. */
+function planFromPoints(name: string, sport: string, points: TrackPoint[], source: 'gpx' | 'tour'): number {
+  const sp = getSport(sport);
+  const kind = brouterProfile(sp?.icon, sp?.name).kind;
+  const line = thinLine(points.map((p) => [p.lon, p.lat, p.ele ?? undefined] as RoutePoint));
+  const route = routeFromLine(line, kind);
+  return savePlan(null, {
+    name,
+    sport,
+    waypoints: JSON.stringify(waypointsFromLine(line)),
+    line: JSON.stringify(line),
+    routed: 1,
+    distance: route.distance,
+    ascent: route.ascent,
+    descent: route.descent,
+    duration: route.duration,
+    source,
+  });
+}
+
+/** GPX-Dateien als Planung übernehmen (z. B. eine Route aus Komoot oder von einer Webseite) */
+export async function importGpxAsPlans(fallbackSport: string): Promise<{ ids: number[]; failed: number } | null> {
+  const res = await DocumentPicker.getDocumentAsync({ type: '*/*', multiple: true, copyToCacheDirectory: true });
+  if (res.canceled) return null;
+  const ids: number[] = [];
+  let failed = 0;
+  for (const a of res.assets) {
+    try {
+      if (!a.name.toLowerCase().endsWith('.gpx')) throw new Error('keine GPX');
+      const gpx = parseGpxRoute(await new File(a.uri).text());
+      if (gpx.points.length < 2) throw new Error('leer');
+      const name = gpx.name?.trim() || a.name.replace(/\.gpx$/i, '');
+      ids.push(planFromPoints(name, guessSport(gpx.name, gpx.type, fallbackSport), gpx.points, 'gpx'));
+    } catch {
+      failed++;
+    }
+  }
+  return { ids, failed };
+}
+
+/** Eine gefahrene Tour als Planung speichern, z. B. um sie nochmal nachzufahren */
+export function planFromTour(tourId: number): number | null {
+  const tour = getTour(tourId);
+  const points = getPoints(tourId).filter((p) => p.acc == null || p.acc <= 35);
+  if (!tour || points.length < 2) return null;
+  return planFromPoints(tour.name, tour.sport, points, 'tour');
 }

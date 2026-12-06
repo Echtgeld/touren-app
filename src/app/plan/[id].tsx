@@ -1,7 +1,7 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Expand, LocateFixed, MapPin, Mountain, Navigation, Plus, Save, Search, Share2, Trash, Undo2, X } from 'lucide-react-native';
+import { ArrowLeftRight, Expand, LocateFixed, MapPin, Mountain, Navigation, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Keyboard, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,18 +10,38 @@ import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { ProfileChart } from '@/components/ProfileChart';
 import { SportPicker } from '@/components/SportPicker';
 import { Button, ValueGrid } from '@/components/ui';
-import { deletePlan, getLastSport, getPlan, getSport, listSports, listTours, savePlan, setSetting } from '@/lib/db';
+import { deletePlan, getLastSport, getPlan, getSport, listSports, listTours, savePlan, setPlanRating, setSetting } from '@/lib/db';
 import { duration, km, meters } from '@/lib/format';
 import { haversine } from '@/lib/geo';
 import { sharePlanGpx } from '@/lib/importExport';
 import { peaksInBounds } from '@/lib/peaks';
 import { offlinePeaks, type Place, searchPlaces } from '@/lib/placeSearch';
-import { brouterProfile, brouterRoute, type LngLat, type RouteResult, straightRoute } from '@/lib/routing';
+import { brouterProfile, brouterRoute, type LngLat, type RouteResult, routeFromLine, type RoutePoint, straightRoute } from '@/lib/routing';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
 const FALLBACK: LngLat = [10.3, 47.55];
 const FIT = { top: 80, bottom: 60, left: 50, right: 70 };
+
+/** Meter pro Bildschirmpunkt bei dieser Zoomstufe (MapLibre: 512er-Kacheln) */
+const metersPerPx = (lat: number, zoom: number) => (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom;
+
+/** Abstand in Metern (flache Näherung) */
+function flatDist(a: LngLat | RoutePoint, b: LngLat | RoutePoint) {
+  const k = Math.cos((a[1] * Math.PI) / 180) * 111_320;
+  return Math.hypot((a[0] - b[0]) * k, (a[1] - b[1]) * 110_574);
+}
+
+/** Abstand Punkt–Strecke in Metern */
+function segDist(p: LngLat, a: RoutePoint, b: RoutePoint) {
+  const k = Math.cos((p[1] * Math.PI) / 180) * 111_320;
+  const ax = (a[0] - p[0]) * k, ay = (a[1] - p[1]) * 110_574;
+  const bx = (b[0] - p[0]) * k, by = (b[1] - p[1]) * 110_574;
+  const dx = bx - ax, dy = by - ay;
+  const len = dx * dx + dy * dy;
+  const u = len > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len)) : 0;
+  return Math.hypot(ax + u * dx, ay + u * dy);
+}
 
 /** Aktueller Standort: zuerst der zuletzt bekannte, sonst kurz neu bestimmen (höchstens 5 s) */
 async function currentPosition(): Promise<LngLat | null> {
@@ -59,6 +79,13 @@ export default function PlanEditor() {
   const [error, setError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [center, setCenter] = useState<LngLat | null>(null);
+  const [rating, setRating] = useState<number | null>(existing?.rating ?? null);
+  // Punkt, der gerade verschoben wird (nächstes Tippen auf die Karte setzt ihn neu)
+  const [moving, setMoving] = useState<number | null>(null);
+  // Stelle im Höhenprofil, die auf der Karte markiert wird
+  const [cursor, setCursor] = useState<number | null>(null);
+  // Vorhandene Planung: gespeicherte Linie zeigen, erst nach einer Änderung neu berechnen
+  const keepStored = useRef(!!existing);
   const cameraRef = useRef<CameraRef>(null);
   // Sichtbarer Ausschnitt, für Gipfelnamen und die Suche nach nahen Treffern
   const [view, setView] = useState<{ center: LngLat; zoom: number; bounds: [number, number, number, number] } | null>(null);
@@ -84,7 +111,8 @@ export default function PlanEditor() {
     })();
   }, [existing]);
 
-  const kind = brouterProfile(getSport(sport)?.icon);
+  const sp = getSport(sport);
+  const kind = brouterProfile(sp?.icon, sp?.name);
 
   // Suche: Gipfel sofort aus der eingebauten Liste, Orte etwas verzögert über Photon
   useEffect(() => {
@@ -164,6 +192,14 @@ export default function PlanEditor() {
 
   // Route neu berechnen, sobald sich Punkte, Sportart oder „Wegen folgen“ ändern
   useEffect(() => {
+    if (keepStored.current && existing) {
+      keepStored.current = false;
+      const line = JSON.parse(existing.line) as RoutePoint[];
+      const r = routeFromLine(line, kind.kind);
+      setRoute({ ...r, distance: existing.distance, ascent: existing.ascent, descent: existing.descent, duration: existing.duration, routed: existing.routed === 1 });
+      return;
+    }
+    setCursor(null);
     if (points.length < 2) {
       setRoute(null);
       setError(null);
@@ -214,24 +250,86 @@ export default function PlanEditor() {
     });
   }, [route]);
 
-  function addPoint(p: LngLat) {
+  /** Tippen auf die Karte: Punkt verschieben, auf der Linie einfügen oder hinten anhängen. Nahe Gipfel rasten ein. */
+  function addPoint(raw: LngLat) {
     if (pending.current) clearTimeout(pending.current);
     pending.current = setTimeout(() => {
       pending.current = null;
       if (Date.now() - markerHit.current < 600) return;
-      setPoints((list) => [...list, p]);
+      const mpp = metersPerPx(raw[1], view?.zoom ?? 13);
+      const p = snapToPeak(raw, mpp * 28);
+      if (moving != null) {
+        // Rundtour: Start und Ziel wandern gemeinsam
+        setPoints((list) => list.map((q, k) => (k === moving || (loop && moving === 0 && k === list.length - 1) ? p : q)));
+        setMoving(null);
+        setDirty(true);
+        return;
+      }
+      const at = insertIndex(raw, mpp * 22);
+      setPoints((list) => (at == null ? [...list, p] : [...list.slice(0, at), p, ...list.slice(at)]));
       setDirty(true);
     }, 180);
   }
 
-  function removePoint(i: number) {
+  /** Gipfel in der Nähe? Dann genau auf den Gipfel setzen */
+  function snapToPeak(p: LngLat, maxM: number): LngLat {
+    const dLat = maxM / 110_574;
+    const dLon = maxM / (111_320 * Math.cos((p[1] * Math.PI) / 180));
+    let best: LngLat = p;
+    let bestD = maxM;
+    for (const g of peaksInBounds([p[0] - dLon, p[1] - dLat, p[0] + dLon, p[1] + dLat], 50)) {
+      const d = flatDist(p, [g.lon, g.lat]);
+      if (d < bestD) {
+        bestD = d;
+        best = [g.lon, g.lat];
+      }
+    }
+    return best;
+  }
+
+  /** Liegt der Tipp auf der Linie? Dann die Stelle in der Punkteliste, an der eingefügt wird */
+  function insertIndex(p: LngLat, maxM: number): number | null {
+    if (!route || points.length < 2) return null;
+    const line = route.line;
+    let bestJ = -1;
+    let bestD = maxM;
+    for (let j = 0; j < line.length - 1; j++) {
+      const d = segDist(p, line[j], line[j + 1]);
+      if (d < bestD) {
+        bestD = d;
+        bestJ = j;
+      }
+    }
+    if (bestJ < 0) return null;
+    // Zu jedem Wegpunkt die Stelle auf der Linie (der Reihe nach)
+    let from = 0;
+    for (let i = 1; i < points.length; i++) {
+      let idx = from;
+      let dMin = Infinity;
+      for (let j = from; j < line.length; j++) {
+        const d = flatDist(points[i], line[j]);
+        if (d < dMin) {
+          dMin = d;
+          idx = j;
+        }
+        if (d > dMin + 3000) break; // weit vorbei, weiter hinten kommt der Punkt nicht mehr
+      }
+      if (bestJ < idx) return i;
+      from = idx;
+    }
+    return null;
+  }
+
+  /** Wegpunkt antippen: verschieben, entfernen, Start als Ziel */
+  function pointMenu(i: number) {
     markerHit.current = Date.now();
     if (pending.current) {
       clearTimeout(pending.current);
       pending.current = null;
     }
-    Alert.alert(`Punkt ${i + 1} entfernen?`, undefined, [
-      { text: 'Abbrechen', style: 'cancel' },
+    const isLoop = points.length > 2 && flatDist(points[0], points[points.length - 1]) < 30;
+    const buttons: { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }[] = [
+      { text: 'Verschieben', onPress: () => setMoving(i) },
       {
         text: 'Entfernen',
         style: 'destructive',
@@ -240,7 +338,28 @@ export default function PlanEditor() {
           setDirty(true);
         },
       },
-    ]);
+    ];
+    if (i === 0 && points.length >= 2 && !isLoop) buttons.splice(1, 0, { text: 'Auch als Ziel (Rundtour)', onPress: roundTrip });
+    buttons.push({ text: 'Abbrechen', style: 'cancel' });
+    Alert.alert(`Punkt ${marker(i)}`, undefined, buttons);
+  }
+
+  function roundTrip() {
+    if (points.length < 2) return;
+    setPoints((list) => [...list, list[0]]);
+    setDirty(true);
+  }
+
+  function reverse() {
+    if (points.length < 2) return;
+    setPoints((list) => [...list].reverse());
+    setDirty(true);
+  }
+
+  function rate(n: number) {
+    const next = rating === n ? null : n;
+    setRating(next);
+    if (planId) setPlanRating(planId, next);
   }
 
   function save(then?: (id: number) => void) {
@@ -257,6 +376,7 @@ export default function PlanEditor() {
         descent: route.descent,
         duration: route.duration,
       });
+      if (rating != null) setPlanRating(nid, rating);
       setPlanId(nid);
       setName(n);
       setDirty(false);
@@ -273,7 +393,8 @@ export default function PlanEditor() {
     });
   }
 
-  const marker = (i: number) => (i === 0 ? 'A' : i === points.length - 1 && points.length > 1 ? 'B' : String(i + 1));
+  const loop = points.length > 2 && flatDist(points[0], points[points.length - 1]) < 30;
+  const marker = (i: number) => (i === 0 ? 'A' : i === points.length - 1 && points.length > 1 ? (loop ? 'A' : 'B') : String(i + 1));
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -354,13 +475,26 @@ export default function PlanEditor() {
               />
             </GeoJSONSource>
           )}
-          {points.map((p, i) => (
-            <MapMarker key={`${i}-${p[0]}-${p[1]}`} id={`wp${i}`} lngLat={p} onPress={() => removePoint(i)}>
-              <View style={[styles.wp, { backgroundColor: i === 0 ? c.accent : i === points.length - 1 ? '#E8642C' : '#2F6FDE' }]}>
+          {points.map((p, i) =>
+            loop && i === points.length - 1 ? null : (
+            <MapMarker key={`${i}-${p[0]}-${p[1]}`} id={`wp${i}`} lngLat={p} onPress={() => pointMenu(i)}>
+              <View
+                style={[
+                  styles.wp,
+                  { backgroundColor: i === 0 ? c.accent : i === points.length - 1 ? '#E8642C' : '#2F6FDE' },
+                  moving === i && { borderColor: '#FFD43B', borderWidth: 3, transform: [{ scale: 1.2 }] },
+                ]}
+              >
                 <Text style={styles.wpText}>{marker(i)}</Text>
               </View>
             </MapMarker>
-          ))}
+            ),
+          )}
+          {cursor != null && route?.line[cursor] && (
+            <MapMarker id="cursor" lngLat={[route.line[cursor][0], route.line[cursor][1]]}>
+              <View style={styles.cursorDot} />
+            </MapMarker>
+          )}
           {target && (
             <MapMarker id="ziel" lngLat={[target.lon, target.lat]} anchor="bottom" onPress={addTarget}>
               <View style={{ alignItems: 'center' }}>
@@ -447,6 +581,15 @@ export default function PlanEditor() {
               </ScrollView>
             </View>
           )}
+          {moving != null && (
+            <Pressable onPress={() => setMoving(null)} style={[styles.hintRow, { backgroundColor: '#FFD43B' }, shadow]}>
+              <Text style={{ flex: 1, fontSize: 14, fontWeight: '700', color: '#222' }}>Tippe auf die neue Stelle für Punkt {marker(moving)}</Text>
+              <X size={18} color="#222" />
+            </Pressable>
+          )}
+          {points.length === 1 && moving == null && !searchOpen && !target && (
+            <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Jetzt das Ziel antippen. Später: auf die Linie tippen fügt einen Punkt dazwischen ein</Text>
+          )}
           {points.length === 0 && !searchOpen && !target && (
             <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Tippe auf die Karte, um Start und Ziel zu setzen</Text>
           )}
@@ -471,6 +614,14 @@ export default function PlanEditor() {
             <Text style={{ fontSize: 11, color: c.muted }}>Wegen folgen</Text>
           </View>
         </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Text style={{ fontSize: 13, color: c.muted, marginRight: 4 }}>Bewertung</Text>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <Pressable key={n} hitSlop={5} onPress={() => rate(n)} accessibilityLabel={`${n} Sterne`}>
+              <Star size={20} color="#F08C00" fill={rating != null && n <= rating ? '#F08C00' : 'transparent'} />
+            </Pressable>
+          ))}
+        </View>
         {error && <Text style={{ fontSize: 13, color: c.danger }}>{error}</Text>}
         {route && (
           <ValueGrid
@@ -483,19 +634,14 @@ export default function PlanEditor() {
             ]}
           />
         )}
-        {profile.filter((p) => p.y != null).length > 1 && <ProfileChart data={profile} unit="m" color={c.accent} height={80} />}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button
-            style={{ flex: 1, paddingVertical: 11 }}
-            variant="secondary"
-            icon={Undo2}
-            title="Zurück"
-            onPress={() => {
-              setPoints((list) => list.slice(0, -1));
-              setDirty(true);
-            }}
-          />
-          <Button style={{ flex: 1, paddingVertical: 11 }} variant="secondary" icon={Save} title={dirty || !planId ? 'Speichern' : 'Gespeichert'} onPress={() => save()} />
+        {profile.filter((p) => p.y != null).length > 1 && (
+          <ProfileChart data={profile} unit="m" color={c.accent} height={80} cursor={cursor} onCursor={setCursor} label={(i) => `${km(profile[i].x)} · ${profile[i].y != null ? meters(profile[i].y!) : '–'}`} />
+        )}
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <Tool icon={Undo2} label="Zurück" disabled={points.length === 0} onPress={() => { setPoints((list) => list.slice(0, -1)); setDirty(true); }} />
+          <Tool icon={Repeat} label="Rundtour" disabled={points.length < 2 || loop} onPress={roundTrip} />
+          <Tool icon={ArrowLeftRight} label="Umkehren" disabled={points.length < 2} onPress={reverse} />
+          <Tool icon={Save} label={dirty || !planId ? 'Speichern' : 'Gespeichert'} disabled={!route} onPress={() => save()} />
         </View>
         {planId && route && (
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -508,7 +654,27 @@ export default function PlanEditor() {
   );
 }
 
+/** Kleiner Knopf in der Leiste unter der Karte: Symbol mit Beschriftung */
+function Tool({ icon: Icon, label, onPress, disabled }: { icon: typeof Undo2; label: string; onPress: () => void; disabled?: boolean }) {
+  const c = useColors();
+  return (
+    <Pressable
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tool, { backgroundColor: c.surface2, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
+    >
+      <Icon size={20} color={c.text} />
+      <Text style={{ fontSize: 12, fontWeight: '600', color: c.text }} numberOfLines={1} allowFontScaling={false}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  tool: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 8, borderRadius: radius.m },
+  hintRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.m },
+  cursorDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#2F6FDE', borderWidth: 3, borderColor: '#fff' },
   wp: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
   wpText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   searchWrap: { position: 'absolute', top: 12, left: 12, right: 70, gap: 8 },

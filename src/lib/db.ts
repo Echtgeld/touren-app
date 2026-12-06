@@ -92,6 +92,13 @@ db.execSync(`
 `);
 
 // Spalten, die später dazugekommen sind
+for (const col of ['rating INTEGER', 'source TEXT']) {
+  try {
+    db.execSync(`ALTER TABLE plans ADD COLUMN ${col}`);
+  } catch {
+    // Spalte gibt es schon
+  }
+}
 for (const col of ['place TEXT', 'line TEXT', 'source TEXT', 'notes TEXT', 'rating INTEGER']) {
   try {
     db.execSync(`ALTER TABLE tours ADD COLUMN ${col}`);
@@ -518,8 +525,12 @@ export type Plan = {
   ascent: number;
   descent: number;
   duration: number;
+  /** Sterne 1–5 */
+  rating: number | null;
+  /** 'gpx' = importiert, 'tour' = aus einer gefahrenen Tour, sonst selbst geplant */
+  source: string | null;
 };
-export type PlanInput = Omit<Plan, 'id' | 'created_at'>;
+export type PlanInput = Omit<Plan, 'id' | 'created_at' | 'rating' | 'source'> & { source?: string | null };
 
 export function listPlans(): Plan[] {
   return db.getAllSync<Plan>('SELECT * FROM plans ORDER BY created_at DESC');
@@ -539,10 +550,14 @@ export function savePlan(id: number | null, p: PlanInput): number {
     return id;
   }
   const r = db.runSync(
-    'INSERT INTO plans (name, sport, created_at, waypoints, line, routed, distance, ascent, descent, duration) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    p.name, p.sport, Date.now(), p.waypoints, p.line, p.routed, p.distance, p.ascent, p.descent, p.duration,
+    'INSERT INTO plans (name, sport, created_at, waypoints, line, routed, distance, ascent, descent, duration, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    p.name, p.sport, Date.now(), p.waypoints, p.line, p.routed, p.distance, p.ascent, p.descent, p.duration, p.source ?? null,
   );
   return Number(r.lastInsertRowId);
+}
+
+export function setPlanRating(id: number, rating: number | null) {
+  db.runSync('UPDATE plans SET rating = ? WHERE id = ?', rating, id);
 }
 
 export function deletePlan(id: number) {

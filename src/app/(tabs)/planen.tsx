@@ -1,21 +1,54 @@
 import { router, useFocusEffect } from 'expo-router';
-import { Plus, Signpost } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ArrowDownUp, FileUp, Plus, Signpost, Star } from 'lucide-react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
+import { OptionSheet } from '@/components/OptionSheet';
 import { RouteThumb } from '@/components/RouteThumb';
 import { Button } from '@/components/ui';
-import { listPlans, listSports, type Plan, type Sport } from '@/lib/db';
+import { getLastSport, getSetting, listPlans, listSports, type Plan, type Sport, setSetting } from '@/lib/db';
 import { duration, km, meters } from '@/lib/format';
+import { importGpxAsPlans } from '@/lib/importExport';
 import { iconFor } from '@/lib/sports';
-import { useColors } from '@/theme/colors';
+import { radius, useColors } from '@/theme/colors';
+
+const SORTS = [
+  { id: 'neu', label: 'Datum (neueste zuerst)' },
+  { id: 'alt', label: 'Datum (älteste zuerst)' },
+  { id: 'name', label: 'Name' },
+  { id: 'distanz', label: 'Distanz' },
+  { id: 'aufstieg', label: 'Aufstieg' },
+  { id: 'sterne', label: 'Sterne (beste zuerst)' },
+];
 
 /** Geplante Touren: Liste und „Neue Tour planen“ */
 export default function PlansScreen() {
   const c = useColors();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [sports, setSports] = useState<Sport[]>([]);
+  const [sort, setSort] = useState(getSetting('planSort') ?? 'neu');
+  const [sheet, setSheet] = useState(false);
+  const sorted = useMemo(() => {
+    const by: Record<string, (a: Plan, b: Plan) => number> = {
+      neu: (a, b) => b.created_at - a.created_at,
+      alt: (a, b) => a.created_at - b.created_at,
+      name: (a, b) => a.name.localeCompare(b.name, 'de'),
+      distanz: (a, b) => b.distance - a.distance,
+      aufstieg: (a, b) => b.ascent - a.ascent,
+      sterne: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.created_at - a.created_at,
+    };
+    return [...plans].sort(by[sort] ?? by.neu);
+  }, [plans, sort]);
+
+  async function importGpx() {
+    const res = await importGpxAsPlans(getLastSport() ?? sports[0]?.id ?? 'wandern');
+    if (!res) return;
+    setPlans(listPlans());
+    if (res.ids.length === 1 && res.failed === 0) return router.push(`/plan/${res.ids[0]}`);
+    Alert.alert('GPX importiert', `${res.ids.length} Planung${res.ids.length === 1 ? '' : 'en'} übernommen${res.failed ? `, ${res.failed} Datei${res.failed === 1 ? '' : 'en'} nicht lesbar` : ''}.`);
+  }
+
   useFocusEffect(
     useCallback(() => {
       setPlans(listPlans());
@@ -27,13 +60,36 @@ export default function PlansScreen() {
     <FlatList
       style={{ backgroundColor: c.bg }}
       contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
-      data={plans}
+      data={sorted}
       keyExtractor={(p) => String(p.id)}
       ListHeaderComponent={
         <View style={{ gap: 8, marginBottom: 4 }}>
           <Button icon={Plus} title="Neue Tour planen" onPress={() => router.push('/plan/neu')} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Pressable onPress={importGpx} style={[styles.chip, { backgroundColor: c.surface2 }]}>
+              <FileUp size={15} color={c.text} />
+              <Text style={[styles.chipText, { color: c.text }]} allowFontScaling={false}>GPX importieren</Text>
+            </Pressable>
+            {plans.length > 1 && (
+              <Pressable onPress={() => setSheet(true)} style={[styles.chip, { backgroundColor: c.surface2 }]}>
+                <ArrowDownUp size={15} color={c.text} />
+                <Text style={[styles.chipText, { color: c.text }]} allowFontScaling={false}>Sortieren</Text>
+              </Pressable>
+            )}
+          </View>
+          <OptionSheet
+            visible={sheet}
+            title="Sortieren nach"
+            value={sort}
+            options={SORTS}
+            onSelect={(v) => {
+              setSort(v);
+              setSetting('planSort', v);
+            }}
+            onClose={() => setSheet(false)}
+          />
           <Text style={{ fontSize: 13, color: c.muted }}>
-            Punkte auf die Karte tippen, die App sucht den Weg dazwischen (Routendienst BRouter). Danach „Nachfahren“ oder als GPX teilen.
+            Punkte auf die Karte tippen, die App sucht den Weg dazwischen (Routendienst BRouter). Oder eine GPX-Datei als Planung übernehmen. Danach „Nachfahren“ oder als GPX teilen.
           </Text>
         </View>
       }
@@ -52,7 +108,16 @@ export default function PlansScreen() {
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Icon size={14} color={c.muted} />
-                <Text style={{ fontSize: 13, color: c.muted }}>{sp?.name ?? 'Tour'} · geplant</Text>
+                <Text style={{ fontSize: 13, color: c.muted }}>
+                  {sp?.name ?? 'Tour'} · {item.source === 'gpx' ? 'GPX' : item.source === 'tour' ? 'aus Tour' : 'geplant'}
+                </Text>
+                {item.rating != null && item.rating > 0 && (
+                  <View style={{ flexDirection: 'row', gap: 1, marginLeft: 4 }}>
+                    {Array.from({ length: item.rating }, (_, n) => (
+                      <Star key={n} size={12} color="#F08C00" fill="#F08C00" />
+                    ))}
+                  </View>
+                )}
               </View>
             </View>
           </Pressable>
@@ -64,4 +129,6 @@ export default function PlansScreen() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.m },
+  chipText: { fontSize: 14, fontWeight: '600' },
 });
