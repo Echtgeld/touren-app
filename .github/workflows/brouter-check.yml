@@ -1,0 +1,12 @@
+name: BRouter-Test (einmalig)
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for p in hiking-mountain trekking fastbike mtb-zossebart shortest; do
+            echo "== $p"
+            curl -s -m 60 "https://brouter.de/brouter?lonlats=10.2790,47.4085|10.3420,47.4219&profile=$p&alternativeidx=0&format=geojson" | head -c 700; echo
+          done
