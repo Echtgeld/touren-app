@@ -109,7 +109,7 @@ export async function sharePlanGpx(planId: number) {
     .map((p) => `      <trkpt lat="${p[1].toFixed(7)}" lon="${p[0].toFixed(7)}">${p[2] != null ? `<ele>${Number(p[2]).toFixed(1)}</ele>` : ''}</trkpt>`)
     .join('\n');
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Touren" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Summit" xmlns="http://www.topografix.com/GPX/1/1">
   <trk>
     <name>${esc(plan.name)}</name>
     <trkseg>

@@ -300,7 +300,7 @@ export default function TourDetail() {
             ) : photoStatus === 'done' ? (
               <Text style={{ color: c.muted, fontSize: 14 }}>In dieser Zeit hast du keine Fotos gemacht.</Text>
             ) : photoStatus === 'denied' ? (
-              <Text style={{ color: c.muted, fontSize: 14 }}>Kein Zugriff auf Fotos. Du kannst ihn in den iPhone-Einstellungen unter Touren → Fotos erlauben.</Text>
+              <Text style={{ color: c.muted, fontSize: 14 }}>Kein Zugriff auf Fotos. Du kannst ihn in den iPhone-Einstellungen unter Summit → Fotos erlauben.</Text>
             ) : (
               <>
                 <Text style={{ color: c.muted, fontSize: 14 }}>

@@ -139,7 +139,7 @@ export default function RecordScreen() {
     }
     const perm = await ensurePermissions();
     if (perm === 'denied') {
-      Alert.alert('Standort nicht freigegeben', 'Bitte erlaube Touren den Standortzugriff in den Einstellungen.', [
+      Alert.alert('Standort nicht freigegeben', 'Bitte erlaube Summit den Standortzugriff in den Einstellungen.', [
         { text: 'Abbrechen', style: 'cancel' },
         { text: 'Einstellungen', onPress: () => Linking.openSettings() },
       ]);
@@ -149,7 +149,7 @@ export default function RecordScreen() {
     if (perm === 'foreground') {
       Alert.alert(
         'Hinweis',
-        'Ohne „Immer“-Standortzugriff stoppt die Aufzeichnung, wenn der Bildschirm aus ist. Ändern kannst du das unter Einstellungen → Apps → Touren → Standort.',
+        'Ohne „Immer“-Standortzugriff stoppt die Aufzeichnung, wenn der Bildschirm aus ist. Ändern kannst du das unter Einstellungen → Apps → Summit → Standort.',
       );
     }
     setStats(null);

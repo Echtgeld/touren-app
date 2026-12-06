@@ -14,7 +14,7 @@ const dbFile = () => {
 export async function exportBackup() {
   checkpoint();
   const date = new Date().toISOString().slice(0, 10);
-  const target = new File(Paths.cache, `Touren-Sicherung-${date}.db`);
+  const target = new File(Paths.cache, `Summit-Sicherung-${date}.db`);
   if (target.exists) target.delete();
   dbFile().copy(target);
   await Sharing.shareAsync(target.uri, { dialogTitle: 'Sicherung speichern', UTI: 'public.database' });

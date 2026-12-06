@@ -76,13 +76,13 @@ jobs:
           APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -1)
           mkdir -p Payload
           cp -R "$APP" Payload/
-          zip -qry Touren.ipa Payload
-          ls -lh Touren.ipa
+          zip -qry Summit.ipa Payload
+          ls -lh Summit.ipa
 
       - uses: actions/upload-artifact@v5
         with:
-          name: Touren-iPhone-App
-          path: Touren.ipa
+          name: Summit-iPhone-App
+          path: Summit.ipa
           retention-days: 30
 
       - name: Bau-Protokoll sichern (nur bei Fehler)

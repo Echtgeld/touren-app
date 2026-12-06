@@ -1,6 +1,6 @@
 // Kurzanleitung: wird in den Einstellungen angezeigt und kann z. B. per WhatsApp verschickt werden.
 // *Sternchen* = fett in WhatsApp
-export const GUIDE = `🐝 *Touren – Kurzanleitung*
+export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Aufzeichnen*
 • Unten auf „Aufzeichnen“, Sportart wählen (vorausgewählt ist die vom letzten Mal) und Start tippen
@@ -52,7 +52,7 @@ export const GUIDE = `🐝 *Touren – Kurzanleitung*
 
 *GPX vom PC übernehmen*
 1. iPhone per Kabel an den PC, iTunes öffnen
-2. Oben links aufs iPhone-Symbol, links „Dateifreigabe“, dann „Touren“
+2. Oben links aufs iPhone-Symbol, links „Dateifreigabe“, dann „Summit“
 3. GPX-Dateien ins rechte Feld ziehen
 4. In der App: Profil → Import → „vom PC übernehmen“
 

@@ -35,7 +35,7 @@ export function ShareCard({ ref, tour, sportName, mapImage }: { ref: RefObject<V
             </View>
           ))}
         </View>
-        <Text style={{ fontSize: 11, color: '#9AA39C', textAlign: 'right' }}>🐝 Touren</Text>
+        <Text style={{ fontSize: 11, color: '#9AA39C', textAlign: 'right' }}>🐝 Summit</Text>
       </View>
     </View>
   );

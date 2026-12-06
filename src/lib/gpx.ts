@@ -56,7 +56,7 @@ export function toGpx(name: string, points: TrackPoint[]): string {
     )
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Touren" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Summit" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata><name>${esc(name)}</name></metadata>
   <trk>
     <name>${esc(name)}</name>

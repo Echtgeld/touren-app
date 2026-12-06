@@ -44,7 +44,7 @@ async function startUpdates() {
     pausesUpdatesAutomatically: false,
     showsBackgroundLocationIndicator: true,
     foregroundService: {
-      notificationTitle: 'Touren zeichnet auf',
+      notificationTitle: 'Summit zeichnet auf',
       notificationBody: 'Deine Tour wird aufgezeichnet.',
     },
   });
