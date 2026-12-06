@@ -411,7 +411,7 @@ export default function TourDetail() {
       </Modal>
 
       <View style={{ position: 'absolute', left: -2000, top: 0 }} pointerEvents="none">
-        <ShareCard ref={shareRef} tour={tour} sportName={sport?.name ?? 'Tour'} mapImage={snap} />
+        <ShareCard ref={shareRef} tour={tour} sportName={sport?.name ?? 'Tour'} mapImage={snap} peaks={peaks} profile={profile} grades={grades} />
       </View>
       <OptionSheet
         visible={menu}
@@ -422,7 +422,7 @@ export default function TourDetail() {
           { id: 'follow', label: 'Nachfahren', icon: <Navigation size={20} color={c.text} /> },
           { id: 'plan', label: 'Als Planung speichern', icon: <Signpost size={20} color={c.text} /> },
           { id: 'gpx', label: 'GPX teilen', icon: <Share2 size={20} color={c.text} /> },
-          { id: 'image', label: 'Als Bild teilen', icon: <ImageIcon size={20} color={c.text} /> },
+          { id: 'image', label: 'Übersicht als Bild teilen', icon: <ImageIcon size={20} color={c.text} /> },
           { id: 'trim', label: 'Zuschneiden', icon: <Scissors size={20} color={c.text} /> },
           { id: 'delete', label: 'Löschen', icon: <Trash size={20} color={c.danger} /> },
         ]}

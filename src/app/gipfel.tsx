@@ -15,7 +15,7 @@ export default function CollectedPeaks() {
   const sport = p.sport && p.sport !== 'alle' ? p.sport : null;
   const from = Number(p.from) || 0;
   const to = Number(p.to) || 8.64e15;
-  const { list } = useMemo(
+  const { list, visits } = useMemo(
     () => summarizePeaks(listPeakVisits().filter((v) => (!sport || v.sport === sport) && v.started_at >= from && v.started_at < to)),
     [sport, from, to],
   );
@@ -31,7 +31,7 @@ export default function CollectedPeaks() {
         keyExtractor={(x) => String(x.id)}
         ListHeaderComponent={
           <Text style={{ fontSize: 15, color: c.muted, paddingVertical: 10 }}>
-            {list.length === 1 ? '1 Gipfel' : `${list.length} Gipfel`}{scope ? ` · ${scope}` : ''}
+            {list.length === 1 ? '1 verschiedener Gipfel' : `${list.length} verschiedene Gipfel`} · {visits === 1 ? '1 Besuch' : `${visits} Besuche`} gesamt{scope ? ` · ${scope}` : ''}
           </Text>
         }
         ListEmptyComponent={<Text style={{ fontSize: 15, color: c.muted }}>Noch keine Gipfel gesammelt.</Text>}

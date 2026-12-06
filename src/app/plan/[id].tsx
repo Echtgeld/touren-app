@@ -12,7 +12,7 @@ import { SportPicker } from '@/components/SportPicker';
 import { Button, ValueGrid } from '@/components/ui';
 import { deletePlan, getLastSport, getPlan, getSport, listSports, listTours, renamePlan, savePlan, setPlanRating, setSetting } from '@/lib/db';
 import { duration, km, meters } from '@/lib/format';
-import { haversine } from '@/lib/geo';
+import { gradeColors, haversine, type ProfilePoint } from '@/lib/geo';
 import { sharePlanGpx } from '@/lib/importExport';
 import { peaksInBounds } from '@/lib/peaks';
 import { offlinePeaks, type Place, searchPlaces } from '@/lib/placeSearch';
@@ -251,6 +251,12 @@ export default function PlanEditor() {
   }, [route]);
 
   /** Tippen auf die Karte: Punkt verschieben, auf der Linie einfügen oder hinten anhängen. Nahe Gipfel rasten ein. */
+  // Steile Stücke im Höhenprofil einfärben, wie bei gefahrenen Touren
+  const grades = useMemo(
+    () => gradeColors(profile.map((p) => ({ d: p.x, ele: p.y, speed: null, lat: 0, lon: 0, t: 0 }) as ProfilePoint)),
+    [profile],
+  );
+
   function addPoint(raw: LngLat) {
     if (pending.current) clearTimeout(pending.current);
     pending.current = setTimeout(() => {
@@ -667,7 +673,7 @@ export default function PlanEditor() {
           />
         )}
         {profile.filter((p) => p.y != null).length > 1 && (
-          <ProfileChart data={profile} unit="m" color={c.accent} height={80} cursor={cursor} onCursor={setCursor} label={(i) => `${km(profile[i].x)} · ${profile[i].y != null ? meters(profile[i].y!) : '–'}`} />
+          <ProfileChart data={profile} unit="m" color={c.accent} height={80} bands={grades} cursor={cursor} onCursor={setCursor} label={(i) => `${km(profile[i].x)} · ${profile[i].y != null ? meters(profile[i].y!) : '–'}`} />
         )}
         <View style={{ flexDirection: 'row', gap: 6 }}>
           <Tool icon={Undo2} label="Zurück" disabled={points.length === 0} onPress={() => { setPoints((list) => list.slice(0, -1)); setDirty(true); }} />

@@ -29,7 +29,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Bei einer gefahrenen Tour: drei Punkte → „Als Planung speichern“
 • Rennrad: Sportart mit Rennrad-Symbol oder „Rennrad“ im Namen plant auf Asphalt
 • „Wegen folgen“ aus: gerade Linien, geht auch ohne Netz
-• Unten Zeit (geschätzt), Distanz, Auf- und Abstieg und das Höhenprofil
+• Unten Zeit (geschätzt), Distanz, Auf- und Abstieg und das Höhenprofil (steile Stücke gelb, orange, rot)
 • Speichern, dann „Nachfahren“ (Linie beim Aufzeichnen) oder als GPX teilen
 • Gespeicherte Planung: Stift oben = umbenennen. Nach Änderungen fragt Speichern: diese Tour aktualisieren oder als neue Tour speichern
 • Nachfahren zeigt die Planung als Linie, die Aufzeichnung startest du wie immer mit Start
@@ -45,6 +45,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 *Gipfel sammeln*
 • Führt eine Tour näher als 50 m an einem Gipfel vorbei, wird er gesammelt
 • Die Gipfel stehen bei der Tour und auf ihrer Karte
+• Statistik zählt „Verschiedene Gipfel“ (jeder einmal) und „Gipfelbesuche gesamt“ (mehrfach besuchte mehrfach)
 • Gipfel aus OpenStreetMap für Deutschland, Österreich, Schweiz und Südtirol, sie liegen in der App (kein Internet nötig)
 
 *Touren*
@@ -59,7 +60,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Oben Zeit, Distanz, Ø-Tempo und Aufstieg
 • Darunter Gipfel, Höhenprofil (steile Stücke gelb, orange, rot), Tempo, Fotos
 • Ins Diagramm tippen: Werte an der Stelle. Auf die Überschrift tippen: große Karte mit Cursor
-• Drei Punkte oben rechts: Bearbeiten (Name, Sportart, Sammlungen, Sterne, Notiz), Nachfahren, GPX teilen, Als Bild teilen, Zuschneiden, Löschen
+• Drei Punkte oben rechts: Bearbeiten (Name, Sportart, Sammlungen, Sterne, Notiz), Nachfahren, GPX teilen, Übersicht als Bild teilen (ganze Übersicht für WhatsApp), Zuschneiden, Löschen
 • „Fotos suchen“: zeigt deine Fotos von unterwegs, auch auf der Karte
 
 *GPX vom PC übernehmen*

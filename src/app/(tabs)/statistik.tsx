@@ -333,13 +333,13 @@ export default function StatsScreen() {
           <>
             <View style={{ flexDirection: 'row' }}>
               {[
-                { label: 'Gipfel', value: String(peaks.list.length) },
-                { label: 'Besuche', value: String(peaks.visits) },
+                { label: 'Verschiedene Gipfel', value: String(peaks.list.length) },
+                { label: 'Gipfelbesuche gesamt', value: String(peaks.visits) },
                 { label: 'Höchster Gipfel', value: peaks.list[0]?.ele != null ? meters(peaks.list[0].ele) : '–' },
               ].map((x, i) => (
                 <View key={x.label} style={[styles.mini, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.line }]}>
                   <Text style={{ fontSize: 20, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
-                  <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{x.label}</Text>
+                  <Text style={{ fontSize: 13, color: c.muted, textAlign: 'center' }} numberOfLines={2}>{x.label}</Text>
                 </View>
               ))}
             </View>
@@ -359,7 +359,7 @@ export default function StatsScreen() {
               style={[styles.linkRow, { borderTopColor: c.line }]}
             >
               <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: c.text }}>Gesammelte Gipfel</Text>
-              <Text style={{ fontSize: 15, color: c.muted }}>{peaks.list.length}</Text>
+              <Text style={{ fontSize: 15, color: c.muted }}>{peaks.list.length} · {peaks.visits}×</Text>
               <ChevronRight size={20} color={c.muted} />
             </Pressable>
           </>
