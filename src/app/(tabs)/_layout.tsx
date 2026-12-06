@@ -29,7 +29,7 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="statistik"
-        options={{ title: 'Statistik', tabBarIcon: ({ color }) => <ChartColumn size={24} color={color as string} /> }}
+        options={{ title: 'Statistik', headerTitle: 'Statistiken', tabBarIcon: ({ color }) => <ChartColumn size={24} color={color as string} /> }}
       />
       <Tabs.Screen
         name="einstellungen"

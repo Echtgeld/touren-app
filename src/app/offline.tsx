@@ -78,7 +78,7 @@ export default function OfflineMaps() {
 
   return (
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }}>
-      <Stack.Screen options={{ headerShown: true, title: 'Offline-Karten', headerBackTitle: 'Zurück' }} />
+      <Stack.Screen options={{ headerShown: true, title: 'Offline-Karten' }} />
       <Text style={{ color: c.muted, fontSize: 15, lineHeight: 21 }}>
         Schieb die Karte auf die Region, die du ohne Internet brauchst, und lade sie herunter. Gespeichert wird die Karte
         „{styleLabel}“ in allen Zoomstufen bis Wegdetails. Topografisch und Satellit lassen sich nicht offline speichern.

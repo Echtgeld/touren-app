@@ -63,9 +63,9 @@ export default function ProfileScreen() {
       </View>
       <View style={[styles.totals, { backgroundColor: c.surface }]}>
         <Total label="Touren" value={String(tours.length)} />
+        <Total label="Zeit" value={duration(totals.time)} />
         <Total label="Distanz" value={km(totals.distance)} />
         <Total label="Aufstieg" value={meters(totals.ascent)} />
-        <Total label="Zeit" value={duration(totals.time)} />
       </View>
       {perSport.length > 1 && (
         <View style={[styles.totals, { backgroundColor: c.surface, flexDirection: 'column', gap: 10, paddingHorizontal: 14 }]}>

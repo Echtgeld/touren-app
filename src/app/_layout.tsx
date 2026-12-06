@@ -37,6 +37,8 @@ export default function RootLayout() {
           headerTintColor: c.accent,
           headerTitleStyle: { color: c.text },
           headerShadowVisible: false,
+          // Zurück nur als Pfeil, ohne Text (wie bei Komoot)
+          headerBackButtonDisplayMode: 'minimal',
         }}
       />
     </>

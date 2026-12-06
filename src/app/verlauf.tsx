@@ -51,7 +51,7 @@ export default function ProfileView() {
         { label: 'Distanz', value: km(p.d) },
         kind.id === 'hoehe'
           ? { label: 'Höhe', value: meters(p.ele) }
-          : { label: 'Tempo', value: kmh(p.speed) },
+          : { label: 'Geschw.', value: kmh(p.speed) },
         kind.id === 'hoehe'
           ? { label: 'Steigung', value: fmtGrade(gradeAt(profile, cursor!)) }
           : { label: 'Höhe', value: meters(p.ele) },
@@ -60,14 +60,14 @@ export default function ProfileView() {
       ? [
           { label: 'Aufstieg', value: meters(tour.ascent) },
           { label: 'Abstieg', value: meters(tour.descent) },
-          { label: 'Höchster Punkt', value: meters(tour.max_ele) },
-          { label: 'Tiefster Punkt', value: meters(tour.min_ele) },
+          { label: 'Max. Höhe', value: meters(tour.max_ele) },
+          { label: 'Min. Höhe', value: meters(tour.min_ele) },
         ]
       : [
-          { label: 'Ø', value: kmh(tour.avg_speed) },
-          { label: 'Max.', value: kmh(tour.max_speed) },
-          { label: 'Bewegung', value: duration(tour.moving_time) },
+          { label: 'Zeit', value: duration(tour.moving_time) },
           { label: 'Distanz', value: km(tour.distance) },
+          { label: 'Ø-Geschw.', value: kmh(tour.avg_speed) },
+          { label: 'Max. Geschw.', value: kmh(tour.max_speed) },
         ];
 
   return (

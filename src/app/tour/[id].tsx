@@ -1,12 +1,13 @@
 import { Camera, Map, type MapRef, Marker as MapMarker } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronRight, Image as ImageIcon, Images, Mountain, Navigation, Pencil, Scissors, Share2, Star, Trash, X } from 'lucide-react-native';
+import { Check, ChevronRight, Ellipsis, Image as ImageIcon, Images, Mountain, Navigation, Pencil, Scissors, Share2, Star, Trash, X } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
+import { OptionSheet } from '@/components/OptionSheet';
 import { ShareCard, shareTourImage } from '@/components/ShareCard';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
@@ -52,6 +53,7 @@ export default function TourDetail() {
   const shareRef = useRef<View>(null);
   const [snap, setSnap] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [menu, setMenu] = useState(false);
 
   if (!tour) {
     return (
@@ -84,9 +86,9 @@ export default function TourDetail() {
     return (
       <Pressable
         onPress={() => openProfile(art, cur?.art === art ? cur.i : undefined)}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.6 : 1, marginBottom: 18 })}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.6 : 1, marginBottom: 10 })}
       >
-        <Text style={{ flex: 1, fontSize: 20, fontWeight: '700', color: c.text }}>{title}</Text>
+        <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }}>{title}</Text>
         <ChevronRight size={22} color={c.muted} />
       </Pressable>
     );
@@ -95,7 +97,6 @@ export default function TourDetail() {
   function GradeLegend() {
     return (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-        <Text style={{ fontSize: 13, color: c.muted }}>Steigung</Text>
         {[...GRADE_COLORS].reverse().map((g) => (
           <View key={g.color} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: g.color }} />
@@ -135,16 +136,10 @@ export default function TourDetail() {
         options={{
           headerShown: true,
           title: tour.name,
-          headerBackTitle: 'Zurück',
           headerRight: () => (
-            <View style={{ flexDirection: 'row', gap: 18 }}>
-              <Pressable hitSlop={8} onPress={() => setEdit({ name: tour.name, notes: tour.notes ?? '', rating: tour.rating, sport: tour.sport, cols: collectionsOfTour(tourId) })}>
-                <Pencil size={22} color={c.accent} />
-              </Pressable>
-              <Pressable hitSlop={8} onPress={onDelete}>
-                <Trash size={22} color={c.danger} />
-              </Pressable>
-            </View>
+            <Pressable hitSlop={10} onPress={() => setMenu(true)} accessibilityLabel="Mehr" style={{ paddingHorizontal: 4 }}>
+              <Ellipsis size={24} color={c.text} />
+            </Pressable>
           ),
         }}
       />
@@ -197,28 +192,87 @@ export default function TourDetail() {
             )}
           </View>
 
+          <Card>
+            <ValueGrid
+              columns={4}
+              items={[
+                { label: 'Zeit', value: duration(tour.moving_time) },
+                { label: 'Distanz', value: km(tour.distance) },
+                { label: 'Ø-Geschw.', value: kmh(tour.avg_speed) },
+                { label: 'Aufstieg', value: meters(tour.ascent) },
+              ]}
+            />
+          </Card>
+
           {tour.notes ? (
             <Card>
               <Text style={{ fontSize: 15, color: c.text, lineHeight: 21 }}>{tour.notes}</Text>
             </Card>
           ) : null}
 
-          <View style={{ gap: 10 }}>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Button style={{ flex: 1 }} variant="secondary" icon={Navigation} title="Nachfahren" onPress={onFollow} />
-              <Button style={{ flex: 1 }} variant="secondary" icon={Share2} title="GPX" onPress={() => shareTourGpx(tourId)} />
-            </View>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Button style={{ flex: 1 }} variant="secondary" icon={ImageIcon} title={sharing ? 'Moment …' : 'Als Bild'} onPress={onShareImage} />
-              <Button
-                style={{ flex: 1 }}
-                variant="secondary"
-                icon={Scissors}
-                title="Zuschneiden"
-                onPress={() => router.push({ pathname: '/zuschneiden', params: { id: String(tourId) } })}
-              />
-            </View>
-          </View>
+          {peaks.length > 0 && (
+            <Card style={{ gap: 4 }}>
+              <Text style={{ fontSize: 17, fontWeight: '700', color: c.text, marginBottom: 4 }}>
+                {peaks.length === 1 ? '1 Gipfel' : `${peaks.length} Gipfel`}
+              </Text>
+              {peaks.map((p) => (
+                <View key={p.id} style={[styles.markerRow, { borderBottomColor: c.line }]}>
+                  <View style={[styles.peakPin, { width: 28, height: 28 }]}>
+                    <Mountain size={15} color="#fff" />
+                  </View>
+                  <Text style={{ flex: 1, fontSize: 16, color: c.text }} numberOfLines={1}>{p.name}</Text>
+                  {p.ele != null && <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{meters(p.ele)}</Text>}
+                  <Text style={{ color: c.muted }}>{time(p.t)}</Text>
+                </View>
+              ))}
+            </Card>
+          )}
+
+          <Card style={{ gap: 14 }}>
+            <ChartHead title="Höhenprofil" art="hoehe" />
+            <ProfileChart
+              unit="m"
+              color={c.accent}
+              data={profile.map((p) => ({ x: p.d, y: p.ele }))}
+              bands={grades}
+              cursor={cur?.art === 'hoehe' ? cur.i : null}
+              onCursor={(i) => setCur({ art: 'hoehe', i })}
+              label={(i) => `${meters(profile[i].ele)} · ${km(profile[i].d)}`}
+            />
+            <GradeLegend />
+            <ValueGrid
+              columns={2}
+              items={[
+                { label: 'Aufstieg', value: meters(tour.ascent) },
+                { label: 'Abstieg', value: meters(tour.descent) },
+                { label: 'Max. Höhe', value: meters(tour.max_ele) },
+                { label: 'Min. Höhe', value: meters(tour.min_ele) },
+              ]}
+            />
+          </Card>
+
+          <Card style={{ gap: 14 }}>
+            <ChartHead title="Geschwindigkeit" art="tempo" />
+            <ProfileChart
+              unit="km/h"
+              color={c.route}
+              minRange={5}
+              data={profile.map((p) => ({ x: p.d, y: p.speed == null ? null : p.speed * 3.6 }))}
+              background={profile.map((p) => p.ele)}
+              cursor={cur?.art === 'tempo' ? cur.i : null}
+              onCursor={(i) => setCur({ art: 'tempo', i })}
+              label={(i) => `${kmh(profile[i].speed)} · ${km(profile[i].d)}`}
+            />
+            <ValueGrid
+              columns={2}
+              items={[
+                { label: 'Ø-Geschwindigkeit', value: kmh(tour.avg_speed) },
+                { label: 'Max. Geschwindigkeit', value: kmh(tour.max_speed) },
+                { label: 'Gesamtzeit', value: duration(tour.total_time) },
+                { label: 'Pausen', value: duration(Math.max(0, tour.total_time - tour.moving_time)) },
+              ]}
+            />
+          </Card>
 
           <Card style={{ gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -248,24 +302,6 @@ export default function TourDetail() {
             )}
           </Card>
 
-          {peaks.length > 0 && (
-            <Card style={{ gap: 4 }}>
-              <Text style={{ fontSize: 17, fontWeight: '700', color: c.text, marginBottom: 4 }}>
-                {peaks.length === 1 ? '1 Gipfel' : `${peaks.length} Gipfel`}
-              </Text>
-              {peaks.map((p) => (
-                <View key={p.id} style={[styles.markerRow, { borderBottomColor: c.line }]}>
-                  <View style={[styles.peakPin, { width: 28, height: 28 }]}>
-                    <Mountain size={15} color="#fff" />
-                  </View>
-                  <Text style={{ flex: 1, fontSize: 16, color: c.text }} numberOfLines={1}>{p.name}</Text>
-                  {p.ele != null && <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{meters(p.ele)}</Text>}
-                  <Text style={{ color: c.muted }}>{time(p.t)}</Text>
-                </View>
-              ))}
-            </Card>
-          )}
-
           {markers.length > 0 && (
             <Card style={{ gap: 4 }}>
               <Text style={{ fontSize: 17, fontWeight: '700', color: c.text, marginBottom: 4 }}>Markierungen</Text>
@@ -288,61 +324,6 @@ export default function TourDetail() {
             </Card>
           )}
 
-          <Card>
-            <ValueGrid
-              items={[
-                { label: 'Distanz', value: km(tour.distance) },
-                { label: 'Bewegungszeit', value: duration(tour.moving_time) },
-                { label: 'Gesamtzeit', value: duration(tour.total_time) },
-              ]}
-            />
-          </Card>
-
-          <Card style={{ gap: 14 }}>
-            <ChartHead title="Höhenprofil" art="hoehe" />
-            <ProfileChart
-              unit="m"
-              color={c.accent}
-              data={profile.map((p) => ({ x: p.d, y: p.ele }))}
-              bands={grades}
-              cursor={cur?.art === 'hoehe' ? cur.i : null}
-              onCursor={(i) => setCur({ art: 'hoehe', i })}
-              label={(i) => `${meters(profile[i].ele)} · ${km(profile[i].d)}`}
-            />
-            <GradeLegend />
-            <ValueGrid
-              columns={2}
-              items={[
-                { label: 'Aufstieg', value: meters(tour.ascent) },
-                { label: 'Abstieg', value: meters(tour.descent) },
-                { label: 'Höchster Punkt', value: meters(tour.max_ele) },
-                { label: 'Tiefster Punkt', value: meters(tour.min_ele) },
-              ]}
-            />
-          </Card>
-
-          <Card style={{ gap: 14 }}>
-            <ChartHead title="Geschwindigkeit" art="tempo" />
-            <ProfileChart
-              unit="km/h"
-              color={c.route}
-              minRange={5}
-              data={profile.map((p) => ({ x: p.d, y: p.speed == null ? null : p.speed * 3.6 }))}
-              background={profile.map((p) => p.ele)}
-              cursor={cur?.art === 'tempo' ? cur.i : null}
-              onCursor={(i) => setCur({ art: 'tempo', i })}
-              label={(i) => `${kmh(profile[i].speed)} · ${km(profile[i].d)}`}
-            />
-            <ValueGrid
-              columns={2}
-              items={[
-                { label: 'Ø Geschwindigkeit', value: kmh(tour.avg_speed) },
-                { label: 'Max. Geschwindigkeit', value: kmh(tour.max_speed) },
-                { label: 'Bewegungszeit', value: duration(tour.moving_time) },
-                { label: 'Pausen', value: duration(Math.max(0, tour.total_time - tour.moving_time)) },
-              ]}
-            />
-          </Card>
         </View>
       </ScrollView>
 
@@ -423,6 +404,31 @@ export default function TourDetail() {
       <View style={{ position: 'absolute', left: -2000, top: 0 }} pointerEvents="none">
         <ShareCard ref={shareRef} tour={tour} sportName={sport?.name ?? 'Tour'} mapImage={snap} />
       </View>
+      <OptionSheet
+        visible={menu}
+        title={tour.name}
+        value=""
+        options={[
+          { id: 'edit', label: 'Bearbeiten', icon: <Pencil size={20} color={c.text} /> },
+          { id: 'follow', label: 'Nachfahren', icon: <Navigation size={20} color={c.text} /> },
+          { id: 'gpx', label: 'GPX teilen', icon: <Share2 size={20} color={c.text} /> },
+          { id: 'image', label: 'Als Bild teilen', icon: <ImageIcon size={20} color={c.text} /> },
+          { id: 'trim', label: 'Zuschneiden', icon: <Scissors size={20} color={c.text} /> },
+          { id: 'delete', label: 'Löschen', icon: <Trash size={20} color={c.danger} /> },
+        ]}
+        onSelect={(id) => {
+          // erst das Menü schließen lassen, dann die Aktion starten (sonst überlagern sich Fenster)
+          setTimeout(() => {
+            if (id === 'edit') setEdit({ name: tour.name, notes: tour.notes ?? '', rating: tour.rating, sport: tour.sport, cols: collectionsOfTour(tourId) });
+            if (id === 'follow') onFollow();
+            if (id === 'gpx') shareTourGpx(tourId);
+            if (id === 'image') onShareImage();
+            if (id === 'trim') router.push({ pathname: '/zuschneiden', params: { id: String(tourId) } });
+            if (id === 'delete') onDelete();
+          }, 350);
+        }}
+        onClose={() => setMenu(false)}
+      />
     </>
   );
 }

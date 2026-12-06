@@ -64,7 +64,7 @@ export default function TrimScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Stack.Screen options={{ headerShown: true, title: 'Zuschneiden', headerBackTitle: 'Zurück' }} />
+      <Stack.Screen options={{ headerShown: true, title: 'Zuschneiden' }} />
       <View style={{ flex: 1 }}>
         <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false}>
           {bbox && <Camera initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}

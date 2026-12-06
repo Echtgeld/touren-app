@@ -7,19 +7,20 @@ import { useColors } from '@/theme/colors';
 export type Bar = { label: string; parts: { color: string; value: number }[] };
 
 /** Gestapelte Balken, z. B. km pro Woche nach Sportart */
-export function BarChart({ bars, unit, height = 170, valueLabel }: { bars: Bar[]; unit: string; height?: number; valueLabel?: (v: number) => string }) {
+export function BarChart({ bars, unit, height = 170, valueLabel, axis = true }: { bars: Bar[]; unit: string; height?: number; valueLabel?: (v: number) => string; axis?: boolean }) {
   const c = useColors();
   const [w, setW] = useState(0);
   const max = Math.max(1, ...bars.map((b) => b.parts.reduce((a, p) => a + p.value, 0)));
-  const top = niceMax(max);
-  const PAD = { left: 34, bottom: 20, top: valueLabel ? 20 : 8 };
+  const top = axis ? niceMax(max) : max;
+  const PAD = { left: axis ? 34 : 0, bottom: 20, top: valueLabel ? 20 : 8 };
   const ih = height - PAD.bottom - PAD.top;
   const bw = bars.length ? (w - PAD.left) / bars.length : 0;
   return (
     <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={{ height }}>
       {w > 0 && (
         <Svg width={w} height={height}>
-          {[0, top / 2, top].map((t) => {
+          {!axis && <Line x1={0} x2={w} y1={PAD.top + ih} y2={PAD.top + ih} stroke={c.line} />}
+          {axis && [0, top / 2, top].map((t) => {
             const y = PAD.top + ih - (t / top) * ih;
             return (
               <G key={t}>
@@ -53,7 +54,7 @@ export function BarChart({ bars, unit, height = 170, valueLabel }: { bars: Bar[]
           })}
         </Svg>
       )}
-      <Text style={{ position: 'absolute', top: -2, left: 0, fontSize: 10, color: c.muted }}>{unit}</Text>
+      {axis && <Text style={{ position: 'absolute', top: -2, left: 0, fontSize: 10, color: c.muted }}>{unit}</Text>}
     </View>
   );
 }

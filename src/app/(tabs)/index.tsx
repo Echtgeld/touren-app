@@ -182,15 +182,15 @@ export default function RecordScreen() {
   const pages: Value[][] = [
     [
       { label: 'Distanz', parts: distanceParts(stats?.distance ?? 0) },
-      { label: 'Aktuell', parts: speedParts(stats?.currentSpeed ?? null) },
+      { label: 'Geschw.', parts: speedParts(stats?.currentSpeed ?? null) },
       { label: 'Aufstieg', parts: meterParts(stats?.ascent ?? 0) },
       { label: 'Abstieg', parts: meterParts(stats?.descent ?? 0) },
     ],
     [
-      { label: 'Aktuelle Höhe', parts: meterParts(stats?.currentEle ?? null) },
-      { label: 'Durchschnitt', parts: speedParts(stats && stats.movingTime > 0 ? stats.avgSpeed : null) },
-      { label: 'Minimale Höhe', parts: meterParts(stats?.minEle ?? null) },
-      { label: 'Maximale Höhe', parts: meterParts(stats?.maxEle ?? null) },
+      { label: 'Höhe', parts: meterParts(stats?.currentEle ?? null) },
+      { label: 'Ø-Geschw.', parts: speedParts(stats && stats.movingTime > 0 ? stats.avgSpeed : null) },
+      { label: 'Min. Höhe', parts: meterParts(stats?.minEle ?? null) },
+      { label: 'Max. Höhe', parts: meterParts(stats?.maxEle ?? null) },
     ],
   ];
 
@@ -300,7 +300,7 @@ export default function RecordScreen() {
                     <View key={i} style={[styles.page, { width: pageWidth }]}>
                       {values.map((v) => (
                         <View key={v.label} style={styles.cell}>
-                          <Text style={styles.valueRow} numberOfLines={1}>
+                          <Text style={styles.valueRow} numberOfLines={1} adjustsFontSizeToFit>
                             <Text style={[styles.value, { color: c.text }]}>{v.parts[0]}</Text>
                             <Text style={[styles.unit, { color: c.text }]}> {v.parts[1]}</Text>
                           </Text>
@@ -311,7 +311,7 @@ export default function RecordScreen() {
                   ))}
                   <View style={{ width: pageWidth, justifyContent: 'center' }}>
                     {profile.filter((p) => p.ele != null).length > 1 ? (
-                      <ProfileChart data={profile.map((p) => ({ x: p.d, y: p.ele }))} unit="m" color={c.accent} height={108} />
+                      <ProfileChart data={profile.map((p) => ({ x: p.d, y: p.ele }))} unit="m" color={c.accent} height={64} />
                     ) : (
                       <Text style={[styles.label, { color: c.muted }]}>Höhenprofil erscheint nach den ersten Metern</Text>
                     )}
@@ -343,13 +343,13 @@ export default function RecordScreen() {
               {rec?.paused && <Text style={{ color: c.danger, fontWeight: '700', textAlign: 'center' }}>Pausiert</Text>}
               <View style={styles.buttons}>
                 <Button
-                  style={{ flex: 1 }}
+                  style={{ flex: 1, paddingVertical: 11 }}
                   variant="secondary"
                   icon={rec?.paused ? Play : Pause}
                   title={rec?.paused ? 'Weiter' : 'Pause'}
                   onPress={onPauseToggle}
                 />
-                <Button style={{ flex: 1 }} variant="danger" icon={Square} title="Beenden" onPress={onStop} />
+                <Button style={{ flex: 1, paddingVertical: 11 }} variant="danger" icon={Square} title="Beenden" onPress={onStop} />
               </View>
             </View>
           </>
@@ -381,23 +381,23 @@ const styles = StyleSheet.create({
     right: 8,
     bottom: 8,
     borderRadius: radius.l,
-    padding: 12,
-    paddingTop: 6,
-    gap: 8,
+    padding: 10,
+    paddingTop: 4,
+    gap: 6,
   },
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3 },
-  page: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },
-  cell: { width: '50%', alignItems: 'center' },
+  page: { flexDirection: 'row' },
+  cell: { width: '25%', alignItems: 'center', paddingHorizontal: 2 },
   valueRow: { textAlign: 'center' },
-  value: { fontSize: 24, fontWeight: '700', letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
-  unit: { fontSize: 14, fontWeight: '500' },
-  label: { fontSize: 12, textAlign: 'center' },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 6 },
+  value: { fontSize: 19, fontWeight: '700', letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
+  unit: { fontSize: 12, fontWeight: '500' },
+  label: { fontSize: 11, textAlign: 'center' },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4 },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  fixed: { borderRadius: radius.card, padding: 12, gap: 8 },
+  fixed: { borderRadius: radius.card, padding: 10, gap: 6 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  time: { fontSize: 30, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-  timeSmall: { fontSize: 20, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  collapse: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  time: { fontSize: 24, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  timeSmall: { fontSize: 17, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  collapse: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   buttons: { flexDirection: 'row', gap: 10 },
 });

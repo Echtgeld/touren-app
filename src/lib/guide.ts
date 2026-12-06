@@ -5,7 +5,7 @@ export const GUIDE = `🐝 *Touren – Kurzanleitung*
 *Aufzeichnen*
 • Unten auf „Aufzeichnen“, Sportart wählen (vorausgewählt ist die vom letzten Mal) und Start tippen
 • Das iPhone darf gesperrt in die Tasche, die Aufzeichnung läuft weiter. Dafür beim Standort „Immer“ erlauben.
-• Oben nach links wischen: zweite Seite mit aktueller Höhe, Ø-Geschwindigkeit, min. und max. Höhe
+• Werte nach links wischen: zweite Seite mit Höhe, Ø-Geschwindigkeit, min. und max. Höhe
 • Unten stehen immer Bewegungszeit und Gesamtzeit
 • Pause und Weiter jederzeit, „Beenden“ speichert die Tour
 • Ebenen-Knopf auf der Karte: Kartentyp wechseln, z. B. Satellit oder Topografisch
@@ -15,15 +15,12 @@ export const GUIDE = `🐝 *Touren – Kurzanleitung*
 • Einstellungen → Aufzeichnung: Sprachansage, Akku-Sparmodus, Hinweis bei Stillstand, Akku-Warnung
 
 *Statistik*
-• Oben nach Sportart filtern oder „Alle“, der Filter gilt für die ganze Seite
-• Distanz, Zeit, Aufstieg und Anzahl für Tag, Woche, Monat oder Jahr, mit Pfeilen auch frühere Zeiträume
-• Prozentzahl: Vergleich mit dem Zeitraum davor
-• Darunter „nach Sportart“ mit Balken
-• Ziele mit Fortschritt (in den Einstellungen festlegen)
-• Kilometer, Höhenmeter und Zeit der letzten Wochen oder Monate, seitlich wischen zum Umschalten
-• Gipfel: alle Gipfel, an denen du warst, mit Höhe und Datum
-• Persönliche Rekorde, antippen öffnet die Tour
-• Ganz unten der Kalender zum Aufklappen
+• Oben Sportart und Zeitraum (Tag, Woche, Monat, Jahr) wählen
+• Pfeile neben der Überschrift: früherer Zeitraum, gilt für die ganze Seite
+• Touren, Zeit, Distanz und Aufstieg, mit Prozent gegen den Zeitraum davor
+• Diagramm: Zeit, Distanz, Aufstieg oder Gipfel, nach Wochen oder Monaten
+• Darunter Gipfel, „Nach Sportart“ und persönliche Rekorde
+• Ganz unten Ziele und der Kalender zum Aufklappen
 
 *Gipfel sammeln*
 • Führt eine Tour näher als 50 m an einem Gipfel vorbei, wird er gesammelt
@@ -34,25 +31,22 @@ export const GUIDE = `🐝 *Touren – Kurzanleitung*
 • Oben deine Summen, auch je Sportart, darunter „Meine Touren“
 • Nach Sammlung filtern, z. B. „Lieblingsrunden“
 • Suchen nach Name oder Ort, nach Sportart filtern, sortieren
-• „Kartenansicht“: Zahlen zeigen, wie viele Touren dort starten. Zahl antippen, dann unten die Tour wählen.
+• „Kartenansicht“: Zahlen zeigen, wie viele Touren dort starten, braune Punkte sind deine Gipfel. Zahl antippen, dann unten die Tour wählen.
 • Heatmap: alle gefahrenen Wege auf einen Blick
-• „Importieren“: GPX-Dateien, z. B. aus Komoot
+• „Import“: GPX-Dateien, z. B. aus Komoot
 
 *Eine Tour ansehen*
-• Stift oben: Name, Sportart, Sammlungen, Sterne und Notiz ändern
-• Höhenprofil: steile Stücke sind gelb, orange oder rot
+• Oben Zeit, Distanz, Ø-Geschwindigkeit und Aufstieg
+• Darunter Gipfel, Höhenprofil (steile Stücke gelb, orange, rot), Geschwindigkeit, Fotos
+• Ins Diagramm tippen: Werte an der Stelle. Auf die Überschrift tippen: große Karte mit Cursor
+• Drei Punkte oben rechts: Bearbeiten (Name, Sportart, Sammlungen, Sterne, Notiz), Nachfahren, GPX teilen, Als Bild teilen, Zuschneiden, Löschen
 • „Fotos suchen“: zeigt deine Fotos von unterwegs, auch auf der Karte
-• „Als Bild“: Karte und Werte als Bild teilen, z. B. per WhatsApp
-• „Zuschneiden“: Anfang oder Ende abschneiden, wenn du das Beenden vergessen hast
-• Ins Diagramm tippen: große Karte mit Cursor, die Stelle wird auf der Karte markiert
-• „Nachfahren“: die Tour erscheint beim nächsten Aufzeichnen als Linie auf der Karte
-• „GPX“: Tour als Datei teilen
 
 *GPX vom PC übernehmen*
 1. iPhone per Kabel an den PC, iTunes öffnen
 2. Oben links aufs iPhone-Symbol, links „Dateifreigabe“, dann „Touren“
 3. GPX-Dateien ins rechte Feld ziehen
-4. In der App: Profil → Importieren → „vom PC übernehmen“
+4. In der App: Profil → Import → „vom PC übernehmen“
 
 *Einstellungen*
 • Profil: Name und Profilbild (Symbol oder eigenes Foto)

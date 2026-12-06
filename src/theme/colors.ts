@@ -46,3 +46,7 @@ export const shadow = {
   shadowOffset: { width: 0, height: 4 },
   elevation: 2,
 };
+
+/** Farben je Sportart, gedeckte Töne wie bei Komoot (Diagramm, Kalender, „Nach Sportart“) */
+export const SPORT_PALETTE = ['#F1D48A', '#C8C66B', '#9E9C3C', '#A99BE3', '#6E9BF0', '#E585AA', '#7FC8B6', '#E8A26A'];
+export const sportColor = (i: number) => SPORT_PALETTE[i % SPORT_PALETTE.length];

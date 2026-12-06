@@ -9,7 +9,7 @@ import { MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { RouteThumb } from '@/components/RouteThumb';
 import { Segmented } from '@/components/ui';
-import { backfillLines, type Collection, getLastSport, listCollections, listSports, listTours, type Sport, type Tour, toursInCollection } from '@/lib/db';
+import { backfillLines, type Collection, getLastSport, listCollections, listPeakVisits, listSports, listTours, type Sport, type Tour, toursInCollection } from '@/lib/db';
 import { duration, km, meters } from '@/lib/format';
 import { importGpxFiles, importSharedFolder, sharedFolderGpx } from '@/lib/importExport';
 import { fillMissingPlaces } from '@/lib/places';
@@ -21,7 +21,7 @@ const SORTS = [
   { id: 'neu', label: 'Datum (neueste zuerst)' },
   { id: 'alt', label: 'Datum (älteste zuerst)' },
   { id: 'distanz', label: 'Distanz' },
-  { id: 'dauer', label: 'Bewegungszeit' },
+  { id: 'dauer', label: 'Zeit' },
   { id: 'aufstieg', label: 'Aufstieg' },
 ];
 
@@ -131,6 +131,21 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
     }),
   }), [pickedLines]);
 
+  // Alle gesammelten Gipfel der gefilterten Touren, immer sichtbar (auch bei Auswahl und Heatmap)
+  const peakPoints = useMemo<GeoJSON.FeatureCollection>(() => {
+    const ids = new Set(filtered.map((t) => t.id));
+    const seen = new Set<number>();
+    const features: GeoJSON.Feature[] = [];
+    if (view === 'karte') {
+      for (const v of listPeakVisits()) {
+        if (!ids.has(v.tour_id) || seen.has(v.id)) continue;
+        seen.add(v.id);
+        features.push({ type: 'Feature', properties: { name: v.name }, geometry: { type: 'Point', coordinates: [v.lon, v.lat] } });
+      }
+    }
+    return { type: 'FeatureCollection', features };
+  }, [filtered, view]);
+
   // Bereich so wählen, dass alle Startpunkte (mit ihrer Anzahl) zu sehen sind
   const bbox = useMemo<[number, number, number, number] | null>(() => {
     let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
@@ -219,7 +234,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
     if (Number.isFinite(w)) cameraRef.current?.fitBounds([w, s, ea, n], { padding: { top: 90, bottom: 260, left: 40, right: 40 }, duration: 600 });
   }
 
-  const sportLabel = sportFilter === 'alle' ? 'Alle Sportarten' : sportById[sportFilter]?.name ?? 'Sportart';
+  const sportLabel = sportFilter === 'alle' ? 'Sportart' : sportById[sportFilter]?.name ?? 'Sportart';
   const heat = mapMode === 'Heatmap';
 
   return (
@@ -241,7 +256,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
             <View style={{ gap: 12, marginBottom: 8 }}>
               {header}
               <Text style={{ fontSize: 15, color: c.muted }}>
-                {filtered.length === tours.length ? `${tours.length} Aktivitäten` : `${filtered.length} von ${tours.length} Aktivitäten`}
+                {filtered.length === tours.length ? `${tours.length} Touren` : `${filtered.length} von ${tours.length} Touren`}
               </Text>
               <View style={[styles.search, { backgroundColor: c.surface2 }]}>
                 <Search size={20} color={c.muted} />
@@ -256,16 +271,18 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
               </View>
               <View style={styles.chips}>
                 <Chip label={sportLabel} active={sportFilter !== 'alle'} onPress={() => setSheet('sport')} />
-                {collections.length > 0 && (
+                <Chip label="Sortieren" icon={<ArrowDownUp size={15} color={c.text} />} onPress={() => setSheet('sort')} />
+                <Chip label="Import" icon={<CloudUpload size={15} color={c.text} />} onPress={onImport} />
+              </View>
+              {collections.length > 0 && (
+                <View style={styles.chips}>
                   <Chip
-                    label={colFilter === 'alle' ? 'Sammlung' : collections.find((x) => String(x.id) === colFilter)?.name ?? 'Sammlung'}
+                    label={colFilter === 'alle' ? 'Alle Sammlungen' : collections.find((x) => String(x.id) === colFilter)?.name ?? 'Sammlung'}
                     active={colFilter !== 'alle'}
                     onPress={() => setSheet('col')}
                   />
-                )}
-                <Chip label="Sortieren" icon={<ArrowDownUp size={15} color={c.text} />} onPress={() => setSheet('sort')} />
-                <Chip label="Importieren" icon={<CloudUpload size={15} color={c.text} />} onPress={onImport} />
-              </View>
+                </View>
+              )}
             </View>
           }
           ListEmptyComponent={
@@ -358,10 +375,31 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                 </GeoJSONSource>
               </>
             )}
+            <GeoJSONSource id="peaks" data={peakPoints}>
+              <Layer
+                id="peaks-circle"
+                type="circle"
+                paint={{ 'circle-color': '#8A5A2B', 'circle-radius': 6, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 }}
+              />
+              <Layer
+                id="peaks-name"
+                type="symbol"
+                minzoom={11}
+                layout={{ 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true }}
+                paint={{ 'text-color': '#5A3A1A', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 }}
+              />
+            </GeoJSONSource>
           </Map>
           <View style={styles.mapTop}>
             <View style={{ flex: 1 }}>
-              <Segmented options={MAP_MODES} value={mapMode} onChange={setMapMode} />
+              <Segmented
+                options={MAP_MODES}
+                value={mapMode}
+                onChange={(m) => {
+                  setPicked([]);
+                  setMapMode(m);
+                }}
+              />
             </View>
             <MapTypeButton />
           </View>
@@ -406,7 +444,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
         </View>
       )}
 
-      {!(view === 'karte' && pickedTours.length > 0) && (
+      {!(view === 'karte' && !heat && pickedTours.length > 0) && (
       <Pressable
         style={[styles.floating, { backgroundColor: c.accent, bottom: 16 }, shadow]}
         onPress={() => {
@@ -467,7 +505,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
     return (
       <Pressable onPress={onPress} style={[styles.chip, { backgroundColor: active ? c.accentSoft : c.surface2 }]}>
         {icon}
-        <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: '600', color: active ? c.accentText : c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+        <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: '600', color: active ? c.accentText : c.text }} numberOfLines={1} allowFontScaling={false}>
           {label}
         </Text>
         {!icon && <ChevronDown size={14} color={active ? c.accentText : c.muted} />}

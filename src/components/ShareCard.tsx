@@ -10,10 +10,10 @@ import { dateLong, duration, km, kmh, meters } from '@/lib/format';
 /** Bild einer Tour zum Teilen (z. B. per WhatsApp): Karte und wichtigste Werte */
 export function ShareCard({ ref, tour, sportName, mapImage }: { ref: RefObject<View | null>; tour: Tour; sportName: string; mapImage: string | null }) {
   const values = [
+    { label: 'Zeit', value: duration(tour.moving_time) },
     { label: 'Distanz', value: km(tour.distance) },
-    { label: 'Bewegungszeit', value: duration(tour.moving_time) },
+    { label: 'Ø-Geschw.', value: kmh(tour.avg_speed) },
     { label: 'Aufstieg', value: meters(tour.ascent) },
-    { label: 'Ø Tempo', value: kmh(tour.avg_speed) },
   ];
   return (
     <View ref={ref} collapsable={false} style={{ width: 360, backgroundColor: '#ffffff', borderRadius: 0 }}>
