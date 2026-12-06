@@ -31,6 +31,8 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • „Wegen folgen“ aus: gerade Linien, geht auch ohne Netz
 • Unten Zeit (geschätzt), Distanz, Auf- und Abstieg und das Höhenprofil
 • Speichern, dann „Nachfahren“ (Linie beim Aufzeichnen) oder als GPX teilen
+• Gespeicherte Planung: Stift oben = umbenennen. Nach Änderungen fragt Speichern: diese Tour aktualisieren oder als neue Tour speichern
+• Nachfahren zeigt die Planung als Linie, die Aufzeichnung startest du wie immer mit Start
 
 *Statistik*
 • Oben Sportart und Zeitraum (Tag, Woche, Monat, Jahr) wählen

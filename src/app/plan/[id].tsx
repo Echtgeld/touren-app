@@ -1,7 +1,7 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ArrowLeftRight, Expand, LocateFixed, MapPin, Mountain, Navigation, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
+import { ArrowLeftRight, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Keyboard, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +10,7 @@ import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { ProfileChart } from '@/components/ProfileChart';
 import { SportPicker } from '@/components/SportPicker';
 import { Button, ValueGrid } from '@/components/ui';
-import { deletePlan, getLastSport, getPlan, getSport, listSports, listTours, savePlan, setPlanRating, setSetting } from '@/lib/db';
+import { deletePlan, getLastSport, getPlan, getSport, listSports, listTours, renamePlan, savePlan, setPlanRating, setSetting } from '@/lib/db';
 import { duration, km, meters } from '@/lib/format';
 import { haversine } from '@/lib/geo';
 import { sharePlanGpx } from '@/lib/importExport';
@@ -362,10 +362,14 @@ export default function PlanEditor() {
     if (planId) setPlanRating(planId, next);
   }
 
+  /**
+   * Speichern. Bei einer schon gespeicherten Planung mit Änderungen fragt die App,
+   * ob diese Planung aktualisiert oder eine neue angelegt wird.
+   */
   function save(then?: (id: number) => void) {
     if (!route || points.length < 2) return;
-    const doSave = (n: string) => {
-      const nid = savePlan(planId, {
+    const doSave = (n: string, asNew: boolean) => {
+      const nid = savePlan(asNew ? null : planId, {
         name: n,
         sport,
         waypoints: JSON.stringify(points),
@@ -382,8 +386,30 @@ export default function PlanEditor() {
       setDirty(false);
       then?.(nid);
     };
-    if (name) return doSave(name);
-    Alert.prompt('Name der Tour', undefined, (v) => doSave(v?.trim() || `Geplante Tour ${new Date().toLocaleDateString('de-DE')}`), 'plain-text', '');
+    const askName = (title: string, preset: string) =>
+      Alert.prompt(title, undefined, (v) => doSave(v?.trim() || preset || `Geplante Tour ${new Date().toLocaleDateString('de-DE')}`, true), 'plain-text', preset);
+    if (!planId) return name ? doSave(name, true) : askName('Name der Tour', '');
+    if (!dirty) return then?.(planId);
+    Alert.alert('Änderungen speichern', undefined, [
+      { text: `„${name}“ aktualisieren`, onPress: () => doSave(name, false) },
+      { text: 'Als neue Tour speichern', onPress: () => askName('Name der neuen Tour', `${name} (2)`) },
+      { text: 'Abbrechen', style: 'cancel' },
+    ]);
+  }
+
+  function rename() {
+    Alert.prompt(
+      'Tour umbenennen',
+      undefined,
+      (v) => {
+        const n = v?.trim();
+        if (!n) return;
+        setName(n);
+        if (planId) renamePlan(planId, n);
+      },
+      'plain-text',
+      name,
+    );
   }
 
   function follow_() {
@@ -404,17 +430,23 @@ export default function PlanEditor() {
           title: name || 'Tour planen',
           headerRight: () =>
             planId ? (
-              <Pressable
-                hitSlop={10}
-                onPress={() =>
-                  Alert.alert('Planung löschen?', undefined, [
-                    { text: 'Abbrechen', style: 'cancel' },
-                    { text: 'Löschen', style: 'destructive', onPress: () => { deletePlan(planId); router.back(); } },
-                  ])
-                }
-              >
-                <Trash size={22} color={c.text} />
-              </Pressable>
+              <View style={{ flexDirection: 'row', gap: 22 }}>
+                <Pressable hitSlop={10} onPress={rename} accessibilityLabel="Umbenennen">
+                  <Pencil size={22} color={c.text} />
+                </Pressable>
+                <Pressable
+                  hitSlop={10}
+                  accessibilityLabel="Löschen"
+                  onPress={() =>
+                    Alert.alert('Planung löschen?', undefined, [
+                      { text: 'Abbrechen', style: 'cancel' },
+                      { text: 'Löschen', style: 'destructive', onPress: () => { deletePlan(planId); router.back(); } },
+                    ])
+                  }
+                >
+                  <Trash size={22} color={c.text} />
+                </Pressable>
+              </View>
             ) : null,
         }}
       />

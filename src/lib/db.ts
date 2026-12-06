@@ -556,6 +556,10 @@ export function savePlan(id: number | null, p: PlanInput): number {
   return Number(r.lastInsertRowId);
 }
 
+export function renamePlan(id: number, name: string) {
+  db.runSync('UPDATE plans SET name = ? WHERE id = ?', name, id);
+}
+
 export function setPlanRating(id: number, rating: number | null) {
   db.runSync('UPDATE plans SET rating = ? WHERE id = ?', rating, id);
 }
