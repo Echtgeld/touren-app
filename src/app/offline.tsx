@@ -84,7 +84,7 @@ export default function OfflineMaps() {
         „{styleLabel}“ in allen Zoomstufen bis Wegdetails. Topografisch und Satellit lassen sich nicht offline speichern.
       </Text>
       <View style={[styles.mapBox, { borderColor: c.line }]}>
-        <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} logo={false}>
+        <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 12, right: 15 }}>
           <Camera initialViewState={{ center: [10.45, 51.16], zoom: 5 }} trackUserLocation="default" />
           <UserLocation />
         </Map>

@@ -21,7 +21,7 @@ export default function TabLayout() {
     >
       <Tabs.Screen
         name="profil"
-        options={{ title: 'Profil', tabBarIcon: ({ color }) => <User size={24} color={color as string} /> }}
+        options={{ title: 'Touren', tabBarIcon: ({ color }) => <User size={24} color={color as string} /> }}
       />
       <Tabs.Screen
         name="planen"

@@ -21,7 +21,7 @@ import { useMapType } from '@/theme/map';
 export default function ProfileView() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { mapStyle } = useMapType();
+  const { mapStyle } = useMapType('verlauf');
   const params = useLocalSearchParams<{ id: string; art?: string; i?: string }>();
   const tourId = Number(params.id);
   const tour = useMemo(() => getTour(tourId), [tourId]);
@@ -72,7 +72,7 @@ export default function ProfileView() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false}>
+      <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: insets.top + 66, right: 19 }}>
         {bbox && <Camera initialViewState={{ bounds: bbox, padding: { top: insets.top + 70, bottom: 360, left: 40, right: 40 } }} />}
         <RouteLayer shape={shape} />
         {marker && (
@@ -85,7 +85,7 @@ export default function ProfileView() {
       <Pressable onPress={() => router.back()} style={[styles.round, { top: insets.top + 8, left: 16, backgroundColor: c.surface }, shadow]}>
         <ArrowLeft size={22} color={c.text} />
       </Pressable>
-      <MapTypeButton style={{ position: 'absolute', top: insets.top + 8, right: 16 }} />
+      <MapTypeButton scope="verlauf" style={{ position: 'absolute', top: insets.top + 8, right: 16 }} />
 
       <View style={[styles.panel, { backgroundColor: c.surface, paddingBottom: insets.bottom + 12 }, shadow]}>
         <View style={styles.head}>

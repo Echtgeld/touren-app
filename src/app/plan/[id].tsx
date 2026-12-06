@@ -1,9 +1,9 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker as MapMarker } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Expand, Navigation, Save, Share2, Trash, Undo2 } from 'lucide-react-native';
+import { Expand, LocateFixed, MapPin, Mountain, Navigation, Plus, Save, Search, Share2, Trash, Undo2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
@@ -14,17 +14,38 @@ import { deletePlan, getLastSport, getPlan, getSport, listSports, listTours, sav
 import { duration, km, meters } from '@/lib/format';
 import { haversine } from '@/lib/geo';
 import { sharePlanGpx } from '@/lib/importExport';
+import { peaksInBounds } from '@/lib/peaks';
+import { offlinePeaks, type Place, searchPlaces } from '@/lib/placeSearch';
 import { brouterProfile, brouterRoute, type LngLat, type RouteResult, straightRoute } from '@/lib/routing';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
 const FALLBACK: LngLat = [10.3, 47.55];
+const FIT = { top: 80, bottom: 60, left: 50, right: 70 };
+
+/** Aktueller Standort: zuerst der zuletzt bekannte, sonst kurz neu bestimmen (höchstens 5 s) */
+async function currentPosition(): Promise<LngLat | null> {
+  try {
+    let perm = await Location.getForegroundPermissionsAsync();
+    if (!perm.granted && perm.canAskAgain) perm = await Location.requestForegroundPermissionsAsync();
+    if (!perm.granted) return null;
+    const last = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000 });
+    if (last) return [last.coords.longitude, last.coords.latitude];
+    const now = await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+      new Promise<null>((r) => setTimeout(() => r(null), 5000)),
+    ]);
+    return now ? [now.coords.longitude, now.coords.latitude] : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Tour planen: Punkte auf die Karte tippen, die App sucht den Weg dazwischen */
 export default function PlanEditor() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { mapStyle } = useMapType();
+  const { mapStyle } = useMapType('planen');
   const { id } = useLocalSearchParams<{ id: string }>();
   const existing = useMemo(() => (id && id !== 'neu' ? getPlan(Number(id)) : null), [id]);
   const sports = useMemo(() => listSports(), []);
@@ -39,6 +60,14 @@ export default function PlanEditor() {
   const [dirty, setDirty] = useState(false);
   const [center, setCenter] = useState<LngLat | null>(null);
   const cameraRef = useRef<CameraRef>(null);
+  // Sichtbarer Ausschnitt, für Gipfelnamen und die Suche nach nahen Treffern
+  const [view, setView] = useState<{ center: LngLat; zoom: number; bounds: [number, number, number, number] } | null>(null);
+  const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [results, setResults] = useState<Place[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [target, setTarget] = useState<Place | null>(null);
   // Tippen auf einen Wegpunkt soll keinen neuen Punkt setzen: kurz warten, ob ein Wegpunkt getroffen wurde
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const markerHit = useRef(0);
@@ -47,12 +76,8 @@ export default function PlanEditor() {
   useEffect(() => {
     if (existing) return;
     (async () => {
-      try {
-        const pos = await Location.getLastKnownPositionAsync();
-        if (pos) return setCenter([pos.coords.longitude, pos.coords.latitude]);
-      } catch {
-        // kein Standort
-      }
+      const pos = await currentPosition();
+      if (pos) return setCenter(pos);
       const t = listTours()[0];
       const first = t?.line ? (JSON.parse(t.line)[0] as LngLat) : null;
       setCenter(first ?? FALLBACK);
@@ -60,6 +85,82 @@ export default function PlanEditor() {
   }, [existing]);
 
   const kind = brouterProfile(getSport(sport)?.icon);
+
+  // Suche: Gipfel sofort aus der eingebauten Liste, Orte etwas verzögert über Photon
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setResults([]);
+      setSearchError(null);
+      setSearching(false);
+      return;
+    }
+    const near = view?.center ?? center;
+    const peaks = offlinePeaks(q, near);
+    setResults(peaks);
+    const ctrl = new AbortController();
+    setSearching(true);
+    const t = setTimeout(async () => {
+      try {
+        const places = await searchPlaces(q, near, ctrl.signal);
+        const seen = new Set(peaks.map((p) => `${p.name}|${p.lat.toFixed(2)}|${p.lon.toFixed(2)}`));
+        setResults([...peaks, ...places.filter((p) => !seen.has(`${p.name}|${p.lat.toFixed(2)}|${p.lon.toFixed(2)}`))]);
+        setSearchError(null);
+      } catch {
+        if (!ctrl.signal.aborted) setSearchError('Orte brauchen Internet. Gipfel werden trotzdem gefunden.');
+      } finally {
+        if (!ctrl.signal.aborted) setSearching(false);
+      }
+    }, 400);
+    return () => {
+      ctrl.abort();
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
+  // Gipfelnamen auf der Karte, sobald weit genug hineingezoomt ist
+  const peakData = useMemo(() => {
+    if (!view || view.zoom < 10.5) return null;
+    const list = peaksInBounds(view.bounds, view.zoom < 12 ? 60 : 200);
+    return {
+      type: 'FeatureCollection' as const,
+      features: list.map((p) => ({
+        type: 'Feature' as const,
+        properties: { label: p.ele != null ? `${p.name}\n${Math.round(p.ele)} m` : p.name },
+        geometry: { type: 'Point' as const, coordinates: [p.lon, p.lat] },
+      })),
+    };
+  }, [view]);
+
+  function pick(p: Place) {
+    Keyboard.dismiss();
+    setSearchOpen(false);
+    setTarget(p);
+    if (p.bbox && (p.bbox[2] - p.bbox[0] > 0.01 || p.bbox[3] - p.bbox[1] > 0.01)) {
+      cameraRef.current?.fitBounds(p.bbox, { padding: FIT, duration: 800 });
+    } else {
+      cameraRef.current?.flyTo({ center: [p.lon, p.lat], zoom: p.peak ? 14 : 15, duration: 800 });
+    }
+  }
+
+  function addTarget() {
+    if (!target) return;
+    markerHit.current = Date.now();
+    if (pending.current) {
+      clearTimeout(pending.current);
+      pending.current = null;
+    }
+    setPoints((list) => [...list, [target.lon, target.lat]]);
+    setDirty(true);
+    setTarget(null);
+  }
+
+  async function locate() {
+    const pos = await currentPosition();
+    if (pos) cameraRef.current?.flyTo({ center: pos, zoom: Math.max(view?.zoom ?? 13, 13), duration: 600 });
+    else Alert.alert('Standort nicht verfügbar', 'Erlaube Summit den Standort in den iPhone-Einstellungen.');
+  }
 
   // Route neu berechnen, sobald sich Punkte, Sportart oder „Wegen folgen“ ändern
   useEffect(() => {
@@ -197,13 +298,50 @@ export default function PlanEditor() {
         }}
       />
       <View style={{ flex: 1 }}>
-        <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} onPress={(e) => addPoint(e.nativeEvent.lngLat as LngLat)}>
+        {existing || center ? (
+        <Map
+          style={StyleSheet.absoluteFill}
+          mapStyle={mapStyle}
+          logo={false}
+          compass
+          compassHiddenFacingNorth={false}
+          compassPosition={{ top: bbox ? 186 : 130, right: 15 }}
+          onRegionDidChange={(e) => {
+            const v = e.nativeEvent;
+            setView({ center: v.center as LngLat, zoom: v.zoom, bounds: v.bounds as [number, number, number, number] });
+          }}
+          onPress={(e) => {
+            if (searchOpen) {
+              Keyboard.dismiss();
+              setSearchOpen(false);
+              return;
+            }
+            addPoint(e.nativeEvent.lngLat as LngLat);
+          }}
+        >
           {existing && bbox ? (
-            <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: 60, bottom: 60, left: 50, right: 70 } }} />
-          ) : center ? (
-            <Camera ref={cameraRef} initialViewState={{ center, zoom: 12 }} />
+            <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: FIT }} />
           ) : (
-            <Camera ref={cameraRef} />
+            <Camera ref={cameraRef} initialViewState={{ center: center ?? FALLBACK, zoom: 13 }} />
+          )}
+          <UserLocation />
+          {peakData && (
+            <GeoJSONSource id="gipfel" data={peakData}>
+              <Layer id="gipfel-punkt" type="circle" paint={{ 'circle-radius': 4, 'circle-color': '#8A5A2B', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5 }} />
+              <Layer
+                id="gipfel-name"
+                type="symbol"
+                layout={{
+                  'text-field': ['get', 'label'],
+                  'text-font': ['Noto Sans Regular'],
+                  'text-size': 12,
+                  'text-offset': [0, 0.6],
+                  'text-anchor': 'top',
+                  'text-optional': true,
+                }}
+                paint={{ 'text-color': '#5A3A1B', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 }}
+              />
+            </GeoJSONSource>
           )}
           {route && (
             <GeoJSONSource id="plan" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: route.line.map((p) => [p[0], p[1]]) } }}>
@@ -223,19 +361,99 @@ export default function PlanEditor() {
               </View>
             </MapMarker>
           ))}
+          {target && (
+            <MapMarker id="ziel" lngLat={[target.lon, target.lat]} anchor="bottom" onPress={addTarget}>
+              <View style={{ alignItems: 'center' }}>
+                <View style={[styles.targetLabel, { backgroundColor: c.surface }, shadow]}>
+                  <Plus size={14} color={c.accent} />
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: c.text }} numberOfLines={1}>
+                    {target.name}
+                  </Text>
+                </View>
+                <MapPin size={30} color="#E8642C" fill="#ffffff" />
+              </View>
+            </MapMarker>
+          )}
         </Map>
-        <MapTypeButton style={{ position: 'absolute', top: 12, right: 12 }} />
+        ) : (
+          <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', gap: 10 }]}>
+            <ActivityIndicator color={c.accent} />
+            <Text style={{ color: c.muted }}>Standort wird bestimmt …</Text>
+          </View>
+        )}
+        <MapTypeButton scope="planen" style={{ position: 'absolute', top: 12, right: 12 }} />
+        <MapRoundButton icon={LocateFixed} label="Mein Standort" style={{ position: 'absolute', top: 68, right: 12 }} onPress={locate} />
         {bbox && (
           <MapRoundButton
             icon={Expand}
             label="Ganze Tour zeigen"
-            style={{ position: 'absolute', top: 68, right: 12 }}
-            onPress={() => cameraRef.current?.fitBounds(bbox, { padding: { top: 60, bottom: 60, left: 50, right: 70 }, duration: 500 })}
+            style={{ position: 'absolute', top: 124, right: 12 }}
+            onPress={() => cameraRef.current?.fitBounds(bbox, { padding: FIT, duration: 500 })}
           />
         )}
-        {points.length === 0 && (
-          <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Tippe auf die Karte, um Start und Ziel zu setzen</Text>
-        )}
+        <View style={styles.searchWrap}>
+          <View style={[styles.searchBox, { backgroundColor: c.surface }, shadow]}>
+            <Search size={18} color={c.muted} />
+            <TextInput
+              value={query}
+              onChangeText={(t) => {
+                setQuery(t);
+                setSearchOpen(true);
+              }}
+              onFocus={() => setSearchOpen(true)}
+              placeholder="Ort oder Gipfel suchen"
+              placeholderTextColor={c.muted}
+              returnKeyType="search"
+              autoCorrect={false}
+              onSubmitEditing={() => results[0] && pick(results[0])}
+              style={{ flex: 1, fontSize: 16, color: c.text, paddingVertical: 0 }}
+            />
+            {searching && <ActivityIndicator size="small" color={c.muted} />}
+            {query.length > 0 && (
+              <Pressable
+                hitSlop={10}
+                accessibilityLabel="Suche löschen"
+                onPress={() => {
+                  setQuery('');
+                  setTarget(null);
+                }}
+              >
+                <X size={18} color={c.muted} />
+              </Pressable>
+            )}
+          </View>
+          {searchOpen && query.trim().length >= 2 && (
+            <View style={[styles.results, { backgroundColor: c.surface }, shadow]}>
+              <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 300 }}>
+                {results.map((r) => (
+                  <Pressable key={r.key} onPress={() => pick(r)} style={[styles.result, { borderBottomColor: c.line }]}>
+                    {r.peak ? <Mountain size={18} color="#8A5A2B" /> : <MapPin size={18} color={c.muted} />}
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={1}>
+                        {r.name}
+                      </Text>
+                      {!!r.detail && (
+                        <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
+                          {r.detail}
+                        </Text>
+                      )}
+                    </View>
+                  </Pressable>
+                ))}
+                {results.length === 0 && !searching && (
+                  <Text style={{ padding: 12, color: c.muted }}>{searchError ?? 'Nichts gefunden'}</Text>
+                )}
+                {results.length > 0 && searchError && <Text style={{ padding: 12, fontSize: 13, color: c.muted }}>{searchError}</Text>}
+              </ScrollView>
+            </View>
+          )}
+          {points.length === 0 && !searchOpen && !target && (
+            <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Tippe auf die Karte, um Start und Ziel zu setzen</Text>
+          )}
+          {target && !searchOpen && (
+            <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Tippe auf das Fähnchen „{target.name}“, um es als Wegpunkt zu setzen</Text>
+          )}
+        </View>
         {busy && (
           <View style={[styles.busy, { backgroundColor: c.surface }, shadow]}>
             <ActivityIndicator color={c.accent} />
@@ -293,7 +511,12 @@ export default function PlanEditor() {
 const styles = StyleSheet.create({
   wp: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
   wpText: { color: '#fff', fontWeight: '800', fontSize: 12 },
-  hint: { position: 'absolute', top: 16, left: 16, right: 70, fontSize: 14, fontWeight: '600', paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.m, overflow: 'hidden' },
-  busy: { position: 'absolute', top: 16, alignSelf: 'center', padding: 10, borderRadius: 20 },
+  searchWrap: { position: 'absolute', top: 12, left: 12, right: 70, gap: 8 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, borderRadius: 23, paddingHorizontal: 14 },
+  results: { borderRadius: radius.m, overflow: 'hidden' },
+  result: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  targetLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 200, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, marginBottom: 2 },
+  hint: { fontSize: 14, fontWeight: '600', paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.m, overflow: 'hidden' },
+  busy: { position: 'absolute', bottom: 16, alignSelf: 'center', padding: 10, borderRadius: 20 },
   panel: { padding: 12, gap: 10, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l },
 });

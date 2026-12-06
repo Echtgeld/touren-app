@@ -8,14 +8,17 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Werte nach links wischen: zweite Seite mit Höhe, Ø-Tempo, tiefster und höchster Punkt
 • Unten stehen immer Bewegungszeit und Gesamtzeit
 • Pause und Weiter jederzeit, „Beenden“ speichert die Tour
-• Ebenen-Knopf auf der Karte: Kartentyp wechseln, z. B. Satellit oder Topografisch
+• Ebenen-Knopf auf der Karte: Kartentyp wechseln, z. B. Satellit oder Topografisch (gilt nur für diese Karte)
+• Kompass auf jeder Karte: zeigt, wo Norden ist. Antippen dreht die Karte wieder nach Norden
 • Pfeil oder Griff am Werte-Bereich: Werte ein- und ausklappen, ganz rechts wischen = kleines Höhenprofil
 • Stecknadel-Knopf: Markierung setzen, z. B. Aussicht oder Einkehr
 • „Auto-Pause“ oben: Du stehst, die Bewegungszeit läuft nicht weiter
 • Einstellungen → Aufzeichnung: Sprachansage, Akku-Sparmodus, Hinweis bei Stillstand, Akku-Warnung
 
 *Planen*
-• Unten auf „Planen“, dann „Neue Tour planen“
+• Unten auf „Planen“, dann „Neue Tour planen“. Die Karte startet an deinem Standort
+• Suchfeld oben: Orte, Hütten und Gipfel finden. Treffer antippen, dann das Fähnchen antippen = Wegpunkt
+• Ab etwa Zoomstufe 11 stehen Gipfelnamen mit Höhe auf der Karte
 • Auf die Karte tippen: Start, weitere Punkte, Ziel. Die App sucht den Weg dazwischen
 • Punkt antippen = entfernen, „Zurück“ nimmt den letzten Punkt weg
 • „Wegen folgen“ aus: gerade Linien, geht auch ohne Netz
@@ -35,10 +38,10 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Die Gipfel stehen bei der Tour und auf ihrer Karte
 • Gipfel aus OpenStreetMap für Deutschland, Österreich, Schweiz und Südtirol, sie liegen in der App (kein Internet nötig)
 
-*Profil*
+*Touren*
 • Oben deine Summen, auch je Sportart, darunter „Meine Touren“
 • Nach Sammlung filtern, z. B. „Lieblingsrunden“
-• Suchen nach Name oder Ort, nach Sportart filtern, sortieren
+• Suchen nach Name oder Ort, nach Sportart filtern, sortieren (auch nach Sternen)
 • „Kartenansicht“: Zahlen zeigen, wie viele Touren dort starten, braune Punkte sind deine Gipfel. Zahl antippen, dann unten die Tour wählen.
 • Heatmap: alle gefahrenen Wege auf einen Blick
 • „Import“: GPX-Dateien, z. B. aus Komoot
@@ -54,14 +57,14 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 1. iPhone per Kabel an den PC, iTunes öffnen
 2. Oben links aufs iPhone-Symbol, links „Dateifreigabe“, dann „Summit“
 3. GPX-Dateien ins rechte Feld ziehen
-4. In der App: Profil → Import → „vom PC übernehmen“
+4. In der App: Touren → Import → „vom PC übernehmen“
 
 *Einstellungen*
 • Profil: Name und Profilbild (Symbol oder eigenes Foto)
 • Sammlungen umbenennen oder löschen
 • Ziele, Darstellung (hell, dunkel, automatisch)
 • Sportarten anlegen, umbenennen, sortieren (Pfeile), entfernen
-• Karten: Kartentyp und Offline-Karten für Gegenden ohne Netz
+• Karten: Standard-Kartentyp und Offline-Karten. Auf einer Karte umgestellt gilt nur dort, Planen startet mit „Standard“ für Gegenden ohne Netz
 • Ortsnamen ein- oder ausschalten
 • Sicherung erstellen und wiederherstellen
 
@@ -69,7 +72,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 Mit der kostenlosen Apple-ID läuft die App 7 Tage. Dann mit Sideloadly neu aufspielen, deine Touren bleiben erhalten.
 
 *Gut zu wissen*
-Alles bleibt auf dem iPhone, es gibt kein Konto und keinen Server. Ab und zu eine Sicherung machen, das Profil erinnert nach 30 Tagen daran.`;
+Alles bleibt auf dem iPhone, es gibt kein Konto und keinen Server. Ab und zu eine Sicherung machen, die App erinnert nach 30 Tagen daran.`;
 
 export type Service = { name: string; what: string; data: string };
 
@@ -83,5 +86,6 @@ export const SERVICES: Service[] = [
   { name: 'OpenTopoMap', what: 'Topografische Karte mit Höhenlinien.', data: 'Lädt nur Kartenkacheln.' },
   { name: 'Esri World Imagery', what: 'Satellitenbilder.', data: 'Lädt nur Kartenkacheln.' },
   { name: 'BRouter (brouter.de)', what: 'Sucht beim Planen den Weg zwischen deinen Punkten (kostenlos).', data: 'Nur die gesetzten Wegpunkte einer Planung.' },
+  { name: 'Photon (photon.komoot.io)', what: 'Findet beim Planen Orte, Hütten und Straßen über das Suchfeld (kostenlos, OpenStreetMap).', data: 'Nur der eingegebene Suchbegriff und die ungefähre Kartenmitte.' },
   { name: 'Apple Kartendienst', what: 'Ortsname am Start einer Tour, abschaltbar.', data: 'Nur der Startpunkt der Tour.' },
 ];

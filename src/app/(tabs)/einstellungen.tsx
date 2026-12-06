@@ -175,7 +175,7 @@ export default function SettingsScreen() {
             }
           }}
         />
-        <Text style={[styles.label, { color: c.text }]}>Summen oben im Profil</Text>
+        <Text style={[styles.label, { color: c.text }]}>Summen oben bei Touren</Text>
         <Segmented
           options={TOTALS}
           value={totalsMode === 'jahr' ? 'Dieses Jahr' : 'Alle Touren'}
@@ -256,6 +256,9 @@ export default function SettingsScreen() {
       </Section>
 
       <Section icon={MapIcon} title="Karten" hint={`Kartentyp: ${mapType.label}. Offline-Karten laden.`}>
+        <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
+          Standard für alle Karten. Stellst du auf einer Karte um, gilt das nur dort. Planen startet immer mit „Standard“.
+        </Text>
         <View style={styles.chips}>
           {MAP_TYPES.map((m) => {
             const on = m.id === mapType.id;
@@ -347,7 +350,7 @@ export default function SettingsScreen() {
               .catch((e) => Alert.alert('Fehler', String(e)))
           }
         />
-        <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>Ist die letzte Sicherung älter als 30 Tage, erinnert dich das Profil daran.</Text>
+        <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>Ist die letzte Sicherung älter als 30 Tage, erinnert dich die App daran.</Text>
         <Button variant="secondary" icon={ArchiveRestore} title="Aus Sicherung wiederherstellen" onPress={onRestore} />
       </Section>
 

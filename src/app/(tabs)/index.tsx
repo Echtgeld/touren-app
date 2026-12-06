@@ -44,7 +44,7 @@ function loadGuide(): Guide | null {
 export default function RecordScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { mapStyle } = useMapType();
+  const { mapStyle } = useMapType('aufzeichnen');
   const [hasPermission, setHasPermission] = useState(false);
   const [sports, setSports] = useState<Sport[]>([]);
   const [sport, setSport] = useState<string | null>(null);
@@ -134,7 +134,7 @@ export default function RecordScreen() {
 
   async function onStart() {
     if (!sport) {
-      Alert.alert('Keine Sportart', 'Lege im Profil zuerst eine Sportart an.');
+      Alert.alert('Keine Sportart', 'Lege in den Einstellungen zuerst eine Sportart an.');
       return;
     }
     const perm = await ensurePermissions();
@@ -209,7 +209,8 @@ export default function RecordScreen() {
         mapStyle={mapStyle}
         logo={false}
         compass
-        compassPosition={{ top: insets.top + 70, left: 16 }}
+        compassHiddenFacingNorth={false}
+        compassPosition={{ top: insets.top + 16 + (1 + (recording ? 1 : 0) + (hasPermission ? 1 : 0)) * 58, right: 19 }}
         onRegionWillChange={(e) => {
           if (e.nativeEvent.userInteraction) setFollow(false);
         }}
@@ -247,7 +248,7 @@ export default function RecordScreen() {
       )}
 
       <View style={[styles.fabs, { top: insets.top + 12 }]}>
-        <MapTypeButton />
+        <MapTypeButton scope="aufzeichnen" />
         {recording && (
           <Pressable style={[styles.fab, { backgroundColor: c.surface }, shadow]} onPress={() => setMarkerSheet(true)}>
             <MapPinPlus size={22} color={c.text} />

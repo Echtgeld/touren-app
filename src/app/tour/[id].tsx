@@ -26,7 +26,7 @@ import { useMapType } from '@/theme/map';
 export default function TourDetail() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { mapStyle } = useMapType();
+  const { mapStyle } = useMapType('tour');
   const { id } = useLocalSearchParams<{ id: string }>();
   const tourId = Number(id);
   const [version, setVersion] = useState(0);
@@ -146,7 +146,7 @@ export default function TourDetail() {
       />
       <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={[styles.mapBox, { backgroundColor: c.surface2 }]}>
-          <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false}>
+          <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 130, right: 15 }}>
             {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
             <RouteLayer shape={shape} />
             {peaks.map((p) => (
@@ -163,7 +163,7 @@ export default function TourDetail() {
               </MapMarker>
             ))}
           </Map>
-          <MapTypeButton style={{ position: 'absolute', top: 12, right: 12 }} />
+          <MapTypeButton scope="tour" style={{ position: 'absolute', top: 12, right: 12 }} />
           {bbox && (
             <MapRoundButton
               icon={Expand}

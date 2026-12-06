@@ -23,6 +23,7 @@ const SORTS = [
   { id: 'distanz', label: 'Distanz' },
   { id: 'dauer', label: 'Zeit' },
   { id: 'aufstieg', label: 'Aufstieg' },
+  { id: 'sterne', label: 'Sterne (beste zuerst)' },
 ];
 
 const MAP_MODES = ['Touren', 'Heatmap'] as const;
@@ -35,7 +36,7 @@ const dateTime = (ms: number) =>
 /** Tourenliste mit Suche/Filter und Kartenansicht (Startpunkte mit Anzahl, wie bei Komoot) */
 export function ToursOverview({ header, onChanged }: { header?: ReactNode; onChanged?: () => void }) {
   const c = useColors();
-  const { mapStyle } = useMapType();
+  const { mapStyle } = useMapType('touren');
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const startsRef = useRef<GeoJSONSourceRef>(null);
@@ -87,6 +88,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       distanz: (a, b) => b.distance - a.distance,
       dauer: (a, b) => b.moving_time - a.moving_time,
       aufstieg: (a, b) => b.ascent - a.ascent,
+      sterne: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.started_at - a.started_at,
     };
     return list.sort(by[sort]);
   }, [tours, query, sportFilter, sort, colFilter]);
@@ -314,7 +316,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
         />
       ) : (
         <View style={{ flex: 1 }}>
-          <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} onPress={onMapPress as never}>
+          <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 130, right: 15 }} onPress={onMapPress as never}>
             <Camera ref={cameraRef} initialViewState={bbox ? { bounds: bbox, padding: FIT_PADDING } : undefined} />
             {heat ? (
               <GeoJSONSource id="tours" data={collection}>
@@ -394,7 +396,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                 }}
               />
             </View>
-            <MapTypeButton />
+            <MapTypeButton scope="touren" />
           </View>
           <MapRoundButton icon={Expand} label="Alle Touren zeigen" style={styles.fitBtn} onPress={() => { setPicked([]); showAll(); }} />
           {!heat && pickedTours.length > 0 && (

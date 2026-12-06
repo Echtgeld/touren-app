@@ -92,3 +92,54 @@ export function findPeaks(points: TrackPoint[]): PeakVisit[] {
   }
   return out.sort((a, b) => a.t - b.t);
 }
+
+/** Gipfel im Kartenausschnitt [West, Süd, Ost, Nord], höchste zuerst, höchstens max Stück */
+export function peaksInBounds(b: [number, number, number, number], max = 150): Peak[] {
+  let list: RawPeak[];
+  try {
+    list = allPeaks();
+  } catch {
+    return [];
+  }
+  const out: Peak[] = [];
+  for (let i = lowerBound(list, b[1]); i < list.length && list[i][1] <= b[3]; i++) {
+    const [id, lat, lon, ele, name] = list[i];
+    if (lon < b[0] || lon > b[2] || !name) continue;
+    out.push({ id, lat, lon, ele, name });
+  }
+  out.sort((a, b2) => (b2.ele ?? 0) - (a.ele ?? 0));
+  return out.slice(0, max);
+}
+
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/ß/g, 'ss');
+
+/** Gipfel nach Namen suchen (ohne Internet). Treffer am Wortanfang und in der Nähe zuerst. */
+export function searchPeaks(q: string, near: [number, number] | null, max = 8): Peak[] {
+  const needle = norm(q.trim());
+  if (needle.length < 2) return [];
+  let list: RawPeak[];
+  try {
+    list = allPeaks();
+  } catch {
+    return [];
+  }
+  const hits: { p: Peak; score: number }[] = [];
+  for (const [id, lat, lon, ele, name] of list) {
+    if (!name) continue;
+    const n = norm(name);
+    const at = n.indexOf(needle);
+    if (at < 0) continue;
+    const dist = near ? Math.hypot((lon - near[0]) * Math.cos((lat * Math.PI) / 180), lat - near[1]) : 0;
+    const score = (at === 0 ? 0 : 1000) + (n === needle ? -500 : 0) + dist * 50;
+    hits.push({ p: { id, lat, lon, ele, name }, score });
+  }
+  return hits
+    .sort((a, b) => a.score - b.score)
+    .slice(0, max)
+    .map((h) => h.p);
+}

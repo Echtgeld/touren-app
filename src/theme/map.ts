@@ -55,19 +55,46 @@ export type MapTypeId = (typeof MAP_TYPES)[number]['id'];
 const listeners = new Set<() => void>();
 let current: MapTypeId = (getSetting('mapType') as MapTypeId | null) ?? 'standard';
 
+/** Karten, die ihren eigenen Kartentyp merken. Eine Umstellung dort ändert nur diese Karte. */
+export type MapScope = 'aufzeichnen' | 'touren' | 'tour' | 'planen' | 'verlauf';
+/** Startwert einer Karte, solange dort nichts umgestellt wurde (sonst der Standard aus den Einstellungen) */
+const SCOPE_DEFAULT: Partial<Record<MapScope, MapTypeId>> = { planen: 'standard' };
+const scoped = new Map<MapScope, MapTypeId | null>();
+
+function scopeValue(scope: MapScope): MapTypeId {
+  if (!scoped.has(scope)) scoped.set(scope, (getSetting(`mapType:${scope}`) as MapTypeId | null) || null);
+  return scoped.get(scope) ?? SCOPE_DEFAULT[scope] ?? current;
+}
+
 function subscribe(fn: () => void) {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
 
-/** Gewählter Kartentyp, für alle Karten der App gleich und gespeichert. */
-export function useMapType() {
-  const id = useSyncExternalStore(subscribe, () => current);
-  const set = useCallback((next: MapTypeId) => {
-    current = next;
-    setSetting('mapType', next);
-    listeners.forEach((l) => l());
-  }, []);
+/**
+ * Kartentyp. Ohne scope: der Standard aus den Einstellungen (gespeichert).
+ * Mit scope: der Typ dieser einen Karte; umstellen wirkt nur dort.
+ */
+export function useMapType(scope?: MapScope) {
+  const id = useSyncExternalStore(subscribe, () => (scope ? scopeValue(scope) : current));
+  const set = useCallback(
+    (next: MapTypeId) => {
+      if (scope) {
+        scoped.set(scope, next);
+        setSetting(`mapType:${scope}`, next);
+      } else {
+        current = next;
+        setSetting('mapType', next);
+        // Neuer Standard aus den Einstellungen gilt wieder für alle Karten (Planen behält seinen eigenen)
+        for (const sc of ['aufzeichnen', 'touren', 'tour', 'verlauf'] as MapScope[]) {
+          scoped.set(sc, null);
+          setSetting(`mapType:${sc}`, '');
+        }
+      }
+      listeners.forEach((l) => l());
+    },
+    [scope],
+  );
   const type = MAP_TYPES.find((m) => m.id === id) ?? MAP_TYPES[0];
   return { mapType: type, mapStyle: type.style as string | StyleSpecification, setMapType: set };
 }

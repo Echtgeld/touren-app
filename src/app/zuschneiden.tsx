@@ -19,7 +19,7 @@ const MODES = ['Anfang', 'Ende'] as const;
 export default function TrimScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { mapStyle } = useMapType();
+  const { mapStyle } = useMapType('tour');
   const { id } = useLocalSearchParams<{ id: string }>();
   const tourId = Number(id);
   const tour = useMemo(() => getTour(tourId), [tourId]);
@@ -66,7 +66,7 @@ export default function TrimScreen() {
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Stack.Screen options={{ headerShown: true, title: 'Zuschneiden' }} />
       <View style={{ flex: 1 }}>
-        <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false}>
+        <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 12, right: 15 }}>
           {bbox && <Camera initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
           <GeoJSONSource id="cutA" data={lines.cutA}>
             <Layer id="cutA-line" type="line" paint={{ 'line-color': '#888888', 'line-width': 4, 'line-dasharray': [1, 1] }} />

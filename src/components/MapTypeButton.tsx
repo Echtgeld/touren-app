@@ -4,13 +4,13 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { radius, shadow, useColors } from '@/theme/colors';
-import { MAP_TYPES, useMapType } from '@/theme/map';
+import { MAP_TYPES, type MapScope, useMapType } from '@/theme/map';
 
 /** Runder Knopf auf der Karte, öffnet die Auswahl des Kartentyps */
-export function MapTypeButton({ style }: { style?: object }) {
+export function MapTypeButton({ style, scope }: { style?: object; scope: MapScope }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { mapType, setMapType } = useMapType();
+  const { mapType, setMapType } = useMapType(scope);
   const [open, setOpen] = useState(false);
 
   return (
