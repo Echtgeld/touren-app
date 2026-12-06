@@ -21,6 +21,7 @@ import { fillMissingPlaces } from '@/lib/places';
 import { ensurePermissions, pauseRecording, restoreRecording, resumeRecording, startRecording, stopRecording } from '@/lib/recorder';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
+import { getDefault } from '@/lib/defaults';
 
 type Value = { label: string; parts: Parts };
 type Guide = { id: number; name: string; line: [number, number][] };
@@ -94,7 +95,9 @@ export default function RecordScreen() {
       setSports(list);
       setSport((prev) => {
         if (prev && list.some((s) => s.id === prev)) return prev;
-        const last = getLastSport();
+        // Voreinstellung: zuletzt benutzte Sportart oder eine feste (Einstellungen → Voreinstellungen)
+        const pref = getDefault('recordStartSport');
+        const last = pref === 'zuletzt' ? getLastSport() : pref;
         return list.find((s) => s.id === last)?.id ?? list[0]?.id ?? null;
       });
       // Vorlage zum Nachfahren (aus der Tourdetail-Seite gesetzt)

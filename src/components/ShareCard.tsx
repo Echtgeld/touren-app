@@ -38,7 +38,6 @@ export function ShareCard({
   const c = useColors();
   const hasEle = profile.some((p) => p.ele != null);
   const hasSpeed = profile.some((p) => p.speed != null);
-  const shownPeaks = peaks.slice(0, 8);
   return (
     <View ref={ref} collapsable={false} style={{ width: W, backgroundColor: c.bg }}>
       <View style={{ width: W, height: 280, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
@@ -82,7 +81,7 @@ export function ShareCard({
         {peaks.length > 0 && (
           <Card style={{ gap: 8 }}>
             <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>{peaks.length === 1 ? '1 Gipfel' : `${peaks.length} Gipfel`}</Text>
-            {shownPeaks.map((p) => (
+            {peaks.map((p) => (
               <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#8A5A2B', alignItems: 'center', justifyContent: 'center' }}>
                   <Mountain size={14} color="#fff" />
@@ -91,9 +90,6 @@ export function ShareCard({
                 {p.ele != null && <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }}>{meters(p.ele)}</Text>}
               </View>
             ))}
-            {peaks.length > shownPeaks.length && (
-              <Text style={{ fontSize: 13, color: c.muted }}>und {peaks.length - shownPeaks.length} weitere</Text>
-            )}
           </Card>
         )}
 

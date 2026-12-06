@@ -1,10 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Mountain, Target, Trophy } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Card, SectionTitle } from '@/components/ui';
 import { OptionSheet } from '@/components/OptionSheet';
+import { defaultsVersion, getDefault } from '@/lib/defaults';
 import { Section } from '@/components/Section';
 import { type Bar, BarChart } from '@/components/BarChart';
 import { getSetting, listPeakVisits, listSports, listTours, type PeakVisitRow, type Sport, type Tour } from '@/lib/db';
@@ -106,15 +107,22 @@ function records(tours: Tour[]): Record_[] {
   return out;
 }
 
+const asPeriod = (v: string): Period => ((PERIODS as readonly string[]).includes(v) ? (v as Period) : 'Jahr');
+const asMetric = (v: string): Metric => ((METRICS as readonly string[]).includes(v) ? (v as Metric) : 'Zeit');
+const asMode = (v: string): ChartMode => ((CHART_MODES as readonly string[]).includes(v) ? (v as ChartMode) : 'Monate');
+
 export default function StatsScreen() {
   const c = useColors();
-  const [period, setPeriod] = useState<Period>('Jahr');
+  const [period, setPeriod] = useState<Period>(() => asPeriod(getDefault('statsPeriod')));
   const [offset, setOffset] = useState(0);
-  const [filter, setFilter] = useState<string>('alle');
-  const [metric, setMetric] = useState<Metric>('Zeit');
-  const [chartMode, setChartMode] = useState<ChartMode>('Monate');
+  const [filter, setFilter] = useState<string>(() => getDefault('statsSport'));
+  const [metric, setMetric] = useState<Metric>(() => asMetric(getDefault('statsMetric')));
+  const [chartMode, setChartMode] = useState<ChartMode>(() => asMode(getDefault('statsMode')));
+  const [recSport, setRecSport] = useState<string>(() => getDefault('recordSport'));
   const [sel, setSel] = useState<number | null>(null);
-  const [sheet, setSheet] = useState<null | 'sport' | 'period' | 'metric' | 'mode'>(null);
+  const [sheet, setSheet] = useState<null | 'sport' | 'period' | 'metric' | 'mode' | 'rec'>(null);
+  // Geänderte Voreinstellungen (Einstellungen → Voreinstellungen) übernehmen
+  const defVer = useRef(defaultsVersion());
   const [allTours, setAllTours] = useState<Tour[]>([]);
   const [allVisits, setAllVisits] = useState<PeakVisitRow[]>([]);
   const [sports, setSports] = useState<Sport[]>([]);
@@ -129,6 +137,15 @@ export default function StatsScreen() {
       setSports(listSports());
       setAllVisits(listPeakVisits());
       setGoals({ year: Number(getSetting('goalYear')) || 0, week: Number(getSetting('goalWeek')) || 0 });
+      if (defVer.current !== defaultsVersion()) {
+        defVer.current = defaultsVersion();
+        setPeriod(asPeriod(getDefault('statsPeriod')));
+        setOffset(0);
+        setFilter(getDefault('statsSport'));
+        setMetric(asMetric(getDefault('statsMetric')));
+        setChartMode(asMode(getDefault('statsMode')));
+        setRecSport(getDefault('recordSport'));
+      }
     }, []),
   );
   // Auswahl im Diagramm aufheben, wenn sich Zeitraum, Sportart oder Einteilung ändern
@@ -223,7 +240,12 @@ export default function StatsScreen() {
   }, [inPeriod]);
 
   const peaks = useMemo(() => summarizePeaks(periodVisits), [periodVisits]);
-  const recs = useMemo(() => records(inPeriod), [inPeriod]);
+  // Rekorde: eigene Sportart-Auswahl, unabhängig von der Auswahl oben (nur der Zeitraum gilt)
+  const recs = useMemo(
+    () => records(allTours.filter((t) => inRange(t.started_at, range) && (recSport === 'alle' || t.sport === recSport))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allTours, range, recSport],
+  );
 
   const calendar = useMemo(() => {
     const y = month.getFullYear();
@@ -366,9 +388,20 @@ export default function StatsScreen() {
         )}
       </Card>
 
-      {recs.length > 0 && (
+      {allTours.length > 0 && (
         <Card style={{ gap: 4 }}>
-          <SectionTitle icon={Trophy}>Persönliche Rekorde</SectionTitle>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <SectionTitle icon={Trophy}>Persönliche Rekorde</SectionTitle>
+            </View>
+            <Pressable onPress={() => setSheet('rec')} style={[styles.recChip, { backgroundColor: c.surface2 }]}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: c.text }} numberOfLines={1} allowFontScaling={false}>
+                {recSport === 'alle' ? 'Alle Sportarten' : sportName(recSport)}
+              </Text>
+              <ChevronDown size={16} color={c.text} />
+            </Pressable>
+          </View>
+          {recs.length === 0 && <Text style={{ fontSize: 14, color: c.muted, paddingVertical: 6 }}>Keine Touren dieser Sportart im Zeitraum.</Text>}
           {recs.map((r) => (
             <Pressable key={r.label} style={[styles.row, { borderBottomColor: c.line }]} onPress={() => router.push(`/tour/${r.tour.id}`)}>
               <View style={{ flex: 1 }}>
@@ -449,6 +482,14 @@ export default function StatsScreen() {
         }}
         onClose={() => setSheet(null)}
       />
+      <OptionSheet
+        visible={sheet === 'rec'}
+        title="Rekorde für"
+        value={recSport}
+        options={[{ id: 'alle', label: 'Alle Sportarten' }, ...sports.map((sp) => ({ id: sp.id, label: sp.name }))]}
+        onSelect={setRecSport}
+        onClose={() => setSheet(null)}
+      />
       <OptionSheet visible={sheet === 'metric'} title="Diagramm zeigt" value={metric} options={METRICS.map((m) => ({ id: m, label: m }))} onSelect={(id) => setMetric(id as Metric)} onClose={() => setSheet(null)} />
       <OptionSheet visible={sheet === 'mode'} title="Einteilung" value={chartMode} options={modes.map((m) => ({ id: m, label: m }))} onSelect={(id) => setChartMode(id as ChartMode)} onClose={() => setSheet(null)} />
     </ScrollView>
@@ -512,5 +553,6 @@ const styles = StyleSheet.create({
   track: { height: 10, borderRadius: 5, overflow: 'hidden' },
   fill: { height: 10, borderRadius: 5 },
   mark: { position: 'absolute', top: 0, width: 2, height: 10 },
+  recChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, maxWidth: 180 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
 });

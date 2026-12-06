@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { type GestureResponderEvent, type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
@@ -24,17 +24,32 @@ type Props = {
   bands?: (string | null)[];
   /** zweite, graue Kurve im Hintergrund (z. B. Höhe hinter der Geschwindigkeit), eigener Maßstab */
   background?: (number | null)[];
+  /** Gezoomter Ausschnitt [von, bis] in Metern; ohne = ganze Strecke */
+  xRange?: [number, number] | null;
+  /** Mit zwei Fingern zoomen: liefert den neuen Ausschnitt (null = ganze Strecke) */
+  onZoom?: (range: [number, number] | null) => void;
+  /** Zoomen beendet (Finger losgelassen) */
+  onZoomEnd?: () => void;
 };
 
 const PAD = { left: 50, right: 12, top: 12, bottom: 24 };
 
-export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background, bands }: Props) {
+export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background, bands, xRange, onZoom, onZoomEnd }: Props) {
   const colors = useColors();
   const [w, setW] = useState(0);
+  // Zwei-Finger-Zoom: Abstand und Ausschnitt beim Aufsetzen
+  const pinch = useRef<{ span: number; center: number; x0: number; x1: number } | null>(null);
   const H = height;
-  const valid = data
+  const fullMax = data[data.length - 1]?.x || 1;
+  const x0 = xRange ? Math.max(0, xRange[0]) : 0;
+  const x1 = xRange ? Math.min(fullMax, xRange[1]) : fullMax;
+  const all = data
     .map((p, i) => ({ x: p.x, y: p.y, i }))
     .filter((p): p is { x: number; y: number; i: number } => p.y != null && Number.isFinite(p.y));
+  // Im Ausschnitt nur die sichtbaren Punkte (plus je einen Nachbarn, damit die Linie bis zum Rand geht)
+  const valid = xRange
+    ? all.filter((p, k) => (p.x >= x0 && p.x <= x1) || (all[k + 1] && all[k + 1].x >= x0 && p.x < x0) || (all[k - 1] && all[k - 1].x <= x1 && p.x > x1))
+    : all;
 
   const onLayout = (e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width);
 
@@ -42,9 +57,11 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
     return <Text style={[styles.empty, { color: colors.muted }]}>Noch nicht genug Daten</Text>;
   }
 
-  const maxX = data[data.length - 1].x || 1;
-  let minY = Math.min(...valid.map((p) => p.y));
-  let maxY = Math.max(...valid.map((p) => p.y));
+  const spanX = Math.max(1, x1 - x0);
+  const inView = valid.filter((p) => p.x >= x0 && p.x <= x1);
+  const yList = (inView.length > 1 ? inView : valid).map((p) => p.y);
+  let minY = Math.min(...yList);
+  let maxY = Math.max(...yList);
   if (maxY - minY < minRange) {
     const mid = (maxY + minY) / 2;
     minY = mid - minRange / 2;
@@ -53,7 +70,8 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
   if (unit === 'km/h') minY = 0;
   const iw = Math.max(1, w - PAD.left - PAD.right);
   const ih = H - PAD.top - PAD.bottom;
-  const sx = (x: number) => PAD.left + (x / maxX) * iw;
+  // Punkte knapp außerhalb des Ausschnitts an den Rand setzen, damit nichts über die Achse ragt
+  const sx = (x: number) => PAD.left + Math.min(1, Math.max(0, (x - x0) / spanX)) * iw;
   const sy = (y: number) => PAD.top + (1 - (y - minY) / (maxY - minY)) * ih;
 
   // Auf höchstens ~300 Punkte ausdünnen
@@ -67,7 +85,7 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
 
   // Index des Punktes, der der angetippten x-Position am nächsten liegt
   function indexAt(px: number) {
-    const target = ((Math.min(Math.max(px, PAD.left), PAD.left + iw) - PAD.left) / iw) * maxX;
+    const target = x0 + ((Math.min(Math.max(px, PAD.left), PAD.left + iw) - PAD.left) / iw) * spanX;
     let lo = 0;
     let hi = valid.length - 1;
     while (hi - lo > 1) {
@@ -119,20 +137,55 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
     flush();
   }
 
-  const move = (e: GestureResponderEvent) => onCursor?.(indexAt(e.nativeEvent.locationX));
+  const xAt = (px: number) => x0 + ((Math.min(Math.max(px, PAD.left), PAD.left + iw) - PAD.left) / iw) * spanX;
 
-  const cur = cursor != null ? data[cursor] : null;
+  const move = (e: GestureResponderEvent) => {
+    const t = e.nativeEvent.touches;
+    if (onZoom && t && t.length >= 2) {
+      const a = t[0].locationX;
+      const b = t[1].locationX;
+      const span = Math.max(20, Math.abs(a - b));
+      if (!pinch.current) {
+        pinch.current = { span, center: xAt((a + b) / 2), x0, x1 };
+        return;
+      }
+      const st = pinch.current;
+      const width = Math.min(fullMax, Math.max(Math.min(200, fullMax), ((st.x1 - st.x0) * st.span) / span));
+      if (width >= fullMax * 0.98) return onZoom(null);
+      // Die Stelle zwischen den Fingern bleibt unter den Fingern (so geht auch Verschieben mit zwei Fingern)
+      const f = Math.min(1, Math.max(0, ((a + b) / 2 - PAD.left) / iw));
+      let from = st.center - f * width;
+      from = Math.max(0, Math.min(fullMax - width, from));
+      onZoom([from, from + width]);
+      return;
+    }
+    if (pinch.current) return; // nach dem Zoomen nicht gleich den Cursor springen lassen
+    onCursor?.(indexAt(e.nativeEvent.locationX));
+  };
+
+  const curRaw = cursor != null ? data[cursor] : null;
+  const cur = curRaw && curRaw.x >= x0 && curRaw.x <= x1 ? curRaw : null;
 
   return (
     <View
       onLayout={onLayout}
       style={{ height: H }}
-      onStartShouldSetResponder={() => !!(onCursor || onTap)}
-      onMoveShouldSetResponder={() => !!onCursor}
-      onResponderTerminationRequest={() => !onCursor}
-      onResponderGrant={move}
+      onStartShouldSetResponder={() => !!(onCursor || onTap || onZoom)}
+      onMoveShouldSetResponder={() => !!(onCursor || onZoom)}
+      onResponderTerminationRequest={() => !onCursor && !onZoom}
+      onResponderGrant={(e) => {
+        pinch.current = null;
+        move(e);
+      }}
       onResponderMove={move}
-      onResponderRelease={(e) => onTap?.(indexAt(e.nativeEvent.locationX))}
+      onResponderRelease={(e) => {
+        if (pinch.current) {
+          pinch.current = null;
+          onZoomEnd?.();
+          return;
+        }
+        onTap?.(indexAt(e.nativeEvent.locationX));
+      }}
     >
       {w > 0 && (
         <Svg width={w} height={H} pointerEvents="none">
@@ -162,7 +215,7 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
               fill={colors.muted}
               textAnchor={k === 0 ? 'start' : k === ticksX.length - 1 ? 'end' : 'middle'}
             >
-              {`${((f * maxX) / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km`}
+              {`${((x0 + f * spanX) / 1000).toLocaleString('de-DE', { maximumFractionDigits: xRange ? 2 : 1 })} km`}
             </SvgText>
           ))}
           {cur && (

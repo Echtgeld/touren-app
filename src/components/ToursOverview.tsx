@@ -16,15 +16,9 @@ import { fillMissingPlaces } from '@/lib/places';
 import { iconFor } from '@/lib/sports';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
+import { defaultsVersion, getDefault, TOUR_SORTS } from '@/lib/defaults';
 
-const SORTS = [
-  { id: 'neu', label: 'Datum (neueste zuerst)' },
-  { id: 'alt', label: 'Datum (älteste zuerst)' },
-  { id: 'distanz', label: 'Distanz' },
-  { id: 'dauer', label: 'Zeit' },
-  { id: 'aufstieg', label: 'Aufstieg' },
-  { id: 'sterne', label: 'Sterne (beste zuerst)' },
-];
+const SORTS = TOUR_SORTS;
 
 const MAP_MODES = ['Touren', 'Heatmap'] as const;
 
@@ -47,12 +41,23 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
   const [sports, setSports] = useState<Sport[]>([]);
   const [query, setQuery] = useState('');
   const [sportFilter, setSportFilter] = useState('alle');
-  const [sort, setSort] = useState('neu');
+  const [sort, setSort] = useState(() => getDefault('toursSort'));
   const [sheet, setSheet] = useState<'sport' | 'sort' | 'col' | null>(null);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [colFilter, setColFilter] = useState('alle');
-  const [view, setView] = useState<'liste' | 'karte'>('liste');
-  const [mapMode, setMapMode] = useState<(typeof MAP_MODES)[number]>('Touren');
+  const [view, setView] = useState<'liste' | 'karte'>(() => (getDefault('toursView') === 'karte' ? 'karte' : 'liste'));
+  const [mapMode, setMapMode] = useState<(typeof MAP_MODES)[number]>(() => (getDefault('toursMapMode') === 'Heatmap' ? 'Heatmap' : 'Touren'));
+  // Geänderte Voreinstellungen übernehmen, wenn die Seite wieder sichtbar wird
+  const defVer = useRef(defaultsVersion());
+  useFocusEffect(
+    useCallback(() => {
+      if (defVer.current === defaultsVersion()) return;
+      defVer.current = defaultsVersion();
+      setSort(getDefault('toursSort'));
+      setView(getDefault('toursView') === 'karte' ? 'karte' : 'liste');
+      setMapMode(getDefault('toursMapMode') === 'Heatmap' ? 'Heatmap' : 'Touren');
+    }, []),
+  );
   const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
 
   const reload = useCallback(() => {

@@ -39,7 +39,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Pfeile neben der Überschrift: früherer Zeitraum, gilt für die ganze Seite
 • Touren, Zeit, Distanz und Aufstieg, mit Prozent gegen den Zeitraum davor
 • Diagramm: Zeit, Distanz, Aufstieg oder Gipfel, nach Wochen oder Monaten
-• Darunter Gipfel, „Nach Sportart“ und persönliche Rekorde
+• Darunter Gipfel, „Nach Sportart“ und persönliche Rekorde (eigene Sportart-Auswahl, Vorgabe in den Einstellungen)
 • Ganz unten Ziele und der Kalender zum Aufklappen
 
 *Gipfel sammeln*
@@ -60,6 +60,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Oben Zeit, Distanz, Ø-Tempo und Aufstieg
 • Darunter Gipfel, Höhenprofil (steile Stücke gelb, orange, rot), Tempo, Fotos
 • Ins Diagramm tippen: Werte an der Stelle. Auf die Überschrift tippen: große Karte mit Cursor
+• In der großen Karte: mit zwei Fingern im Diagramm zoomen, der Bereich wird auf der Karte lila markiert. „Ganze Tour“ zoomt zurück
 • Drei Punkte oben rechts: Bearbeiten (Name, Sportart, Sammlungen, Sterne, Notiz), Nachfahren, GPX teilen, Übersicht als Bild teilen (ganze Übersicht für WhatsApp), Zuschneiden, Löschen
 • „Fotos suchen“: zeigt deine Fotos von unterwegs, auch auf der Karte
 
@@ -76,6 +77,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Sportarten anlegen, umbenennen, sortieren (Pfeile), entfernen
 • Karten: Standard-Kartentyp und Offline-Karten. Auf einer Karte umgestellt gilt nur dort, Planen startet mit „Standard“ für Gegenden ohne Netz
 • Ortsnamen ein- oder ausschalten
+• Voreinstellungen: womit Statistik (Sportart, Zeitraum, Diagramm, Rekorde), Touren (Ansicht, Sortierung), Aufzeichnen und Planen starten
 • Sicherung erstellen und wiederherstellen
 
 *Alle 7 Tage neu installieren*

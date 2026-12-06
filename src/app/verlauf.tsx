@@ -1,7 +1,7 @@
-import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ZoomOut } from 'lucide-react-native';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -33,6 +33,31 @@ export default function ProfileView() {
   const [kindIdx, setKindIdx] = useState(Math.max(0, PROFILE_KINDS.findIndex((k) => k.id === params.art)));
   const [cursor, setCursor] = useState<number | null>(params.i != null ? Number(params.i) : null);
   const [pick, setPick] = useState(false);
+  // Gezoomter Bereich im Diagramm (Meter von–bis), wird auf der Karte farbig markiert
+  const [range, setRange] = useState<[number, number] | null>(null);
+  const cameraRef = useRef<CameraRef>(null);
+  const PADDING = { top: insets.top + 70, bottom: 380, left: 40, right: 40 };
+
+  const rangePts = useMemo(() => (range ? profile.filter((q) => q.d >= range[0] && q.d <= range[1]) : []), [range, profile]);
+  const rangeShape = useMemo<GeoJSON.Feature | null>(
+    () =>
+      rangePts.length > 1
+        ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: rangePts.map((q) => [q.lon, q.lat]) } }
+        : null,
+    [rangePts],
+  );
+
+  function fitRange() {
+    if (rangePts.length < 2) {
+      if (bbox) cameraRef.current?.fitBounds(bbox, { padding: PADDING, duration: 500 });
+      return;
+    }
+    let w = Infinity, so = Infinity, e = -Infinity, n = -Infinity;
+    for (const q of rangePts) {
+      w = Math.min(w, q.lon); e = Math.max(e, q.lon); so = Math.min(so, q.lat); n = Math.max(n, q.lat);
+    }
+    cameraRef.current?.fitBounds([w, so, e, n], { padding: PADDING, duration: 500 });
+  }
   const kind = PROFILE_KINDS[kindIdx];
   const color = kind.id === 'hoehe' ? c.accent : c.route;
 
@@ -73,8 +98,14 @@ export default function ProfileView() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: insets.top + 66, right: 19 }}>
-        {bbox && <Camera initialViewState={{ bounds: bbox, padding: { top: insets.top + 70, bottom: 360, left: 40, right: 40 } }} />}
+        {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: insets.top + 70, bottom: 360, left: 40, right: 40 } }} />}
         <RouteLayer shape={shape} />
+        {rangeShape && (
+          <GeoJSONSource id="bereich" data={rangeShape}>
+            <Layer id="bereich-rand" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 10 }} />
+            <Layer id="bereich-linie" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ZOOM_COLOR, 'line-width': 6 }} />
+          </GeoJSONSource>
+        )}
         {marker && (
           <GeoJSONSource id="cursor" data={marker}>
             <Layer id="cursor-dot" type="circle" paint={{ 'circle-radius': 9, 'circle-color': color, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 }} />
@@ -117,10 +148,33 @@ export default function ProfileView() {
           bands={kind.id === 'hoehe' ? grades : undefined}
           cursor={cursor}
           onCursor={setCursor}
+          xRange={range}
+          onZoom={setRange}
+          onZoomEnd={fitRange}
         />
-        <Text style={{ fontSize: 13, color: c.muted, textAlign: 'center' }}>
-          {p ? 'Finger über das Diagramm ziehen' : 'Tippe ins Diagramm, um die Stelle auf der Karte zu sehen'}
-        </Text>
+        {range ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ width: 14, height: 6, borderRadius: 3, backgroundColor: ZOOM_COLOR }} />
+            <Text style={{ flex: 1, fontSize: 13, color: c.text }}>
+              Bereich {km(range[0])} – {km(range[1])}: {km(range[1] - range[0])}
+              {rangeClimb(rangePts)}
+            </Text>
+            <Pressable
+              onPress={() => {
+                setRange(null);
+                if (bbox) cameraRef.current?.fitBounds(bbox, { padding: PADDING, duration: 500 });
+              }}
+              style={[styles.reset, { backgroundColor: c.surface2 }]}
+            >
+              <ZoomOut size={16} color={c.text} />
+              <Text style={{ fontSize: 13, fontWeight: '600', color: c.text }}>Ganze Tour</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Text style={{ fontSize: 13, color: c.muted, textAlign: 'center' }}>
+            {p ? 'Finger über das Diagramm ziehen, mit zwei Fingern zoomen' : 'Tippe ins Diagramm für die Stelle auf der Karte, mit zwei Fingern zoomen'}
+          </Text>
+        )}
       </View>
 
       <OptionSheet
@@ -135,6 +189,23 @@ export default function ProfileView() {
   );
 }
 
+/** Farbe des gezoomten Bereichs auf der Karte */
+const ZOOM_COLOR = '#7048E8';
+
+/** Auf- und Abstieg im gezoomten Bereich (grob, ab 3 m Änderung) */
+function rangeClimb(pts: { ele: number | null }[]) {
+  let up = 0;
+  let down = 0;
+  let ref: number | null = null;
+  for (const q of pts) {
+    if (q.ele == null) continue;
+    if (ref == null) ref = q.ele;
+    else if (q.ele - ref >= 3) { up += q.ele - ref; ref = q.ele; }
+    else if (ref - q.ele >= 3) { down += ref - q.ele; ref = q.ele; }
+  }
+  return up || down ? `, ↗ ${Math.round(up)} m ↘ ${Math.round(down)} m` : '';
+}
+
 function fmtGrade(g: number | null) {
   return g == null ? '–' : `${g.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 }
@@ -144,5 +215,6 @@ const styles = StyleSheet.create({
   panel: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, padding: 16, gap: 14 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   select: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill },
+  reset: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill },
   arrow: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });

@@ -19,6 +19,7 @@ import { offlinePeaks, type Place, searchPlaces } from '@/lib/placeSearch';
 import { brouterProfile, brouterRoute, type LngLat, type RouteResult, routeFromLine, type RoutePoint, straightRoute } from '@/lib/routing';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
+import { getDefault } from '@/lib/defaults';
 
 const FALLBACK: LngLat = [10.3, 47.55];
 const FIT = { top: 80, bottom: 60, left: 50, right: 70 };
@@ -71,9 +72,14 @@ export default function PlanEditor() {
   const sports = useMemo(() => listSports(), []);
   const [planId, setPlanId] = useState<number | null>(existing?.id ?? null);
   const [name, setName] = useState(existing?.name ?? '');
-  const [sport, setSport] = useState<string>(existing?.sport ?? getLastSport() ?? sports[0]?.id ?? 'wandern');
+  const [sport, setSport] = useState<string>(() => {
+    if (existing) return existing.sport;
+    const pref = getDefault('planSport');
+    const id = pref === 'zuletzt' ? getLastSport() : pref;
+    return sports.find((x) => x.id === id)?.id ?? sports[0]?.id ?? 'wandern';
+  });
   const [points, setPoints] = useState<LngLat[]>(existing ? JSON.parse(existing.waypoints) : []);
-  const [follow, setFollow] = useState(existing ? existing.routed === 1 : true);
+  const [follow, setFollow] = useState(existing ? existing.routed === 1 : getDefault('planFollow') !== 'aus');
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

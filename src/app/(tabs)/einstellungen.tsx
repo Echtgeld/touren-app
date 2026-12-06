@@ -5,6 +5,7 @@ import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, T
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, AVATARS } from '@/components/Avatar';
+import { DefaultsSection } from '@/components/DefaultsSection';
 import { Section } from '@/components/Section';
 import { Button, Segmented } from '@/components/ui';
 import { daysSinceBackup, exportBackup, importBackup } from '@/lib/backup';
@@ -271,6 +272,8 @@ export default function SettingsScreen() {
         </View>
         <Button variant="secondary" icon={HardDriveDownload} title="Offline-Karten verwalten" onPress={() => router.push('/offline')} />
       </Section>
+
+      <DefaultsSection sports={sports} />
 
       <Section icon={Route} title="Aufzeichnung" hint="Sprachansage, Akku-Sparmodus, Hinweise.">
         <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>Sprachansage</Text>
