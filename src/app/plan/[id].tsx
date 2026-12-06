@@ -7,6 +7,7 @@ import { ActivityIndicator, Alert, Keyboard, Pressable, ScrollView, StyleSheet, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
+import { GradeLegend } from '@/components/GradeLegend';
 import { ProfileChart } from '@/components/ProfileChart';
 import { SportPicker } from '@/components/SportPicker';
 import { Button, ValueGrid } from '@/components/ui';
@@ -681,6 +682,7 @@ export default function PlanEditor() {
         {profile.filter((p) => p.y != null).length > 1 && (
           <ProfileChart data={profile} unit="m" color={c.accent} height={80} bands={grades} cursor={cursor} onCursor={setCursor} label={(i) => `${km(profile[i].x)} · ${profile[i].y != null ? meters(profile[i].y!) : '–'}`} />
         )}
+        {profile.filter((p) => p.y != null).length > 1 && <GradeLegend size={12} />}
         <View style={{ flexDirection: 'row', gap: 6 }}>
           <Tool icon={Undo2} label="Zurück" disabled={points.length === 0} onPress={() => { setPoints((list) => list.slice(0, -1)); setDirty(true); }} />
           <Tool icon={Repeat} label="Rundtour" disabled={points.length < 2 || loop} onPress={roundTrip} />

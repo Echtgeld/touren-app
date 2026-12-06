@@ -7,12 +7,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
+import { GradeLegend } from '@/components/GradeLegend';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { ValueGrid } from '@/components/ui';
 import { getPoints, getTour } from '@/lib/db';
 import { clock, duration, km, kmh, meters } from '@/lib/format';
-import { bounds, buildProfile, GRADE_COLORS, gradeColors, gradeAt, toLineString } from '@/lib/geo';
+import { bounds, buildProfile, gradeColors, gradeAt, toLineString } from '@/lib/geo';
 import { PROFILE_KINDS } from '@/lib/profiles';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
@@ -152,6 +153,7 @@ export default function ProfileView() {
           onZoom={setRange}
           onZoomEnd={fitRange}
         />
+        {kind.id === 'hoehe' && <GradeLegend size={12} />}
         {range ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ width: 14, height: 6, borderRadius: 3, backgroundColor: ZOOM_COLOR }} />

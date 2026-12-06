@@ -4,12 +4,13 @@ import type { RefObject } from 'react';
 import { Image, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
+import { GradeLegend } from '@/components/GradeLegend';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteThumb } from '@/components/RouteThumb';
 import { Card, ValueGrid } from '@/components/ui';
 import type { Tour } from '@/lib/db';
 import { dateLong, duration, km, kmh, meters } from '@/lib/format';
-import { GRADE_COLORS, type ProfilePoint } from '@/lib/geo';
+import type { ProfilePoint } from '@/lib/geo';
 import { useColors } from '@/theme/colors';
 
 const W = 390;
@@ -97,14 +98,7 @@ export function ShareCard({
           <Card style={{ gap: 12 }}>
             <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>Höhenprofil</Text>
             <ProfileChart unit="m" color={c.accent} height={130} data={profile.map((p) => ({ x: p.d, y: p.ele }))} bands={grades} />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-              {[...GRADE_COLORS].reverse().map((g) => (
-                <View key={g.color} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: g.color }} />
-                  <Text style={{ fontSize: 13, color: c.muted }}>{g.label}</Text>
-                </View>
-              ))}
-            </View>
+            <GradeLegend />
             <ValueGrid
               columns={2}
               items={[

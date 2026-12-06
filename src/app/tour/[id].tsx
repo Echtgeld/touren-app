@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { OptionSheet } from '@/components/OptionSheet';
+import { GradeLegend } from '@/components/GradeLegend';
 import { ShareCard, shareTourImage } from '@/components/ShareCard';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
@@ -17,7 +18,7 @@ import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, 
 import { markerEmoji, markerLabel } from '@/lib/markers';
 import { useTourPhotos } from '@/lib/photos';
 import { dateLong, duration, km, kmh, meters, time } from '@/lib/format';
-import { bounds, buildProfile, GRADE_COLORS, gradeColors, toLineString } from '@/lib/geo';
+import { bounds, buildProfile, gradeColors, toLineString } from '@/lib/geo';
 import { planFromTour, shareTourGpx } from '@/lib/importExport';
 import { iconFor } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
@@ -95,18 +96,7 @@ export default function TourDetail() {
     );
   }
 
-  function GradeLegend() {
-    return (
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-        {[...GRADE_COLORS].reverse().map((g) => (
-          <View key={g.color} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: g.color }} />
-            <Text style={{ fontSize: 13, color: c.muted }}>{g.label}</Text>
-          </View>
-        ))}
-      </View>
-    );
-  }
+
 
   async function onShareImage() {
     setSharing(true);
