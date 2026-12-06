@@ -191,6 +191,15 @@ export default function PlanEditor() {
     setTarget(null);
   }
 
+  /** Aktuellen Standort als Start (A) setzen; vorhandene Punkte bleiben dahinter */
+  async function startHere() {
+    const pos = await currentPosition();
+    if (!pos) return Alert.alert('Standort nicht verfügbar', 'Erlaube Summit den Standort in den iPhone-Einstellungen.');
+    setPoints((list) => [pos, ...list]);
+    setDirty(true);
+    if (points.length === 0) cameraRef.current?.flyTo({ center: pos, zoom: Math.max(view?.zoom ?? 14, 14), duration: 600 });
+  }
+
   async function locate() {
     const pos = await currentPosition();
     if (pos) cameraRef.current?.flyTo({ center: pos, zoom: Math.max(view?.zoom ?? 13, 13), duration: 600 });
@@ -353,6 +362,16 @@ export default function PlanEditor() {
       },
     ];
     if (i === 0 && points.length >= 2 && !isLoop) buttons.splice(1, 0, { text: 'Auch als Ziel (Rundtour)', onPress: roundTrip });
+    if (i === 0)
+      buttons.splice(1, 0, {
+        text: 'Mein Standort als Start',
+        onPress: async () => {
+          const pos = await currentPosition();
+          if (!pos) return;
+          setPoints((list) => list.map((q, k) => (k === 0 || (isLoop && k === list.length - 1) ? pos : q)));
+          setDirty(true);
+        },
+      });
     buttons.push({ text: 'Abbrechen', style: 'cancel' });
     Alert.alert(`Punkt ${marker(i)}`, undefined, buttons);
   }
@@ -636,7 +655,13 @@ export default function PlanEditor() {
             <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Jetzt das Ziel antippen. Später: auf die Linie tippen fügt einen Punkt dazwischen ein</Text>
           )}
           {points.length === 0 && !searchOpen && !target && (
-            <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Tippe auf die Karte, um Start und Ziel zu setzen</Text>
+            <>
+              <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Tippe auf die Karte, um Start und Ziel zu setzen</Text>
+              <Pressable onPress={startHere} style={[styles.hintRow, { backgroundColor: c.accent, alignSelf: 'flex-start' }, shadow]}>
+                <LocateFixed size={18} color={c.onAccent} />
+                <Text style={{ fontSize: 14, fontWeight: '700', color: c.onAccent }}>Mein Standort als Start</Text>
+              </Pressable>
+            </>
           )}
           {target && !searchOpen && (
             <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Tippe auf das Fähnchen „{target.name}“, um es als Wegpunkt zu setzen</Text>

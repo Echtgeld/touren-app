@@ -16,7 +16,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Einstellungen → Aufzeichnung: Sprachansage, Akku-Sparmodus, Hinweis bei Stillstand, Akku-Warnung
 
 *Planen*
-• Unten auf „Planen“, dann „Neue Tour planen“. Die Karte startet an deinem Standort
+• Unten auf „Planen“, dann „Neue Tour planen“. Die Karte startet an deinem Standort, „Mein Standort als Start“ setzt dort Punkt A
 • Suchfeld oben: Orte, Hütten und Gipfel finden. Treffer antippen, dann das Fähnchen antippen = Wegpunkt
 • Ab etwa Zoomstufe 11 stehen Gipfelnamen mit Höhe auf der Karte
 • Auf die Karte tippen: Start, weitere Punkte, Ziel. Die App sucht den Weg dazwischen
