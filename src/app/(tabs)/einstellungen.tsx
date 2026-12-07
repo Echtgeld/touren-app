@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, AVATARS } from '@/components/Avatar';
 import { DefaultsSection } from '@/components/DefaultsSection';
+import { VoiceSection } from '@/components/VoiceSection';
 import { Section } from '@/components/Section';
 import { Button, Segmented } from '@/components/ui';
 import { daysSinceBackup, exportBackup, importBackup } from '@/lib/backup';
@@ -274,6 +275,8 @@ export default function SettingsScreen() {
       </Section>
 
       <DefaultsSection sports={sports} />
+
+      <VoiceSection />
 
       <Section icon={Route} title="Aufzeichnung" hint="Sprachansage, Akku-Sparmodus, Hinweise.">
         <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>Sprachansage</Text>

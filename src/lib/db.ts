@@ -92,7 +92,7 @@ db.execSync(`
 `);
 
 // Spalten, die später dazugekommen sind
-for (const col of ['rating INTEGER', 'source TEXT']) {
+for (const col of ['rating INTEGER', 'source TEXT', 'ways TEXT']) {
   try {
     db.execSync(`ALTER TABLE plans ADD COLUMN ${col}`);
   } catch {
@@ -529,8 +529,10 @@ export type Plan = {
   rating: number | null;
   /** 'gpx' = importiert, 'tour' = aus einer gefahrenen Tour, sonst selbst geplant */
   source: string | null;
+  /** Wegarten als JSON {asphalt, schotter, pfad, unbekannt} in Metern */
+  ways: string | null;
 };
-export type PlanInput = Omit<Plan, 'id' | 'created_at' | 'rating' | 'source'> & { source?: string | null };
+export type PlanInput = Omit<Plan, 'id' | 'created_at' | 'rating' | 'source' | 'ways'> & { source?: string | null; ways?: string | null };
 
 export function listPlans(): Plan[] {
   return db.getAllSync<Plan>('SELECT * FROM plans ORDER BY created_at DESC');
@@ -544,14 +546,14 @@ export function getPlan(id: number): Plan | null {
 export function savePlan(id: number | null, p: PlanInput): number {
   if (id) {
     db.runSync(
-      'UPDATE plans SET name = ?, sport = ?, waypoints = ?, line = ?, routed = ?, distance = ?, ascent = ?, descent = ?, duration = ? WHERE id = ?',
-      p.name, p.sport, p.waypoints, p.line, p.routed, p.distance, p.ascent, p.descent, p.duration, id,
+      'UPDATE plans SET name = ?, sport = ?, waypoints = ?, line = ?, routed = ?, distance = ?, ascent = ?, descent = ?, duration = ?, ways = ? WHERE id = ?',
+      p.name, p.sport, p.waypoints, p.line, p.routed, p.distance, p.ascent, p.descent, p.duration, p.ways ?? null, id,
     );
     return id;
   }
   const r = db.runSync(
-    'INSERT INTO plans (name, sport, created_at, waypoints, line, routed, distance, ascent, descent, duration, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    p.name, p.sport, Date.now(), p.waypoints, p.line, p.routed, p.distance, p.ascent, p.descent, p.duration, p.source ?? null,
+    'INSERT INTO plans (name, sport, created_at, waypoints, line, routed, distance, ascent, descent, duration, source, ways) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    p.name, p.sport, Date.now(), p.waypoints, p.line, p.routed, p.distance, p.ascent, p.descent, p.duration, p.source ?? null, p.ways ?? null,
   );
   return Number(r.lastInsertRowId);
 }

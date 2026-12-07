@@ -201,7 +201,7 @@ export function gradeAt(profile: ProfilePoint[], i: number, half = 40): number |
 
 /** Farben für steile Abschnitte (wie bei Komoot), null = flach */
 export const GRADE_COLORS = [
-  { min: 18, color: '#C92A2A', label: 'über 18 %' },
+  { min: 18, color: '#C92A2A', label: '>18 %' },
   { min: 12, color: '#F76707', label: '12–18 %' },
   { min: 8, color: '#F2B705', label: '8–12 %' },
 ];

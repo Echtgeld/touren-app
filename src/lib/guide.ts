@@ -19,19 +19,22 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Unten auf „Planen“, dann „Neue Tour planen“. Die Karte startet an deinem Standort, „Mein Standort als Start“ setzt dort Punkt A
 • Suchfeld oben: Orte, Hütten und Gipfel finden. Treffer antippen, dann das Fähnchen antippen = Wegpunkt
 • Ab etwa Zoomstufe 11 stehen Gipfelnamen mit Höhe auf der Karte
-• Auf die Karte tippen: Start, weitere Punkte, Ziel. Die App sucht den Weg dazwischen
+• Auf die Karte tippen: Start, weitere Punkte, Ziel. Die App sucht den Weg dazwischen. Bei einer Rundtour kommt ein neuer Punkt vor das Ziel
 • Auf die blaue Linie tippen: Punkt wird dazwischen eingefügt. Nah an einem Gipfel tippen: Punkt rastet genau dort ein
-• Punkt antippen: Verschieben (dann neue Stelle antippen), Entfernen, beim Start „Auch als Ziel“ für eine Rundtour
-• Unten: Zurück (letzter Punkt weg), Rundtour, Umkehren (Richtung tauschen), Speichern
+• Punkt (oder knapp daneben) antippen: Verschieben, Entfernen, beim Start „Auch als Ziel“ (Rundtour) oder „Mein Standort als Start“
+• Lange auf einen Punkt drücken: gleich verschieben, dann neue Stelle antippen
+• Unten: Zurück und Vorwärts (jeden Schritt rückgängig machen und wiederholen), Rundtour, Umkehren, Speichern, Nachfahren
+• Sportart und Sterne oben im Bereich unter der Karte
+• Werte antippen: Höhenprofil und Wegarten (Asphalt, Schotter, Pfad) ein- und ausklappen
 • Höhenprofil antippen oder darüber wischen: die Stelle wird auf der Karte gezeigt
-• Sterne vergeben, die Liste der Planungen lässt sich sortieren, auch nach Sternen
+• Drei Punkte oben rechts: Umbenennen, Wegen folgen an/aus, Wegpunkte als Liste, Meine Touren einblenden, Karte offline speichern, Als neue Tour speichern, GPX teilen, Löschen
+• Nach Änderungen fragt Speichern: diese Tour aktualisieren oder als neue Tour speichern
+• Namen per Sprache: Mikrofon im Namensfenster, Befehle „fertig“, „löschen“, „zurück“, „abbrechen“, „heute“ (Wörter in den Einstellungen änderbar)
+• Die Liste der Planungen lässt sich sortieren, auch nach Sternen
 • „GPX importieren“: fertige Route (z. B. aus Komoot) als Planung übernehmen
 • Bei einer gefahrenen Tour: drei Punkte → „Als Planung speichern“
 • Rennrad: Sportart mit Rennrad-Symbol oder „Rennrad“ im Namen plant auf Asphalt
 • „Wegen folgen“ aus: gerade Linien, geht auch ohne Netz
-• Unten Zeit (geschätzt), Distanz, Auf- und Abstieg und das Höhenprofil (steile Stücke gelb, orange, rot)
-• Speichern, dann „Nachfahren“ (Linie beim Aufzeichnen) oder als GPX teilen
-• Gespeicherte Planung: Stift oben = umbenennen. Nach Änderungen fragt Speichern: diese Tour aktualisieren oder als neue Tour speichern
 • Nachfahren zeigt die Planung als Linie, die Aufzeichnung startest du wie immer mit Start
 
 *Statistik*
@@ -99,5 +102,6 @@ export const SERVICES: Service[] = [
   { name: 'Esri World Imagery', what: 'Satellitenbilder.', data: 'Lädt nur Kartenkacheln.' },
   { name: 'BRouter (brouter.de)', what: 'Sucht beim Planen den Weg zwischen deinen Punkten (kostenlos).', data: 'Nur die gesetzten Wegpunkte einer Planung.' },
   { name: 'Photon (photon.komoot.io)', what: 'Findet beim Planen Orte, Hütten und Straßen über das Suchfeld (kostenlos, OpenStreetMap).', data: 'Nur der eingegebene Suchbegriff und die ungefähre Kartenmitte.' },
+  { name: 'Apple Spracherkennung', what: 'Namen per Sprache eingeben.', data: 'Läuft nur auf dem iPhone, es geht nichts ins Internet.' },
   { name: 'Apple Kartendienst', what: 'Ortsname am Start einer Tour, abschaltbar.', data: 'Nur der Startpunkt der Tour.' },
 ];

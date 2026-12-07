@@ -6,7 +6,7 @@ import { useColors } from '@/theme/colors';
 /** Legende zum Höhenprofil: Farbe je Steigung, von flach bis steil */
 export function GradeLegend({ size = 13 }: { size?: number }) {
   const c = useColors();
-  const items = [{ color: c.accent, label: 'unter 8 %' }, ...[...GRADE_COLORS].reverse()];
+  const items = [{ color: c.accent, label: '<8 %' }, ...[...GRADE_COLORS].reverse()];
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
       {items.map((g) => (

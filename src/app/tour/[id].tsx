@@ -1,6 +1,6 @@
 import { Camera, type CameraRef, Map, type MapRef, Marker as MapMarker } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mountain, Navigation, Pencil, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
+import { Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mic, Mountain, Navigation, Pencil, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { OptionSheet } from '@/components/OptionSheet';
 import { GradeLegend } from '@/components/GradeLegend';
+import { NameDialog } from '@/components/NameDialog';
 import { ShareCard, shareTourImage } from '@/components/ShareCard';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
@@ -56,6 +57,7 @@ export default function TourDetail() {
   const [snap, setSnap] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [voice, setVoice] = useState(false);
 
   if (!tour) {
     return (
@@ -336,10 +338,29 @@ export default function TourDetail() {
             </Pressable>
           </View>
           <Text style={[styles.label, { color: c.text }]}>Name</Text>
-          <TextInput
-            value={edit?.name ?? ''}
-            onChangeText={(name) => setEdit((e) => (e ? { ...e, name } : e))}
-            style={[styles.input, { backgroundColor: c.surface2, color: c.text }]}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TextInput
+              value={edit?.name ?? ''}
+              onChangeText={(name) => setEdit((e) => (e ? { ...e, name } : e))}
+              style={[styles.input, { flex: 1, backgroundColor: c.surface2, color: c.text }]}
+            />
+            <Pressable
+              accessibilityLabel="Name per Sprache"
+              onPress={() => setVoice(true)}
+              style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Mic size={20} color={c.onAccent} />
+            </Pressable>
+          </View>
+          <NameDialog
+            visible={voice}
+            title="Tourname"
+            initial={edit?.name ?? ''}
+            onCancel={() => setVoice(false)}
+            onDone={(name) => {
+              setVoice(false);
+              if (name) setEdit((e) => (e ? { ...e, name } : e));
+            }}
           />
           <Text style={[styles.label, { color: c.text }]}>Sportart</Text>
           <SportPicker sports={listSports()} value={edit?.sport ?? null} onChange={(s) => setEdit((e) => (e ? { ...e, sport: s } : e))} />

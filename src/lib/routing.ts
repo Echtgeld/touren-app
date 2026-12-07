@@ -9,7 +9,50 @@ import { haversine } from './geo';
 
 export type LngLat = [number, number];
 export type RoutePoint = [number, number, number?];
-export type RouteResult = { line: RoutePoint[]; distance: number; ascent: number; descent: number; duration: number; routed: boolean };
+/** Meter je Wegart (aus den OpenStreetMap-Angaben, die BRouter mitliefert) */
+export type WayMix = { asphalt: number; schotter: number; pfad: number; unbekannt: number };
+export type RouteResult = { line: RoutePoint[]; distance: number; ascent: number; descent: number; duration: number; routed: boolean; ways?: WayMix | null };
+
+export const WAY_KINDS: { key: keyof WayMix; label: string; color: string }[] = [
+  { key: 'asphalt', label: 'Asphalt', color: '#495057' },
+  { key: 'schotter', label: 'Schotter', color: '#C08A4B' },
+  { key: 'pfad', label: 'Pfad', color: '#2F9E44' },
+  { key: 'unbekannt', label: 'Unbekannt', color: '#CED4DA' },
+];
+
+/** Wegart aus den OSM-Merkmalen eines Abschnitts, z. B. „highway=track surface=gravel tracktype=grade2“ */
+function wayKind(tags: string): keyof WayMix {
+  const t: Record<string, string> = {};
+  for (const kv of tags.split(' ')) {
+    const i = kv.indexOf('=');
+    if (i > 0) t[kv.slice(0, i)] = kv.slice(i + 1);
+  }
+  const surface = t.surface ?? '';
+  const hw = t.highway ?? '';
+  if (/^(asphalt|paved|concrete|paving_stones|sett|chipseal|concrete:plates|concrete:lanes)$/.test(surface)) return 'asphalt';
+  if (/^(gravel|fine_gravel|compacted|unpaved|pebblestone|rock)$/.test(surface)) return 'schotter';
+  if (/^(ground|dirt|earth|grass|mud|sand|woodchips|grass_paver)$/.test(surface)) return 'pfad';
+  if (hw === 'path' || hw === 'footway' || hw === 'bridleway' || hw === 'steps' || t.sac_scale) return 'pfad';
+  if (hw === 'track') return t.tracktype === 'grade1' ? 'asphalt' : t.tracktype === 'grade2' || t.tracktype === 'grade3' ? 'schotter' : t.tracktype ? 'pfad' : 'schotter';
+  if (/^(primary|secondary|tertiary|residential|unclassified|service|living_street|trunk|cycleway|road)/.test(hw)) return 'asphalt';
+  return 'unbekannt';
+}
+
+/** Wegarten aus der Tabelle „messages“ der BRouter-Antwort zusammenzählen */
+function waysFrom(messages: unknown): WayMix | null {
+  if (!Array.isArray(messages) || messages.length < 2) return null;
+  const head = messages[0] as string[];
+  const di = head.indexOf('Distance');
+  const wi = head.indexOf('WayTags');
+  if (di < 0 || wi < 0) return null;
+  const mix: WayMix = { asphalt: 0, schotter: 0, pfad: 0, unbekannt: 0 };
+  for (const row of messages.slice(1) as string[][]) {
+    const d = Number(row[di]);
+    if (!Number.isFinite(d) || d <= 0) continue;
+    mix[wayKind(String(row[wi] ?? ''))] += d;
+  }
+  return mix.asphalt + mix.schotter + mix.pfad + mix.unbekannt > 0 ? mix : null;
+}
 
 /** BRouter-Profil je Sportart (Symbol der Sportart aus den Einstellungen) */
 export function brouterProfile(sportIcon: string | undefined, sportName?: string): { profile: string; kind: 'fuss' | 'rad' } {
@@ -78,11 +121,12 @@ export async function brouterRoute(points: LngLat[], profile: string, kind: 'fus
   if (!f) throw new Error('Keine Route gefunden');
   const line = f.geometry.coordinates.map((c) => [c[0], c[1], c[2]] as RoutePoint);
   const props = (f.properties ?? {}) as Record<string, string>;
+  const ways = waysFrom((f.properties as Record<string, unknown> | null)?.messages);
   const distance = Number(props['track-length']) || lengthOf(line);
   const { up, down } = climb(line);
   const ascent = Number(props['filtered ascend']) || up;
   const duration = kind === 'rad' ? bikeTime(distance, ascent, profile === 'fastbike' ? 25 : 15) : hikingTime(distance, ascent, down);
-  return { line, distance, ascent, descent: down, duration, routed: true };
+  return { line, distance, ascent, descent: down, duration, routed: true, ways };
 }
 
 /** Route aus einer fertigen Linie (GPX-Datei oder gefahrene Tour) */

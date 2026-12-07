@@ -48,7 +48,7 @@
         {
           "photosPermission": "Summit zeigt die Fotos, die du während einer Tour gemacht hast, und lässt dich ein Profilbild wählen. Die Fotos bleiben auf deinem iPhone.",
           "cameraPermission": false,
-          "microphonePermission": false
+          "microphonePermission": "Summit nutzt das Mikrofon, damit du Tournamen per Sprache eingeben kannst."
         }
       ],
       [
@@ -59,7 +59,14 @@
           "isAccessMediaLocationEnabled": true
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Summit nutzt das Mikrofon, damit du Tournamen per Sprache eingeben kannst.",
+          "speechRecognitionPermission": "Summit wandelt deine Sprache in Text um, z. B. für Tournamen. Die Erkennung läuft auf dem iPhone."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
