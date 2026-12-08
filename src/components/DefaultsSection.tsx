@@ -35,7 +35,6 @@ export function DefaultsSection({ sports }: { sports: Sport[] }) {
         { key: 'statsPeriod', label: 'Zeitraum', options: STATS_PERIODS },
         { key: 'statsMetric', label: 'Diagramm zeigt', options: STATS_METRICS },
         { key: 'statsMode', label: 'Einteilung', options: STATS_MODES },
-        { key: 'recordSport', label: 'Persönliche Rekorde', options: allSports },
       ],
     },
     {

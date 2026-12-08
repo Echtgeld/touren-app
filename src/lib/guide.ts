@@ -38,6 +38,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Nachfahren zeigt die Planung als Linie, die Aufzeichnung startest du wie immer mit Start
 
 *Nachfahren unterwegs*
+• Knopf rechts mit den vier Pfeilen: ganze Route anzeigen, der Standort-Knopf folgt dir wieder
 • Oben steht die Vorlage, beim Aufzeichnen mit Restweg, Aufstieg und geschätzter Ankunft
 • Vorlage antippen: Route anpassen (Speichern führt zurück zur Aufzeichnung), Ab hier neu berechnen (vom Standort über die noch offenen Wegpunkte, gespeichert als „… (angepasst)“), Zurück zum Start (orange Linie), Vorlage entfernen
 • Mehr als 50 m neben der Route: Vibration und Ansage, abschaltbar in den Einstellungen
@@ -48,9 +49,10 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Pfeile neben der Überschrift: früherer Zeitraum, gilt für die ganze Seite
 • Touren, Zeit, Distanz und Aufstieg, mit Prozent gegen den Zeitraum davor
 • Diagramm: Zeit, Distanz, Aufstieg oder Gipfel, nach Wochen oder Monaten
-• Darunter Gipfel, „Nach Sportart“ und persönliche Rekorde (eigene Sportart-Auswahl, Vorgabe in den Einstellungen)
+• Seitlich wischen wechselt die Sportart für die ganze Seite (Alle, dann jede Sportart)
+• Darunter Gipfel, „Nach Sportart“ und persönliche Rekorde
 • Ganz unten Ziele und der Kalender zum Aufklappen
-• Zeitraum Jahr: „Jahresrückblick“ mit Monaten, Highlights und Gipfeln, auch als Bild zum Teilen
+• Zeitraum Jahr: „Jahresrückblick“ mit Monaten, Highlights und Gipfeln, auch als Bild zum Teilen, Sportart per Wischen
 
 *Gipfel sammeln*
 • Führt eine Tour näher als 50 m an einem Gipfel vorbei, wird er gesammelt
@@ -89,7 +91,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Sportarten anlegen, umbenennen, sortieren (Pfeile), entfernen
 • Karten: Standard-Kartentyp und Offline-Karten. Auf einer Karte umgestellt gilt nur dort, Planen startet mit „Standard“ für Gegenden ohne Netz
 • Ortsnamen ein- oder ausschalten
-• Voreinstellungen: womit Statistik (Sportart, Zeitraum, Diagramm, Rekorde), Touren (Ansicht, Sortierung), Aufzeichnen und Planen starten
+• Voreinstellungen: womit Statistik (Sportart, Zeitraum, Diagramm), Touren (Ansicht, Sortierung), Aufzeichnen und Planen starten
 • Sicherung erstellen und wiederherstellen
 
 *Alle 7 Tage neu installieren*

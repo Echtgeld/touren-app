@@ -1,7 +1,7 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronDown, ChevronUp, Ellipsis, LocateFixed, MapPinPlus, Navigation, Pause, Play, Square, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Ellipsis, Expand, LocateFixed, MapPinPlus, Navigation, Pause, Play, Square, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -330,6 +330,16 @@ export default function RecordScreen() {
     }
   }
 
+  /** Karte auf die ganze Vorlage (und den Weg zum Start) zoomen */
+  function showWholeRoute() {
+    if (!guide) return;
+    const all = [...guide.line, ...(back?.line ?? [])];
+    const xs = all.map((p) => p[0]);
+    const ys = all.map((p) => p[1]);
+    setFollow(false);
+    cameraRef.current?.fitBounds([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], { padding: { top: 140, bottom: 280, left: 40, right: 80 }, duration: 800 });
+  }
+
   const recording = rec != null;
   const pages: Value[][] = [
     [
@@ -354,7 +364,7 @@ export default function RecordScreen() {
         logo={false}
         compass
         compassHiddenFacingNorth={false}
-        compassPosition={{ top: insets.top + 16 + (1 + (recording ? 1 : 0) + (hasPermission ? 1 : 0)) * 58, right: 19 }}
+        compassPosition={{ top: insets.top + 16 + (1 + (guide ? 1 : 0) + (recording ? 1 : 0) + (hasPermission ? 1 : 0)) * 58, right: 19 }}
         onRegionWillChange={(e) => {
           if (e.nativeEvent.userInteraction) setFollow(false);
         }}
@@ -429,6 +439,11 @@ export default function RecordScreen() {
 
       <View style={[styles.fabs, { top: insets.top + 12 }]}>
         <MapTypeButton scope="aufzeichnen" />
+        {guide && (
+          <Pressable style={[styles.fab, { backgroundColor: c.surface }, shadow]} onPress={showWholeRoute}>
+            <Expand size={22} color={c.text} />
+          </Pressable>
+        )}
         {recording && (
           <Pressable style={[styles.fab, { backgroundColor: c.surface }, shadow]} onPress={() => setMarkerSheet(true)}>
             <MapPinPlus size={22} color={c.text} />

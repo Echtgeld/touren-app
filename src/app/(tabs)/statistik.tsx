@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Card, SectionTitle } from '@/components/ui';
 import { OptionSheet } from '@/components/OptionSheet';
+import { SportDots, useSportSwipe } from '@/components/SportSwipe';
 import { defaultsVersion, getDefault } from '@/lib/defaults';
 import { Section } from '@/components/Section';
 import { type Bar, BarChart } from '@/components/BarChart';
@@ -118,9 +119,8 @@ export default function StatsScreen() {
   const [filter, setFilter] = useState<string>(() => getDefault('statsSport'));
   const [metric, setMetric] = useState<Metric>(() => asMetric(getDefault('statsMetric')));
   const [chartMode, setChartMode] = useState<ChartMode>(() => asMode(getDefault('statsMode')));
-  const [recSport, setRecSport] = useState<string>(() => getDefault('recordSport'));
   const [sel, setSel] = useState<number | null>(null);
-  const [sheet, setSheet] = useState<null | 'sport' | 'period' | 'metric' | 'mode' | 'rec'>(null);
+  const [sheet, setSheet] = useState<null | 'sport' | 'period' | 'metric' | 'mode'>(null);
   // Geänderte Voreinstellungen (Einstellungen → Voreinstellungen) übernehmen
   const defVer = useRef(defaultsVersion());
   const [allTours, setAllTours] = useState<Tour[]>([]);
@@ -144,7 +144,6 @@ export default function StatsScreen() {
         setFilter(getDefault('statsSport'));
         setMetric(asMetric(getDefault('statsMetric')));
         setChartMode(asMode(getDefault('statsMode')));
-        setRecSport(getDefault('recordSport'));
       }
     }, []),
   );
@@ -166,6 +165,10 @@ export default function StatsScreen() {
   }, [sports]);
   const sportName = (id: string) => sports.find((sp) => sp.id === id)?.name ?? 'Tour';
   const usedSports = useMemo(() => sports.filter((sp) => allTours.some((t) => t.sport === sp.id)), [sports, allTours]);
+  // Seitlich wischen: Alle → Sportart 1 → Sportart 2 …
+  const swipeIds = useMemo(() => ['alle', ...usedSports.map((sp) => sp.id)], [usedSports]);
+  const dotColors = useMemo(() => Object.fromEntries(usedSports.map((sp) => [sp.id, colorOf(sp.id)])), [usedSports, colorOf]);
+  const swipe = useSportSwipe(swipeIds, filter, setFilter);
 
   /* ---------- Diagramm ---------- */
   const buckets = useMemo<Range[]>(() => {
@@ -242,9 +245,9 @@ export default function StatsScreen() {
   const peaks = useMemo(() => summarizePeaks(periodVisits), [periodVisits]);
   // Rekorde: eigene Sportart-Auswahl, unabhängig von der Auswahl oben (nur der Zeitraum gilt)
   const recs = useMemo(
-    () => records(allTours.filter((t) => inRange(t.started_at, range) && (recSport === 'alle' || t.sport === recSport))),
+    () => records(tours.filter((t) => inRange(t.started_at, range))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [allTours, range, recSport],
+    [tours, range],
   );
 
   const calendar = useMemo(() => {
@@ -267,10 +270,14 @@ export default function StatsScreen() {
   const modes = period === 'Alle' ? CHART_MODES : CHART_MODES.filter((m) => m !== 'Jahre');
 
   return (
+    <View style={{ flex: 1, backgroundColor: c.bg }} {...swipe}>
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
-      <View style={styles.dropRow}>
-        <Drop label={filterLabel} active={filter !== 'alle'} onPress={() => setSheet('sport')} grow />
-        <Drop label={PERIOD_LABEL[period]} onPress={() => setSheet('period')} />
+      <View style={{ gap: 8 }}>
+        <View style={styles.dropRow}>
+          <Drop label={filterLabel} active={filter !== 'alle'} onPress={() => setSheet('sport')} grow />
+          <Drop label={PERIOD_LABEL[period]} onPress={() => setSheet('period')} />
+        </View>
+        <SportDots ids={swipeIds} value={filter} colors={dotColors} />
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 38 }}>
@@ -405,12 +412,6 @@ export default function StatsScreen() {
             <View style={{ flex: 1 }}>
               <SectionTitle icon={Trophy}>Persönliche Rekorde</SectionTitle>
             </View>
-            <Pressable onPress={() => setSheet('rec')} style={[styles.recChip, { backgroundColor: c.surface2 }]}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: c.text }} numberOfLines={1} allowFontScaling={false}>
-                {recSport === 'alle' ? 'Alle Sportarten' : sportName(recSport)}
-              </Text>
-              <ChevronDown size={16} color={c.text} />
-            </Pressable>
           </View>
           {recs.length === 0 && <Text style={{ fontSize: 14, color: c.muted, paddingVertical: 6 }}>Keine Touren dieser Sportart im Zeitraum.</Text>}
           {recs.map((r) => (
@@ -493,17 +494,10 @@ export default function StatsScreen() {
         }}
         onClose={() => setSheet(null)}
       />
-      <OptionSheet
-        visible={sheet === 'rec'}
-        title="Rekorde für"
-        value={recSport}
-        options={[{ id: 'alle', label: 'Alle Sportarten' }, ...sports.map((sp) => ({ id: sp.id, label: sp.name }))]}
-        onSelect={setRecSport}
-        onClose={() => setSheet(null)}
-      />
       <OptionSheet visible={sheet === 'metric'} title="Diagramm zeigt" value={metric} options={METRICS.map((m) => ({ id: m, label: m }))} onSelect={(id) => setMetric(id as Metric)} onClose={() => setSheet(null)} />
       <OptionSheet visible={sheet === 'mode'} title="Einteilung" value={chartMode} options={modes.map((m) => ({ id: m, label: m }))} onSelect={(id) => setChartMode(id as ChartMode)} onClose={() => setSheet(null)} />
     </ScrollView>
+    </View>
   );
 
   function Drop({ label, onPress, active, grow, small }: { label: string; onPress: () => void; active?: boolean; grow?: boolean; small?: boolean }) {

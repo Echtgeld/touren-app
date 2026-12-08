@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
+import { SportDots, useSportSwipe } from '@/components/SportSwipe';
 import { Button } from '@/components/ui';
 import { getSport, listPeakVisits, listSports, listTours, type Tour } from '@/lib/db';
 import { dateLong, duration, km, meters } from '@/lib/format';
@@ -21,7 +22,17 @@ export default function YearReview() {
   const c = useColors();
   const p = useLocalSearchParams<{ year?: string; sport?: string }>();
   const year = Number(p.year) || new Date().getFullYear();
-  const sport = p.sport && p.sport !== 'alle' ? p.sport : null;
+  const [sportSel, setSportSel] = useState(p.sport || 'alle');
+  const sport = sportSel !== 'alle' ? sportSel : null;
+  // Seitlich wischen wechselt die Sportart (nur Sportarten mit Touren in diesem Jahr)
+  const swipeInfo = useMemo(() => {
+    const from = new Date(year, 0, 1).getTime();
+    const to = new Date(year + 1, 0, 1).getTime();
+    const used = new Set(listTours().filter((t) => t.started_at >= from && t.started_at < to).map((t) => t.sport));
+    const list = listSports().map((s, i) => ({ s, i })).filter((x) => used.has(x.s.id));
+    return { ids: ['alle', ...list.map((x) => x.s.id)], colors: Object.fromEntries(list.map((x) => [x.s.id, sportColor(x.i)])) };
+  }, [year]);
+  const swipe = useSportSwipe(swipeInfo.ids, sportSel, setSportSel);
   const ref = useRef<View>(null);
   const [busy, setBusy] = useState(false);
 
@@ -101,7 +112,12 @@ export default function YearReview() {
   return (
     <>
       <Stack.Screen options={{ headerShown: true, title: `Jahresrückblick ${year}` }} />
+      <View style={{ flex: 1, backgroundColor: c.bg }} {...swipe}>
       <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ alignItems: 'center', paddingBottom: 40 }}>
+        <View style={{ paddingTop: 10, gap: 4, alignItems: 'center' }}>
+          <SportDots ids={swipeInfo.ids} value={sportSel} colors={swipeInfo.colors} />
+          {swipeInfo.ids.length > 1 && <Text style={{ fontSize: 12, color: c.muted }}>Seitlich wischen für andere Sportart</Text>}
+        </View>
         <View ref={ref} collapsable={false} style={{ width: W, backgroundColor: c.bg, padding: 14, gap: 12 }}>
           <View style={[styles.hero, { backgroundColor: c.accent }]}>
             <Text style={{ color: c.onAccent, fontSize: 15, fontWeight: '600' }}>Mein Jahr{sportName ? ` · ${sportName}` : ''}</Text>
@@ -200,6 +216,7 @@ export default function YearReview() {
           <Button icon={Share2} title={busy ? 'Bild wird erstellt …' : 'Als Bild teilen'} onPress={share} />
         </View>
       </ScrollView>
+      </View>
     </>
   );
 }
