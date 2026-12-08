@@ -3,7 +3,7 @@ import * as Location from 'expo-location';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ArrowLeftRight, ChevronDown, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
@@ -105,29 +105,8 @@ export default function PlanEditor() {
   const [menu, setMenu] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(getSetting('planProfileOpen') !== '0');
-  // Höhe des Höhenprofils, am Griff oben ziehen (gespeichert)
-  const [chartH, setChartH] = useState(() => Number(getSetting('planChartH')) || 72);
-  const dragStart = useRef(72);
-  const chartHRef = useRef(chartH);
-  chartHRef.current = chartH;
-  const grip = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 3,
-        onPanResponderGrant: () => {
-          dragStart.current = chartHRef.current;
-        },
-        onPanResponderMove: (_e, g) => {
-          const h = Math.round(Math.min(320, Math.max(50, dragStart.current - g.dy)));
-          setChartH(h);
-          if (!profileOpen && g.dy < -10) setProfileOpen(true);
-        },
-        onPanResponderRelease: () => setSetting('planChartH', String(chartHRef.current)),
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [profileOpen],
-  );
+  // Höhe des Höhenprofils: zuletzt eingestellte Höhe bleibt, sonst 72
+  const chartH = Number(getSetting('planChartH')) || 72;
   const [showMine, setShowMine] = useState(getSetting('planShowMine') === '1');
   const [nameDialog, setNameDialog] = useState<null | { title: string; preset: string; onDone: (n: string) => void }>(null);
   const cameraRef = useRef<CameraRef>(null);
@@ -865,13 +844,9 @@ export default function PlanEditor() {
       </View>
 
       <View style={[styles.panel, { backgroundColor: c.surface, paddingBottom: insets.bottom + 8 }, shadow]}>
-        {/* Griff: nach oben ziehen = Höhenprofil größer, nach unten = kleiner */}
-        <View {...grip.panHandlers} hitSlop={{ top: 12, bottom: 8 }} style={{ alignSelf: 'stretch', alignItems: 'center', paddingVertical: 4, marginTop: -6 }}>
-          <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: c.line }} />
-        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ flex: 1 }}>
-            <SportPicker sports={sports} value={sport} onChange={(s) => { setSport(s); setDirty(true); }} compact />
+            <SportPicker sports={sports} value={sport} onChange={(s) => { setSport(s); setDirty(true); }} small />
           </View>
           <View style={{ flexDirection: 'row', gap: 2 }}>
             {[1, 2, 3, 4, 5].map((n) => (
@@ -886,6 +861,7 @@ export default function PlanEditor() {
           <Pressable onPress={() => setProfileOpen((v) => { setSetting('planProfileOpen', v ? '0' : '1'); return !v; })} style={{ flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
               <ValueGrid
+                small
                 columns={4}
                 items={[
                   { label: 'Zeit', value: duration(route.duration) },

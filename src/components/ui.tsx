@@ -93,7 +93,7 @@ export function StatTiles({ stats, columns = 2 }: { stats: Stat[]; columns?: 2 |
 export type Value = { label: string; value: string };
 
 /** Werte in gleichmäßigen Spalten, alle in derselben Schriftgröße */
-export function ValueGrid({ items, columns = 3 }: { items: Value[]; columns?: number }) {
+export function ValueGrid({ items, columns = 3, small }: { items: Value[]; columns?: number; small?: boolean }) {
   const c = useColors();
   const rows: Value[][] = [];
   for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
@@ -105,8 +105,8 @@ export function ValueGrid({ items, columns = 3 }: { items: Value[]; columns?: nu
             <View key={k} style={{ flex: 1, gap: 2 }}>
               {v && (
                 <>
-                  <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1}>{v.value}</Text>
-                  <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{v.label}</Text>
+                  <Text style={{ fontSize: small ? 15 : 17, fontWeight: '700', color: c.text }} numberOfLines={1}>{v.value}</Text>
+                  <Text style={{ fontSize: small ? 12 : 13, color: c.muted }} numberOfLines={1}>{v.label}</Text>
                 </>
               )}
             </View>

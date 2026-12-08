@@ -25,7 +25,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Lange auf einen Punkt drücken: gleich verschieben, dann neue Stelle antippen
 • Unten: Zurück und Vorwärts (jeden Schritt rückgängig machen und wiederholen), Rundtour, Umkehren, Speichern, Nachfahren
 • Sportart und Sterne oben im Bereich unter der Karte
-• Werte antippen: Höhenprofil und Wegarten (Asphalt, Schotter, Pfad) ein- und ausklappen. Am Griff oben ziehen: Höhenprofil größer oder kleiner
+• Werte antippen: Höhenprofil und Wegarten (Asphalt, Schotter, Pfad) ein- und ausklappen.
 • Höhenprofil antippen oder darüber wischen: die Stelle wird auf der Karte gezeigt
 • Drei Punkte oben rechts: Umbenennen, Wegen folgen an/aus, Wegpunkte als Liste, Meine Touren einblenden, Karte offline speichern, Als neue Tour speichern, GPX teilen, Löschen
 • Nach Änderungen fragt Speichern: diese Tour aktualisieren oder als neue Tour speichern
