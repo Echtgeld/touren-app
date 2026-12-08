@@ -408,7 +408,7 @@ export default function RecordScreen() {
               <Text style={{ color: c.danger, fontSize: 13, fontWeight: '700' }}>Abseits der Route · {Math.round(nav.offDist)} m</Text>
             ) : (
               <Text style={{ color: c.muted, fontSize: 13 }} numberOfLines={1}>
-                Noch {distanceParts(nav.remaining).join(' ')} · ↑ {meterParts(nav.ascentLeft).join(' ')} · an ca. {clockTime(Date.now() + nav.timeLeft * 1000)}
+                Noch {distanceParts(nav.remaining).join(' ')} · ↗ {meterParts(nav.ascentLeft).join(' ')} · an ca. {clockTime(Date.now() + nav.timeLeft * 1000)}
               </Text>
             )
           ) : null}

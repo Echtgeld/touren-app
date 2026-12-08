@@ -11,7 +11,7 @@ import { ProfileChart } from '@/components/ProfileChart';
 import { RouteThumb } from '@/components/RouteThumb';
 import { Card, ValueGrid } from '@/components/ui';
 import type { Tour } from '@/lib/db';
-import { dateLong, duration, km, kmh, meters } from '@/lib/format';
+import { dateLong, duration, km, kmh, meters, kmExact } from '@/lib/format';
 import type { ProfilePoint } from '@/lib/geo';
 import { useColors } from '@/theme/colors';
 
@@ -74,7 +74,7 @@ export function ShareCard({
             columns={2}
             items={[
               { label: 'Zeit', value: duration(tour.moving_time) },
-              { label: 'Distanz', value: km(tour.distance) },
+              { label: 'Distanz', value: kmExact(tour.distance) },
               { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
               { label: 'Aufstieg', value: meters(tour.ascent) },
             ]}

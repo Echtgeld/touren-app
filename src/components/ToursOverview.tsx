@@ -1,16 +1,18 @@
-import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, Map, type MapRef, Marker as MapMarker } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, Map, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { ArrowDownUp, ArrowUp, Expand, Mountain, ChevronDown, CloudUpload, List, Map as MapIcon, Search, X } from 'lucide-react-native';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
-import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
+import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { RouteThumb } from '@/components/RouteThumb';
 import { Segmented } from '@/components/ui';
 import { backfillLines, type Collection, getLastSport, listCollections, listPeakVisits, listSports, listTours, type Sport, type Tour, toursInCollection } from '@/lib/db';
-import { duration, km, meters } from '@/lib/format';
+import { dateTime, duration, km, meters } from '@/lib/format';
+import { Stars } from '@/components/Stars';
+import { SportDots, useSportSwipe } from '@/components/SportSwipe';
 import { importGpxFiles, importSharedFolder, sharedFolderGpx } from '@/lib/importExport';
 import { fillMissingPlaces } from '@/lib/places';
 import { iconFor } from '@/lib/sports';
@@ -22,10 +24,6 @@ const SORTS = TOUR_SORTS;
 
 const MAP_MODES = ['Touren', 'Heatmap'] as const;
 
-const dateTime = (ms: number) =>
-  new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) +
-  ' um ' +
-  new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
 /** Tourenliste mit Suche/Filter und Kartenansicht (Startpunkte mit Anzahl, wie bei Komoot) */
 export function ToursOverview({ header, onChanged }: { header?: ReactNode; onChanged?: () => void }) {
@@ -33,6 +31,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
   const { mapStyle } = useMapType('touren');
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
+  const [showMe, setShowMe] = useState(false);
   const startsRef = useRef<GeoJSONSourceRef>(null);
   const listRef = useRef<FlatList<Tour>>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -80,6 +79,10 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
     for (const s of sports) m[s.id] = s;
     return m;
   }, [sports]);
+
+  // Seitlich wischen in der Liste wechselt die Sportart (wie in der Statistik)
+  const swipeIds = useMemo(() => ['alle', ...sports.filter((sp) => tours.some((t) => t.sport === sp.id)).map((sp) => sp.id)], [sports, tours]);
+  const swipe = useSportSwipe(swipeIds, sportFilter, setSportFilter);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -247,6 +250,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {view === 'liste' ? (
+        <View style={{ flex: 1 }} {...swipe}>
         <FlatList
           ref={listRef}
           onScroll={(e) => {
@@ -276,6 +280,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                   clearButtonMode="while-editing"
                 />
               </View>
+              <SportDots ids={swipeIds} value={sportFilter} />
               <View style={styles.chips}>
                 <Chip label={sportLabel} active={sportFilter !== 'alle'} onPress={() => setSheet('sport')} />
                 <Chip label="Sortieren" icon={<ArrowDownUp size={15} color={c.text} />} onPress={() => setSheet('sort')} />
@@ -308,6 +313,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                 </View>
                 <View style={{ flex: 1, gap: 3 }}>
                   <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>{item.name}</Text>
+                  <Stars value={item.rating} size={12} />
                   <Text style={{ fontSize: 15, color: c.text }}>
                     {duration(item.moving_time)} · {km(item.distance)} · ↗ {meters(item.ascent)}
                   </Text>
@@ -319,9 +325,10 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
             );
           }}
         />
+        </View>
       ) : (
         <View style={{ flex: 1 }}>
-          <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 130, right: 15 }} onPress={onMapPress as never}>
+          <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 186, right: 15 }} onPress={onMapPress as never}>
             <Camera ref={cameraRef} initialViewState={bbox ? { bounds: bbox, padding: FIT_PADDING } : undefined} />
             {heat ? (
               <GeoJSONSource id="tours" data={collection}>
@@ -389,6 +396,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                 </View>
               </MapMarker>
             ))}
+            {showMe && <UserLocation />}
           </Map>
           <View style={styles.mapTop}>
             <View style={{ flex: 1 }}>
@@ -404,6 +412,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
             <MapTypeButton scope="touren" />
           </View>
           <MapRoundButton icon={Expand} label="Alle Touren zeigen" style={styles.fitBtn} onPress={() => { setPicked([]); showAll(); }} />
+          <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={[styles.fitBtn, { top: 124 }]} />
           {!heat && pickedTours.length > 0 && (
             <View style={styles.carouselWrap}>
               <View style={styles.carouselHead}>

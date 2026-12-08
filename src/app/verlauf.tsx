@@ -1,18 +1,18 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ZoomOut } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MapTypeButton } from '@/components/MapTypeButton';
+import { LocateButton, MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { GradeLegend } from '@/components/GradeLegend';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { ValueGrid } from '@/components/ui';
 import { getPoints, getTour } from '@/lib/db';
-import { clock, duration, km, kmh, meters } from '@/lib/format';
+import { clock, duration, km, kmh, meters, kmExact } from '@/lib/format';
 import { bounds, buildProfile, gradeColors, gradeAt, toLineString } from '@/lib/geo';
 import { PROFILE_KINDS } from '@/lib/profiles';
 import { radius, shadow, useColors } from '@/theme/colors';
@@ -37,6 +37,7 @@ export default function ProfileView() {
   // Gezoomter Bereich im Diagramm (Meter von–bis), wird auf der Karte farbig markiert
   const [range, setRange] = useState<[number, number] | null>(null);
   const cameraRef = useRef<CameraRef>(null);
+  const [showMe, setShowMe] = useState(false);
   const PADDING = { top: insets.top + 70, bottom: 380, left: 40, right: 40 };
 
   const rangePts = useMemo(() => (range ? profile.filter((q) => q.d >= range[0] && q.d <= range[1]) : []), [range, profile]);
@@ -74,7 +75,7 @@ export default function ProfileView() {
   const values = p
     ? [
         { label: 'Zeit', value: clock((p.t - t0) / 1000) },
-        { label: 'Distanz', value: km(p.d) },
+        { label: 'Distanz', value: kmExact(p.d) },
         kind.id === 'hoehe'
           ? { label: 'Höhe', value: meters(p.ele) }
           : { label: 'Tempo', value: kmh(p.speed) },
@@ -91,14 +92,14 @@ export default function ProfileView() {
         ]
       : [
           { label: 'Zeit', value: duration(tour.moving_time) },
-          { label: 'Distanz', value: km(tour.distance) },
+          { label: 'Distanz', value: kmExact(tour.distance) },
           { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
           { label: 'Max. Tempo', value: kmh(tour.max_speed) },
         ];
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: insets.top + 66, right: 19 }}>
+      <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: insets.top + 122, right: 19 }}>
         {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: insets.top + 70, bottom: 360, left: 40, right: 40 } }} />}
         <RouteLayer shape={shape} />
         {rangeShape && (
@@ -112,12 +113,14 @@ export default function ProfileView() {
             <Layer id="cursor-dot" type="circle" paint={{ 'circle-radius': 9, 'circle-color': color, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 }} />
           </GeoJSONSource>
         )}
+        {showMe && <UserLocation />}
       </Map>
 
       <Pressable onPress={() => router.back()} style={[styles.round, { top: insets.top + 8, left: 16, backgroundColor: c.surface }, shadow]}>
         <ArrowLeft size={22} color={c.text} />
       </Pressable>
       <MapTypeButton scope="verlauf" style={{ position: 'absolute', top: insets.top + 8, right: 16 }} />
+      <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={{ position: 'absolute', top: insets.top + 64, right: 16 }} />
 
       <View style={[styles.panel, { backgroundColor: c.surface, paddingBottom: insets.bottom + 12 }, shadow]}>
         <View style={styles.head}>

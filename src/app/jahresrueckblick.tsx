@@ -1,11 +1,12 @@
 import * as Sharing from 'expo-sharing';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Mountain, Share2, Star } from 'lucide-react-native';
+import { Mountain, Share2 } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { SportDots, useSportSwipe } from '@/components/SportSwipe';
+import { Stars } from '@/components/Stars';
 import { Button } from '@/components/ui';
 import { getSport, listPeakVisits, listSports, listTours, type Tour } from '@/lib/db';
 import { dateLong, duration, km, meters } from '@/lib/format';
@@ -173,9 +174,7 @@ export default function YearReview() {
                       <Text style={{ fontSize: 13, color: c.muted }}>Lieblingstour</Text>
                       <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={2}>{data.rated.name}</Text>
                     </View>
-                    <View style={{ flexDirection: 'row', gap: 1 }}>
-                      {Array.from({ length: data.rated.rating ?? 0 }, (_, i) => <Star key={i} size={15} color="#F59F00" fill="#F59F00" />)}
-                    </View>
+                    <Stars value={data.rated.rating} size={15} />
                   </Pressable>
                 )}
                 {data.topPeak && (

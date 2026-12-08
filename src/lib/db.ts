@@ -202,9 +202,13 @@ export function createTour(sport: string, startedAt: number): number {
 function defaultName(sport: string, t: number) {
   const h = new Date(t).getHours();
   const tageszeit = h < 11 ? 'Morgen' : h < 14 ? 'Mittag' : h < 18 ? 'Nachmittag' : 'Abend';
+  return `${sportWord(sport)} am ${tageszeit}`;
+}
+
+/** Wort für die Sportart in Namensvorschlägen, z. B. „Radtour“ */
+export function sportWord(sport: string) {
   const known: Record<string, string> = { wandern: 'Wanderung', rad: 'Radtour', mtb: 'MTB-Tour', laufen: 'Lauf' };
-  const art = known[sport] ?? getSport(sport)?.name ?? 'Tour';
-  return `${art} am ${tageszeit}`;
+  return known[sport] ?? getSport(sport)?.name ?? 'Tour';
 }
 
 export function addPoints(tourId: number, seg: number, pts: Omit<TrackPoint, 'seg'>[]) {

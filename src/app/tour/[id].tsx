@@ -1,11 +1,11 @@
-import { Camera, type CameraRef, Map, type MapRef, Marker as MapMarker } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, Map, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mic, Mountain, Navigation, Pencil, Repeat, Route as RouteIcon, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
+import { Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mic, Mountain, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, TrendingUp, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
+import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { OptionSheet } from '@/components/OptionSheet';
 import { GradeLegend } from '@/components/GradeLegend';
@@ -22,7 +22,7 @@ import { Button, Card, ValueGrid } from '@/components/ui';
 import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, listCollections, listTours, listMarkers, listSports, listTourPeaks, setSetting, setTourCollections, updateTourInfo } from '@/lib/db';
 import { markerEmoji, markerLabel } from '@/lib/markers';
 import { useTourPhotos } from '@/lib/photos';
-import { dateLong, duration, km, kmh, meters, time } from '@/lib/format';
+import { dateLong, duration, km, kmh, meters, time, kmExact } from '@/lib/format';
 import { bounds, buildProfile, gradeColors, toLineString } from '@/lib/geo';
 import { planFromTour, shareTourGpx } from '@/lib/importExport';
 import { iconFor } from '@/lib/sports';
@@ -57,6 +57,7 @@ export default function TourDetail() {
   const [photo, setPhoto] = useState<string | null>(null);
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
+  const [showMe, setShowMe] = useState(false);
   const shareRef = useRef<View>(null);
   const [snap, setSnap] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -106,12 +107,13 @@ export default function TourDetail() {
     router.push({ pathname: '/verlauf', params: { id: String(tourId), art, ...(i != null ? { i: String(i) } : {}) } });
   }
 
-  function ChartHead({ title, art }: { title: string; art: string }) {
+  function ChartHead({ title, art, icon: Icon }: { title: string; art: string; icon: typeof Mountain }) {
     return (
       <Pressable
         onPress={() => openProfile(art, cur?.art === art ? cur.i : undefined)}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.6 : 1, marginBottom: 10 })}
       >
+        <Icon size={20} color={c.accent} />
         <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }}>{title}</Text>
         <ChevronRight size={22} color={c.muted} />
       </Pressable>
@@ -158,7 +160,7 @@ export default function TourDetail() {
       />
       <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={[styles.mapBox, { backgroundColor: c.surface2 }]}>
-          <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 130, right: 15 }}>
+          <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 186, right: 15 }}>
             {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
             <RouteLayer shape={shape} />
             {peaks.map((p) => (
@@ -174,8 +176,10 @@ export default function TourDetail() {
                 <Image source={{ uri: p.uri }} style={styles.photoPin} />
               </MapMarker>
             ))}
+            {showMe && <UserLocation />}
           </Map>
           <MapTypeButton scope="tour" style={{ position: 'absolute', top: 12, right: 12 }} />
+          <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={{ position: 'absolute', top: 124, right: 12 }} />
           {bbox && (
             <MapRoundButton
               icon={Expand}
@@ -218,7 +222,7 @@ export default function TourDetail() {
               columns={2}
               items={[
                 { label: 'Zeit', value: duration(tour.moving_time) },
-                { label: 'Distanz', value: km(tour.distance) },
+                { label: 'Distanz', value: kmExact(tour.distance) },
                 { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
                 { label: 'Aufstieg', value: meters(tour.ascent) },
               ]}
@@ -226,16 +230,21 @@ export default function TourDetail() {
           </Card>
 
           {tour.notes ? (
-            <Card>
+            <Card style={{ gap: 6 }}>
+              <View style={styles.cardHead}>
+                <NotebookPen size={20} color={c.accent} />
+                <Text style={[styles.cardTitle, { color: c.text }]}>Notiz</Text>
+              </View>
               <Text style={{ fontSize: 15, color: c.text, lineHeight: 21 }}>{tour.notes}</Text>
             </Card>
           ) : null}
 
           {peaks.length > 0 && (
             <Card style={{ gap: 4 }}>
-              <Text style={{ fontSize: 17, fontWeight: '700', color: c.text, marginBottom: 4 }}>
-                {peaks.length === 1 ? '1 Gipfel' : `${peaks.length} Gipfel`}
-              </Text>
+              <View style={styles.cardHead}>
+                <Mountain size={20} color={c.accent} />
+                <Text style={[styles.cardTitle, { color: c.text }]}>{peaks.length === 1 ? '1 Gipfel' : `${peaks.length} Gipfel`}</Text>
+              </View>
               {peaks.map((p) => (
                 <View key={p.id} style={[styles.markerRow, { borderBottomColor: c.line }]}>
                   <View style={[styles.peakPin, { width: 28, height: 28 }]}>
@@ -250,7 +259,7 @@ export default function TourDetail() {
           )}
 
           <Card style={{ gap: 14 }}>
-            <ChartHead title="Höhenprofil" art="hoehe" />
+            <ChartHead title="Höhenprofil" art="hoehe" icon={TrendingUp} />
             <ProfileChart
               unit="m"
               color={c.accent}
@@ -273,7 +282,7 @@ export default function TourDetail() {
           </Card>
 
           <Card style={{ gap: 14 }}>
-            <ChartHead title="Tempo" art="tempo" />
+            <ChartHead title="Tempo" art="tempo" icon={Gauge} />
             <ProfileChart
               unit="km/h"
               color={c.route}
@@ -296,7 +305,10 @@ export default function TourDetail() {
           </Card>
 
           <Card style={{ gap: 10 }}>
-            <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>Wegarten</Text>
+            <View style={styles.cardHead}>
+              <RouteIcon size={20} color={c.accent} />
+              <Text style={[styles.cardTitle, { color: c.text }]}>Wegarten</Text>
+            </View>
             {tourWays ? (
               <WayBar ways={tourWays} />
             ) : (
@@ -396,7 +408,10 @@ export default function TourDetail() {
 
           {markers.length > 0 && (
             <Card style={{ gap: 4 }}>
-              <Text style={{ fontSize: 17, fontWeight: '700', color: c.text, marginBottom: 4 }}>Markierungen</Text>
+              <View style={styles.cardHead}>
+                <MapPin size={20} color={c.accent} />
+                <Text style={[styles.cardTitle, { color: c.text }]}>Markierungen</Text>
+              </View>
               {markers.map((m) => (
                 <View key={m.id} style={[styles.markerRow, { borderBottomColor: c.line }]}>
                   <Text style={{ fontSize: 20 }}>{markerEmoji(m.kind)}</Text>
@@ -550,6 +565,8 @@ export default function TourDetail() {
 }
 
 const styles = StyleSheet.create({
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  cardTitle: { flex: 1, fontSize: 17, fontWeight: '700' },
   runRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 8, borderTopWidth: StyleSheet.hairlineWidth, borderRadius: 8 },
   badge: { fontSize: 11, fontWeight: '700', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
   peakPin: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#8A5A2B', borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },

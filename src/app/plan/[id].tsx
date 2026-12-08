@@ -12,8 +12,8 @@ import { WayBar } from '@/components/WayBar';
 import { ProfileChart } from '@/components/ProfileChart';
 import { SportPicker } from '@/components/SportPicker';
 import { Button, ValueGrid } from '@/components/ui';
-import { deletePlan, getLastSport, getPlan, getSetting, getSport, listSports, listTours, renamePlan, savePlan, setPlanRating, setSetting } from '@/lib/db';
-import { duration, km, meters } from '@/lib/format';
+import { deletePlan, getLastSport, getPlan, getSetting, getSport, listSports, listTours, renamePlan, sportWord, savePlan, setPlanRating, setSetting } from '@/lib/db';
+import { duration, km, meters, kmExact } from '@/lib/format';
 import { gradeColors, haversine, type ProfilePoint } from '@/lib/geo';
 import { sharePlanGpx } from '@/lib/importExport';
 import { peaksInBounds } from '@/lib/peaks';
@@ -544,19 +544,24 @@ export default function PlanEditor() {
       then?.(nid);
     };
     const askName = (title: string, preset: string) =>
-      setNameDialog({ title, preset, onDone: (v) => doSave(v || preset || `Geplante Tour ${new Date().toLocaleDateString('de-DE')}`, true) });
-    if (!planId) return name ? doSave(name, true) : askName('Name der Tour', '');
+      setNameDialog({ title, preset, onDone: (v) => doSave(v || preset || defaultPlanName(), true) });
+    if (!planId) return name ? doSave(name, true) : askName('Name der Planung', '');
     if (!dirty) return then?.(planId);
     Alert.alert('Änderungen speichern', undefined, [
       { text: `„${name}“ aktualisieren`, onPress: () => doSave(name, false) },
-      { text: 'Als neue Tour speichern', onPress: () => askName('Name der neuen Tour', `${name} (2)`) },
+      { text: 'Als neue Planung speichern', onPress: () => askName('Name der neuen Planung', `${name} (2)`) },
       { text: 'Abbrechen', style: 'cancel' },
     ]);
   }
 
+  /** Namensvorschlag wie bei Aufzeichnungen: Sportart und Datum, z. B. „Radtour 08.12.2026“ */
+  function defaultPlanName() {
+    return `${sportWord(sport)} ${new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })}`;
+  }
+
   function rename() {
     setNameDialog({
-      title: 'Tour umbenennen',
+      title: 'Planung umbenennen',
       preset: name,
       onDone: (n) => {
         if (!n) return;
@@ -569,10 +574,10 @@ export default function PlanEditor() {
   function saveAsNew() {
     if (!route || points.length < 2) return;
     setNameDialog({
-      title: 'Als neue Tour speichern',
+      title: 'Als neue Planung speichern',
       preset: name ? `${name} (2)` : '',
       onDone: (n) => {
-        const nid = savePlan(null, planInput(n || `Geplante Tour ${new Date().toLocaleDateString('de-DE')}`));
+        const nid = savePlan(null, planInput(n || defaultPlanName()));
         if (rating != null) setPlanRating(nid, rating);
         setPlanId(nid);
         setName(n);
@@ -873,7 +878,7 @@ export default function PlanEditor() {
                 columns={4}
                 items={[
                   { label: 'Zeit', value: duration(route.duration) },
-                  { label: 'Distanz', value: km(route.distance) },
+                  { label: 'Distanz', value: kmExact(route.distance) },
                   { label: 'Aufstieg', value: route.routed ? meters(route.ascent) : '–' },
                   { label: 'Abstieg', value: route.routed ? meters(route.descent) : '–' },
                 ]}
@@ -909,7 +914,7 @@ export default function PlanEditor() {
           { id: 'list', label: 'Wegpunkte als Liste', icon: <List size={20} color={c.text} /> },
           { id: 'mine', label: showMine ? 'Meine Touren ausblenden' : 'Meine Touren einblenden', icon: showMine ? <EyeOff size={20} color={c.text} /> : <Eye size={20} color={c.text} /> },
           ...(route ? [{ id: 'offline', label: 'Karte offline speichern', icon: <CloudDownload size={20} color={c.text} /> }] : []),
-          ...(planId && route ? [{ id: 'copy', label: 'Als neue Tour speichern', icon: <Copy size={20} color={c.text} /> }] : []),
+          ...(planId && route ? [{ id: 'copy', label: 'Als neue Planung speichern', icon: <Copy size={20} color={c.text} /> }] : []),
           ...(route ? [{ id: 'gpx', label: 'GPX teilen', icon: <Share2 size={20} color={c.text} /> }] : []),
           ...(planId ? [{ id: 'delete', label: 'Löschen', icon: <Trash size={20} color={c.danger} /> }] : []),
         ]}

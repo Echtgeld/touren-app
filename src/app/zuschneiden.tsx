@@ -5,10 +5,11 @@ import { useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MapTypeButton } from '@/components/MapTypeButton';
 import { ProfileChart } from '@/components/ProfileChart';
 import { Button, Segmented, ValueGrid } from '@/components/ui';
 import { getPoints, getTour, trimTour } from '@/lib/db';
-import { clock, km, time } from '@/lib/format';
+import { clock, km, time, kmExact } from '@/lib/format';
 import { bounds, buildProfile } from '@/lib/geo';
 import { radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
@@ -66,7 +67,7 @@ export default function TrimScreen() {
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Stack.Screen options={{ headerShown: true, title: 'Zuschneiden' }} />
       <View style={{ flex: 1 }}>
-        <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 12, right: 15 }}>
+        <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 70, right: 15 }}>
           {bbox && <Camera initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
           <GeoJSONSource id="cutA" data={lines.cutA}>
             <Layer id="cutA-line" type="line" paint={{ 'line-color': '#888888', 'line-width': 4, 'line-dasharray': [1, 1] }} />
@@ -79,6 +80,7 @@ export default function TrimScreen() {
             <Layer id="keep-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.route, 'line-width': 5 }} />
           </GeoJSONSource>
         </Map>
+        <MapTypeButton scope="tour" style={{ position: 'absolute', top: 12, right: 12 }} />
       </View>
       <View style={[styles.panel, { backgroundColor: c.surface, paddingBottom: insets.bottom + 12 }]}>
         <Segmented options={MODES} value={mode} onChange={setMode} />
@@ -97,7 +99,7 @@ export default function TrimScreen() {
           items={[
             { label: 'Neuer Start', value: time(a.t) },
             { label: 'Neues Ende', value: time(b.t) },
-            { label: 'Distanz', value: km(b.d - a.d) },
+            { label: 'Distanz', value: kmExact(b.d - a.d) },
             { label: 'Dauer', value: clock((b.t - a.t) / 1000) },
           ]}
           columns={4}

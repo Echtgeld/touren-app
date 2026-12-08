@@ -27,8 +27,8 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Sportart und Sterne oben im Bereich unter der Karte
 • Werte antippen: Höhenprofil und Wegarten (Asphalt, Schotter, Pfad) ein- und ausklappen.
 • Höhenprofil antippen oder darüber wischen: die Stelle wird auf der Karte gezeigt
-• Drei Punkte oben rechts: Umbenennen, Wegen folgen an/aus, Wegpunkte als Liste, Meine Touren einblenden, Karte offline speichern, Als neue Tour speichern, GPX teilen, Löschen
-• Nach Änderungen fragt Speichern: diese Tour aktualisieren oder als neue Tour speichern
+• Drei Punkte oben rechts: Umbenennen, Wegen folgen an/aus, Wegpunkte als Liste, Meine Touren einblenden, Karte offline speichern, Als neue Planung speichern, GPX teilen, Löschen
+• Nach Änderungen fragt Speichern: diese Planung aktualisieren oder als neue Planung speichern
 • Namen per Sprache: Mikrofon im Namensfenster, Befehle „fertig“, „löschen“, „zurück“, „abbrechen“, „heute“ (Wörter in den Einstellungen änderbar)
 • Die Liste der Planungen lässt sich sortieren, auch nach Sternen
 • „GPX importieren“: fertige Route (z. B. aus Komoot) als Planung übernehmen
@@ -63,7 +63,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 *Touren*
 • Oben deine Summen, auch je Sportart, darunter „Meine Touren“
 • Nach Sammlung filtern, z. B. „Lieblingsrunden“
-• Suchen nach Name oder Ort, nach Sportart filtern, sortieren (auch nach Sternen)
+• Suchen nach Name oder Ort, nach Sportart filtern (auch seitlich wischen), sortieren (auch nach Sternen)
 • „Kartenansicht“: Zahlen zeigen, wie viele Touren dort starten, braune Punkte sind deine Gipfel. Zahl antippen, dann unten die Tour wählen.
 • Heatmap: alle gefahrenen Wege auf einen Blick
 • „Import“: GPX-Dateien, z. B. aus Komoot

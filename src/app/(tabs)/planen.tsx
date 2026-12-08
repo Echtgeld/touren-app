@@ -1,9 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowDownUp, FileUp, Plus, Signpost, Star } from 'lucide-react-native';
+import { ArrowDownUp, FileUp, Plus, Signpost } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
+import { Stars } from '@/components/Stars';
 import { OptionSheet } from '@/components/OptionSheet';
 import { RouteThumb } from '@/components/RouteThumb';
 import { Button } from '@/components/ui';
@@ -93,7 +94,7 @@ export default function PlansScreen() {
           </Text>
         </View>
       }
-      ListEmptyComponent={<EmptyState icon={Signpost} title="Noch keine geplanten Touren" text="Plane deine nächste Tour und lass sie dir beim Aufzeichnen als Linie anzeigen." />}
+      ListEmptyComponent={<EmptyState icon={Signpost} title="Noch keine Planungen" text="Plane deine nächste Tour und lass sie dir beim Aufzeichnen als Linie anzeigen." />}
       renderItem={({ item }) => {
         const sp = sports.find((s) => s.id === item.sport);
         const Icon = iconFor(sp?.icon);
@@ -104,20 +105,16 @@ export default function PlansScreen() {
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={{ fontSize: 18, fontWeight: '700', color: c.text }} numberOfLines={1}>{item.name}</Text>
               <Text style={{ fontSize: 15, color: c.text }}>
-                {duration(item.duration)} · {km(item.distance)}{item.routed ? ` · ↗ ${meters(item.ascent)}` : ''}
+                {duration(item.duration)} · {km(item.distance)} · ↗ {item.routed ? meters(item.ascent) : '–'}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Icon size={14} color={c.muted} />
                 <Text style={{ fontSize: 13, color: c.muted }}>
                   {sp?.name ?? 'Tour'} · {item.source === 'gpx' ? 'GPX' : item.source === 'tour' ? 'aus Tour' : 'geplant'}
                 </Text>
-                {item.rating != null && item.rating > 0 && (
-                  <View style={{ flexDirection: 'row', gap: 1, marginLeft: 4 }}>
-                    {Array.from({ length: item.rating }, (_, n) => (
-                      <Star key={n} size={12} color="#F08C00" fill="#F08C00" />
-                    ))}
-                  </View>
-                )}
+                <View style={{ marginLeft: 4 }}>
+                  <Stars value={item.rating} size={12} />
+                </View>
               </View>
             </View>
           </Pressable>

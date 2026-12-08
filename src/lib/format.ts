@@ -41,3 +41,9 @@ export function clock(seconds: number) {
   const ss = String(sec).padStart(2, '0');
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
+
+/** Distanz genau (unter 100 km mit zwei Nachkommastellen), für die großen Werte einer Tour */
+export const kmExact = (m: number) => distanceParts(m).join(' ');
+
+/** Datum mit Uhrzeit, überall gleich: „Sa., 06.12.2026 · 10:15“ */
+export const dateTime = (ms: number) => `${dateLong(ms)} · ${time(ms)}`;

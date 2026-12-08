@@ -1,5 +1,7 @@
-import { Check, Layers } from 'lucide-react-native';
-import { useState } from 'react';
+import type { CameraRef } from '@maplibre/maplibre-react-native';
+import * as Location from 'expo-location';
+import { Check, Layers, LocateFixed } from 'lucide-react-native';
+import { type RefObject, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -61,5 +63,30 @@ export function MapRoundButton({ icon: Icon, onPress, style, label }: { icon: ty
     <Pressable accessibilityLabel={label} style={[styles.fab, { backgroundColor: c.surface }, shadow, style]} onPress={onPress}>
       <Icon size={22} color={c.text} />
     </Pressable>
+  );
+}
+
+/**
+ * „Mein Standort“ für Karten ohne Aufzeichnung: fragt einmal nach dem Standort,
+ * zeigt den blauen Punkt (onShow) und fährt die Karte dorthin.
+ */
+export function LocateButton({ cameraRef, onShow, style }: { cameraRef: RefObject<CameraRef | null>; onShow: () => void; style?: object }) {
+  return (
+    <MapRoundButton
+      icon={LocateFixed}
+      label="Mein Standort"
+      style={style}
+      onPress={async () => {
+        const perm = await Location.requestForegroundPermissionsAsync();
+        if (perm.status !== 'granted') return;
+        onShow();
+        try {
+          const l = (await Location.getLastKnownPositionAsync({ maxAge: 120_000 })) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+          cameraRef.current?.flyTo({ center: [l.coords.longitude, l.coords.latitude], zoom: 14, duration: 800 });
+        } catch {
+          // kein Standort verfügbar
+        }
+      }}
+    />
   );
 }
