@@ -1,6 +1,6 @@
 import { Camera, type CameraRef, Map, type MapRef, Marker as MapMarker } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mic, Mountain, Navigation, Pencil, Route as RouteIcon, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
+import { Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mic, Mountain, Navigation, Pencil, Repeat, Route as RouteIcon, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,13 +12,14 @@ import { GradeLegend } from '@/components/GradeLegend';
 import { NameDialog } from '@/components/NameDialog';
 import { WayBar } from '@/components/WayBar';
 import { fetchTourWays } from '@/lib/tourWays';
+import { findSameRoute } from '@/lib/sameRoute';
 import type { WayMix } from '@/lib/routing';
 import { ShareCard, shareTourImage } from '@/components/ShareCard';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { Button, Card, ValueGrid } from '@/components/ui';
-import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, listCollections, listMarkers, listSports, listTourPeaks, setSetting, setTourCollections, updateTourInfo } from '@/lib/db';
+import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, listCollections, listTours, listMarkers, listSports, listTourPeaks, setSetting, setTourCollections, updateTourInfo } from '@/lib/db';
 import { markerEmoji, markerLabel } from '@/lib/markers';
 import { useTourPhotos } from '@/lib/photos';
 import { dateLong, duration, km, kmh, meters, time } from '@/lib/format';
@@ -69,6 +70,14 @@ export default function TourDetail() {
       return null;
     }
   }, [tour]);
+
+  // „Diese Strecke“: alle Fahrten auf derselben Strecke
+  const sameRuns = useMemo(() => (tour?.ended_at ? findSameRoute(tour, listTours()) : []), [tour]);
+  const fastestId = useMemo(() => {
+    let best: { id: number; t: number } | null = null;
+    for (const r of sameRuns) if (r.tour.moving_time > 0 && (!best || r.tour.moving_time < best.t)) best = { id: r.tour.id, t: r.tour.moving_time };
+    return best?.id ?? null;
+  }, [sameRuns]);
 
   if (!tour) {
     return (
@@ -316,6 +325,47 @@ export default function TourDetail() {
             )}
           </Card>
 
+          {sameRuns.length > 1 && (
+            <Card style={{ gap: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                <Repeat size={20} color={c.accent} />
+                <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }}>Diese Strecke</Text>
+                <Text style={{ color: c.muted }}>{sameRuns.length}× gefahren</Text>
+              </View>
+              {sameRuns.map((r) => {
+                const self = r.tour.id === tour.id;
+                const fast = r.tour.id === fastestId;
+                return (
+                  <Pressable
+                    key={r.tour.id}
+                    disabled={self}
+                    onPress={() => router.push(`/tour/${r.tour.id}`)}
+                    style={[styles.runRow, { borderTopColor: c.line, backgroundColor: self ? c.surface2 : 'transparent' }]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: c.text, fontWeight: self ? '700' : '500' }}>
+                        {dateLong(r.tour.started_at)} · {time(r.tour.started_at)}
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
+                        {self && <Text style={[styles.badge, { backgroundColor: c.line, color: c.text }]}>diese Tour</Text>}
+                        {fast && <Text style={[styles.badge, { backgroundColor: c.accent, color: c.onAccent }]}>schnellste</Text>}
+                        {r.reversed && <Text style={[styles.badge, { backgroundColor: c.line, color: c.text }]}>umgekehrt</Text>}
+                      </View>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={{ color: c.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{duration(r.tour.moving_time)}</Text>
+                      <Text style={{ color: c.muted, fontSize: 13 }}>{kmh(r.tour.avg_speed)}</Text>
+                    </View>
+                    {!self && <ChevronRight size={18} color={c.muted} />}
+                  </Pressable>
+                );
+              })}
+              <Text style={{ color: c.muted, fontSize: 13, lineHeight: 18, marginTop: 4 }}>
+                Gleiche Sportart, Start und Ziel je unter 300 m entfernt, Distanz ± 10 % und mindestens 90 % der Strecke höchstens 50 m daneben. Zeit = Bewegungszeit.
+              </Text>
+            </Card>
+          )}
+
           <Card style={{ gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Images size={20} color={c.accent} />
@@ -500,6 +550,8 @@ export default function TourDetail() {
 }
 
 const styles = StyleSheet.create({
+  runRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 8, borderTopWidth: StyleSheet.hairlineWidth, borderRadius: 8 },
+  badge: { fontSize: 11, fontWeight: '700', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
   peakPin: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#8A5A2B', borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   mapBox: { height: 300 },

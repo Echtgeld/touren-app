@@ -546,6 +546,7 @@ export function getPlan(id: number): Plan | null {
 
 /** Neue Planung speichern (id = null) oder vorhandene überschreiben. Liefert die id. */
 export function savePlan(id: number | null, p: PlanInput): number {
+  setSetting('guideRev', String(Date.now()));
   if (id) {
     db.runSync(
       'UPDATE plans SET name = ?, sport = ?, waypoints = ?, line = ?, routed = ?, distance = ?, ascent = ?, descent = ?, duration = ?, ways = ? WHERE id = ?',

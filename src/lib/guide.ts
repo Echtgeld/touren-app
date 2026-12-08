@@ -37,6 +37,12 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • „Wegen folgen“ aus: gerade Linien, geht auch ohne Netz
 • Nachfahren zeigt die Planung als Linie, die Aufzeichnung startest du wie immer mit Start
 
+*Nachfahren unterwegs*
+• Oben steht die Vorlage, beim Aufzeichnen mit Restweg, Aufstieg und geschätzter Ankunft
+• Vorlage antippen: Route anpassen (Speichern führt zurück zur Aufzeichnung), Ab hier neu berechnen (vom Standort über die noch offenen Wegpunkte, gespeichert als „… (angepasst)“), Zurück zum Start (orange Linie), Vorlage entfernen
+• Mehr als 50 m neben der Route: Vibration und Ansage, abschaltbar in den Einstellungen
+• Abbiegehinweise per Sprache: in den Einstellungen einschalten (Standard aus)
+
 *Statistik*
 • Oben Sportart und Zeitraum (Tag, Woche, Monat, Jahr) wählen
 • Pfeile neben der Überschrift: früherer Zeitraum, gilt für die ganze Seite
@@ -44,6 +50,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Diagramm: Zeit, Distanz, Aufstieg oder Gipfel, nach Wochen oder Monaten
 • Darunter Gipfel, „Nach Sportart“ und persönliche Rekorde (eigene Sportart-Auswahl, Vorgabe in den Einstellungen)
 • Ganz unten Ziele und der Kalender zum Aufklappen
+• Zeitraum Jahr: „Jahresrückblick“ mit Monaten, Highlights und Gipfeln, auch als Bild zum Teilen
 
 *Gipfel sammeln*
 • Führt eine Tour näher als 50 m an einem Gipfel vorbei, wird er gesammelt
@@ -62,6 +69,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 *Eine Tour ansehen*
 • Oben Zeit, Distanz, Ø-Tempo und Aufstieg
 • Darunter Gipfel, Höhenprofil (steile Stücke gelb, orange, rot), Tempo, Wegarten, Fotos
+• „Diese Strecke“: alle Fahrten auf derselben Strecke mit Zeiten, die schnellste markiert, auch umgekehrt gefahrene
 • Wegarten: bei nachgefahrenen Planungen automatisch, sonst „Wegarten ermitteln“ (schickt vereinfachte Punkte der Strecke an BRouter)
 • Ins Diagramm tippen: Werte an der Stelle. Auf die Überschrift tippen: große Karte mit Cursor
 • In der großen Karte: mit zwei Fingern im Diagramm zoomen, der Bereich wird auf der Karte lila markiert. „Ganze Tour“ zoomt zurück

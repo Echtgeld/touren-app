@@ -1,7 +1,7 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronDown, ChevronUp, LocateFixed, MapPinPlus, Navigation, Pause, Play, Square, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Ellipsis, LocateFixed, MapPinPlus, Navigation, Pause, Play, Square, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,7 @@ import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { Button } from '@/components/ui';
-import { addMarker, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getTour, lastPoint, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
+import { addMarker, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
 import { clock, distanceParts, meterParts, type Parts, speedParts } from '@/lib/format';
 import { buildProfile, computeStats, type ProfilePoint, toLineString, type TourStats } from '@/lib/geo';
 import { MARKER_KINDS } from '@/lib/markers';
@@ -22,24 +22,48 @@ import { ensurePermissions, pauseRecording, restoreRecording, resumeRecording, s
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { getDefault } from '@/lib/defaults';
+import { type BackRoute, getBackRoute, getNavState, guideSource, locate, locateFrom, makeGuide, type NavState, resetNav, setBackRoute } from '@/lib/guideNav';
+import { planFromTour } from '@/lib/importExport';
+import { brouterProfile, brouterRoute, type LngLat, type RoutePoint, straightRoute, thinLine } from '@/lib/routing';
 
 type Value = { label: string; parts: Parts };
-type Guide = { id: number; name: string; line: [number, number][] };
+type Guide = { id: number; key: string; name: string; line: [number, number][]; sport: string; planId: number | null; tourId: number | null };
 
 function loadGuide(): Guide | null {
-  const raw = getSetting('guideTour') ?? '';
   // geplante Tour („p:<id>“) oder aufgezeichnete Tour (<id>)
-  if (raw.startsWith('p:')) {
-    const plan = getPlan(Number(raw.slice(2)));
-    if (!plan) return null;
-    const line = (JSON.parse(plan.line) as number[][]).map((p) => [p[0], p[1]] as [number, number]);
-    return { id: -plan.id, name: plan.name, line };
+  const src = guideSource();
+  if (!src) return null;
+  return {
+    id: src.planId ? -src.planId : src.tourId ?? 0,
+    key: `${src.key}#${getSetting('guideRev') ?? ''}`,
+    name: src.name,
+    line: src.line.map((p) => [p[0], p[1]] as [number, number]),
+    sport: src.sport,
+    planId: src.planId,
+    tourId: src.tourId,
+  };
+}
+
+/** Aktueller Standort: letzter aufgezeichneter Punkt oder GPS */
+async function here(): Promise<LngLat | null> {
+  const st = getRecordingState();
+  const p = st ? lastPoint(st.tourId) : null;
+  if (p && Date.now() - p.t < 120_000) return [p.lon, p.lat];
+  try {
+    const l = (await Location.getLastKnownPositionAsync({ maxAge: 60_000 })) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }));
+    return [l.coords.longitude, l.coords.latitude];
+  } catch {
+    return p ? [p.lon, p.lat] : null;
   }
-  const id = Number(raw);
-  if (!id) return null;
-  const t = getTour(id);
-  if (!t?.line) return null;
-  return { id, name: t.name, line: JSON.parse(t.line) };
+}
+
+function routeKind(sport: string) {
+  const s = getSport(sport);
+  return brouterProfile(s?.icon, s?.name);
+}
+
+function clockTime(ms: number) {
+  return new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 }
 
 export default function RecordScreen() {
@@ -61,6 +85,10 @@ export default function RecordScreen() {
   const [page, setPage] = useState(0);
   const [pageWidth, setPageWidth] = useState(0);
   const [guide, setGuide] = useState<Guide | null>(null);
+  const [back, setBack] = useState<BackRoute | null>(getBackRoute());
+  const [nav, setNav] = useState<NavState | null>(null);
+  const [guideSheet, setGuideSheet] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const cameraRef = useRef<CameraRef>(null);
 
   useEffect(() => {
@@ -86,6 +114,9 @@ export default function RecordScreen() {
     // Auto-Pause: kein neuer Punkt seit 20 s oder zu langsam → Bewegungszeit steht
     const last = pts[pts.length - 1];
     setStanding(!s.paused && !!last && (Date.now() - last.t > 20_000 || (last.speed != null && last.speed >= 0 && last.speed < 0.6)));
+    // Restweg und Abweichung beim Nachfahren (rechnet der Standort-Task mit)
+    const n = getSetting('guideTour') ? getNavState() : null;
+    setNav(n && Date.now() - n.t < 5 * 60_000 ? n : null);
   }, []);
 
   useFocusEffect(
@@ -102,8 +133,9 @@ export default function RecordScreen() {
       });
       // Vorlage zum Nachfahren (aus der Tourdetail-Seite gesetzt)
       const g = loadGuide();
+      setBack(getBackRoute());
       setGuide((prev) => {
-        if (g && g.id !== prev?.id && !getRecordingState()) {
+        if (g && g.key !== prev?.key && !getRecordingState()) {
           const xs = g.line.map((p) => p[0]);
           const ys = g.line.map((p) => p[1]);
           setFollow(false);
@@ -189,6 +221,115 @@ export default function RecordScreen() {
     refresh();
   }
 
+  /** Vorlage als bearbeitbare Planung (aus einer gefahrenen Tour wird dafür eine Planung angelegt) */
+  function editablePlan(): number | null {
+    const src = guideSource();
+    if (!src) return null;
+    if (src.planId) return src.planId;
+    const id = src.tourId ? planFromTour(src.tourId) : null;
+    if (id) setSetting('guideTour', `p:${id}`);
+    return id;
+  }
+
+  function reloadGuide() {
+    resetNav();
+    setNav(null);
+    setBack(getBackRoute());
+    setGuide(loadGuide());
+  }
+
+  function removeGuide() {
+    setSetting('guideTour', '');
+    setBackRoute(null);
+    resetNav();
+    setNav(null);
+    setBack(null);
+    setGuide(null);
+  }
+
+  function adjustRoute() {
+    const id = editablePlan();
+    if (!id) return Alert.alert('Nicht möglich', 'Die Vorlage hat zu wenige Punkte.');
+    router.push({ pathname: '/plan/[id]', params: { id: String(id), from: 'aufzeichnen' } });
+  }
+
+  async function backToStart() {
+    if (!guide) return;
+    setBusy('Weg zum Start wird berechnet …');
+    try {
+      const pos = await here();
+      if (!pos) return Alert.alert('Kein Standort', 'Warte kurz, bis der Standort da ist.');
+      const start = guide.line[0];
+      const { profile, kind } = routeKind(guide.sport);
+      let r;
+      try {
+        r = await brouterRoute([pos, start], profile, kind);
+      } catch {
+        r = straightRoute([pos, start], kind);
+        Alert.alert('Ohne Netz', 'Der Weg zum Start ist nur als gerade Linie eingezeichnet.');
+      }
+      setBackRoute({ line: thinLine(r.line), duration: r.duration });
+      reloadGuide();
+      const xs = r.line.map((p) => p[0]);
+      const ys = r.line.map((p) => p[1]);
+      setFollow(false);
+      cameraRef.current?.fitBounds([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], { padding: { top: 140, bottom: 280, left: 40, right: 40 }, duration: 800 });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** Vom Standort über die noch nicht erreichten Wegpunkte neu berechnen */
+  async function recalcFromHere() {
+    const pid = editablePlan();
+    const plan = pid ? getPlan(pid) : null;
+    if (!plan) return Alert.alert('Nicht möglich', 'Die Vorlage hat zu wenige Punkte.');
+    setBusy('Route wird neu berechnet …');
+    try {
+      const pos = await here();
+      if (!pos) return Alert.alert('Kein Standort', 'Warte kurz, bis der Standort da ist.');
+      const line = JSON.parse(plan.line) as RoutePoint[];
+      const wps = JSON.parse(plan.waypoints) as LngLat[];
+      const g = makeGuide(line);
+      const cur = locate(g, pos[1], pos[0], null).along;
+      let from = 0;
+      const rest: LngLat[] = [];
+      for (const w of wps) {
+        const l = locateFrom(g, w[1], w[0], from);
+        from = l.idx;
+        if (l.along > cur + 30) rest.push(w);
+      }
+      if (!rest.length) return Alert.alert('Nichts mehr übrig', 'Alle Wegpunkte der Vorlage liegen schon hinter dir. Mit „Zurück zum Start“ bekommst du den Weg zum Start.');
+      const pts: LngLat[] = [pos, ...rest];
+      const { profile, kind } = routeKind(plan.sport);
+      let r;
+      try {
+        r = plan.routed ? await brouterRoute(pts, profile, kind) : straightRoute(pts, kind);
+      } catch {
+        r = straightRoute(pts, kind);
+        Alert.alert('Ohne Netz', 'Die neue Route ist nur mit geraden Linien verbunden.');
+      }
+      const name = /\(angepasst\)$/.test(plan.name) ? plan.name : `${plan.name} (angepasst)`;
+      const nid = savePlan(name === plan.name ? plan.id : null, {
+        name,
+        sport: plan.sport,
+        waypoints: JSON.stringify(pts),
+        line: JSON.stringify(thinLine(r.line)),
+        routed: r.routed ? 1 : 0,
+        distance: r.distance,
+        ascent: r.ascent,
+        descent: r.descent,
+        duration: r.duration,
+        ways: r.ways ? JSON.stringify(r.ways) : plan.ways,
+      });
+      setSetting('guideTour', `p:${nid}`);
+      setBackRoute(null);
+      reloadGuide();
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const recording = rec != null;
   const pages: Value[][] = [
     [
@@ -226,7 +367,13 @@ export default function RecordScreen() {
         {guide && (
           <GeoJSONSource id="guide" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: guide.line } }}>
             <Layer id="guide-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8 }} />
-            <Layer id="guide-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#2F6FDE', 'line-width': 5, 'line-dasharray': [1.5, 1.2] }} />
+            <Layer id="guide-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#2F6FDE', 'line-width': 5, 'line-dasharray': [1.5, 1.2], 'line-opacity': back ? 0.45 : 1 }} />
+          </GeoJSONSource>
+        )}
+        {guide && back && (
+          <GeoJSONSource id="guide-back" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: back.line.map((p) => [p[0], p[1]]) } }}>
+            <Layer id="back-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8 }} />
+            <Layer id="back-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#F08C00', 'line-width': 5, 'line-dasharray': [1.5, 1.2] }} />
           </GeoJSONSource>
         )}
         {shape && <RouteLayer shape={shape} />}
@@ -235,20 +382,50 @@ export default function RecordScreen() {
       </Map>
 
       {guide && (
-        <View style={[styles.guideChip, { top: insets.top + 12, backgroundColor: c.surface }, shadow]}>
-          <Navigation size={16} color="#2F6FDE" />
-          <Text style={{ flexShrink: 1, color: c.text, fontWeight: '600' }} numberOfLines={1}>Vorlage: {guide.name}</Text>
-          <Pressable
-            hitSlop={10}
-            onPress={() => {
-              setSetting('guideTour', '');
-              setGuide(null);
-            }}
-          >
-            <X size={18} color={c.muted} />
-          </Pressable>
-        </View>
+        <Pressable onPress={() => setGuideSheet(true)} style={[styles.guideChip, { top: insets.top + 12, backgroundColor: c.surface }, shadow]}>
+          <View style={styles.guideRow}>
+            <Navigation size={16} color={back ? '#F08C00' : '#2F6FDE'} />
+            <Text style={{ flex: 1, color: c.text, fontWeight: '600' }} numberOfLines={1}>{back ? 'Zurück zum Start' : `Vorlage: ${guide.name}`}</Text>
+            <Ellipsis size={18} color={c.muted} />
+            <Pressable hitSlop={10} onPress={removeGuide}>
+              <X size={18} color={c.muted} />
+            </Pressable>
+          </View>
+          {busy ? (
+            <Text style={{ color: c.muted, fontSize: 13 }}>{busy}</Text>
+          ) : recording && nav ? (
+            nav.off ? (
+              <Text style={{ color: c.danger, fontSize: 13, fontWeight: '700' }}>Abseits der Route · {Math.round(nav.offDist)} m</Text>
+            ) : (
+              <Text style={{ color: c.muted, fontSize: 13 }} numberOfLines={1}>
+                Noch {distanceParts(nav.remaining).join(' ')} · ↑ {meterParts(nav.ascentLeft).join(' ')} · an ca. {clockTime(Date.now() + nav.timeLeft * 1000)}
+              </Text>
+            )
+          ) : null}
+        </Pressable>
       )}
+
+      <OptionSheet
+        visible={guideSheet}
+        title="Nachfahren"
+        value=""
+        options={[
+          { id: 'adjust', label: 'Route anpassen' },
+          { id: 'recalc', label: 'Ab hier neu berechnen' },
+          back ? { id: 'backOff', label: 'Weg zum Start ausblenden' } : { id: 'back', label: 'Zurück zum Start' },
+          { id: 'remove', label: 'Vorlage entfernen' },
+        ]}
+        onSelect={(id) => {
+          if (id === 'adjust') adjustRoute();
+          else if (id === 'recalc') recalcFromHere();
+          else if (id === 'back') backToStart();
+          else if (id === 'backOff') {
+            setBackRoute(null);
+            reloadGuide();
+          } else if (id === 'remove') removeGuide();
+        }}
+        onClose={() => setGuideSheet(false)}
+      />
 
       <View style={[styles.fabs, { top: insets.top + 12 }]}>
         <MapTypeButton scope="aufzeichnen" />
@@ -268,7 +445,7 @@ export default function RecordScreen() {
       </View>
 
       {recording && standing && (
-        <View style={[styles.autoPause, { backgroundColor: c.surface, top: insets.top + (guide ? 64 : 12) }, shadow]}>
+        <View style={[styles.autoPause, { backgroundColor: c.surface, top: insets.top + (guide ? (nav || busy ? 84 : 64) : 12) }, shadow]}>
           <Pause size={14} color={c.accent} />
           <Text style={{ color: c.text, fontWeight: '600', fontSize: 13 }}>Auto-Pause · Bewegungszeit steht</Text>
         </View>
@@ -382,9 +559,10 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   fabs: { position: 'absolute', right: 16, gap: 12 },
   guideChip: {
-    position: 'absolute', left: 16, right: 80, flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.pill,
+    position: 'absolute', left: 16, right: 80, gap: 2,
+    paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.card,
   },
+  guideRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   autoPause: { position: 'absolute', left: 16, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
   fab: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   sheet: {

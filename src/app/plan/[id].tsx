@@ -71,7 +71,9 @@ export default function PlanEditor() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { mapStyle } = useMapType('planen');
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
+  // aus dem Aufzeichnen-Bildschirm geöffnet („Route anpassen“): Speichern führt zurück
+  const fromRecording = from === 'aufzeichnen';
   const existing = useMemo(() => (id && id !== 'neu' ? getPlan(Number(id)) : null), [id]);
   const sports = useMemo(() => listSports(), []);
   const [planId, setPlanId] = useState<number | null>(existing?.id ?? null);
@@ -619,6 +621,12 @@ export default function PlanEditor() {
   }
 
 
+  function backToRecording(nid: number) {
+    setSetting('guideTour', `p:${nid}`);
+    setSetting('guideBack', '');
+    router.back();
+  }
+
   function follow_() {
     save((nid) => {
       setSetting('guideTour', `p:${nid}`);
@@ -886,7 +894,7 @@ export default function PlanEditor() {
           <Tool icon={Redo2} label="Vorwärts" disabled={redoStack.current.length === 0} onPress={redo} />
           <Tool icon={Repeat} label="Rundtour" disabled={points.length < 2 || loop} onPress={roundTrip} />
           <Tool icon={ArrowLeftRight} label="Umkehren" disabled={points.length < 2} onPress={reverse} />
-          <Tool icon={Save} label={dirty || !planId ? 'Speichern' : 'Gespeichert'} disabled={!route} onPress={() => save()} />
+          <Tool icon={Save} label={dirty || !planId ? 'Speichern' : 'Gespeichert'} disabled={!route} onPress={() => save(fromRecording ? backToRecording : undefined)} />
           <Tool icon={Navigation} label="Nachfahren" disabled={!route} onPress={follow_} accent />
         </View>
       </View>

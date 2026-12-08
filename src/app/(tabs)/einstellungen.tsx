@@ -289,6 +289,8 @@ export default function SettingsScreen() {
         {switchRow("Akku-Sparmodus", "GPS etwas ungenauer und seltener. Hält deutlich länger, Distanz kann leicht abweichen.", rs.powerSave, (v) => updateRs({ powerSave: v }))}
         {switchRow("Hinweis bei Stillstand", "Mitteilung, wenn die Aufzeichnung läuft, du dich aber 15 Minuten nicht bewegt hast.", rs.stillReminder, (v) => updateRs({ stillReminder: v }))}
         {switchRow("Akku-Warnung", "Mitteilung bei 20 % und 10 % Akku während der Aufzeichnung.", rs.batteryWarn, (v) => updateRs({ batteryWarn: v }))}
+        {switchRow("Nachfahren: Warnung beim Verlassen", "Vibration und Ansage, wenn du mehr als 50 m von der Vorlage abweichst, und wenn du wieder auf der Route bist.", rs.offRouteWarn, (v) => updateRs({ offRouteWarn: v }))}
+        {switchRow("Nachfahren: Abbiegehinweise", "Ansage etwa 60 m vor jeder Richtungsänderung der Vorlage, z. B. „In 50 Metern links“. Ermittelt aus der Form der Linie, enge Kurven können auch angesagt werden.", rs.turnHints, (v) => updateRs({ turnHints: v }))}
         <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
           Auto-Pause ist immer aktiv: Stehst du, läuft die Bewegungszeit nicht weiter. Beim Aufzeichnen siehst du dann oben „Auto-Pause“.
         </Text>

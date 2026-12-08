@@ -7,6 +7,7 @@ import * as Speech from 'expo-speech';
 
 import { getSetting, setSetting } from './db';
 import { haversine } from './geo';
+import { navOnLocation, resetNav } from './guideNav';
 
 type Extra = {
   lat: number | null;
@@ -31,9 +32,13 @@ export type Settings = {
   powerSave: boolean;
   stillReminder: boolean;
   batteryWarn: boolean;
+  /** Nachfahren: Warnung beim Verlassen der Route */
+  offRouteWarn: boolean;
+  /** Nachfahren: Abbiegehinweise per Sprache */
+  turnHints: boolean;
 };
 
-const DEFAULTS: Settings = { autoPause: true, announceKm: 0, powerSave: false, stillReminder: true, batteryWarn: true };
+const DEFAULTS: Settings = { autoPause: true, announceKm: 0, powerSave: false, stillReminder: true, batteryWarn: true, offRouteWarn: true, turnHints: false };
 
 export function getRecSettings(): Settings {
   try {
@@ -64,7 +69,7 @@ function save(e: Extra) {
 
 export async function prepareExtras() {
   const s = getRecSettings();
-  if (s.stillReminder || s.batteryWarn) {
+  if (s.stillReminder || s.batteryWarn || s.offRouteWarn) {
     try {
       await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } });
     } catch {
@@ -75,6 +80,7 @@ export async function prepareExtras() {
 
 export function startExtras(resume = false) {
   const old = resume ? load() : null;
+  if (!resume) resetNav();
   const s = getRecSettings();
   const step = s.announceKm * 1000;
   save({
@@ -116,6 +122,16 @@ export async function onLocations(locs: { lat: number; lon: number; acc: number 
   }
   const now = Date.now();
   if (moved) e.lastMove = now;
+
+  // Nachfahren: Fortschritt, Warnung beim Verlassen, Abbiegehinweise
+  const good = [...locs].reverse().find((l) => l.acc == null || l.acc <= 35);
+  if (good && getSetting('guideTour')) {
+    try {
+      await navOnLocation(good.lat, good.lon, { offRouteWarn: s.offRouteWarn, turnHints: s.turnHints });
+    } catch {
+      // Nachfahren ist eine Zugabe
+    }
+  }
 
   // Sprachansage
   if (s.announceKm > 0) {

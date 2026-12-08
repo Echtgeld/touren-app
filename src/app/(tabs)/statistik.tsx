@@ -293,6 +293,17 @@ export default function StatsScreen() {
         ) : null}
       </View>
 
+      {period === 'Jahr' && sel == null && (
+        <Pressable
+          onPress={() => router.push({ pathname: '/jahresrueckblick', params: { year: String(new Date(range.from).getFullYear()), sport: filter } })}
+          style={[styles.review, { backgroundColor: c.accent }]}
+        >
+          <CalendarDays size={20} color={c.onAccent} />
+          <Text style={{ flex: 1, color: c.onAccent, fontSize: 16, fontWeight: '700' }}>Jahresrückblick {new Date(range.from).getFullYear()}</Text>
+          <ChevronRight size={20} color={c.onAccent} />
+        </Pressable>
+      )}
+
       <View style={styles.tiles}>
         {tiles.map((x) => (
           <View key={x.label} style={[styles.tile, { backgroundColor: c.surface }]}>
@@ -535,6 +546,7 @@ export default function StatsScreen() {
 
 
 const styles = StyleSheet.create({
+  review: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.card },
   dropRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   drop: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill },
   arrow: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
