@@ -22,7 +22,7 @@ export function SportPicker({ sports, value, onChange, compact, small }: Props) 
       <Pressable style={[styles.field, { backgroundColor: c.surface2 }, compact && { paddingVertical: 14, borderRadius: 14 }, small && { paddingVertical: 6, paddingHorizontal: 10, gap: 8, borderRadius: radius.m }]} onPress={() => setOpen(true)}>
         <Icon size={small ? 18 : 22} color={c.accent} />
         <View style={{ flex: 1 }}>
-          {!compact && <Text style={{ fontSize: 12, color: c.muted }}>Sportart</Text>}
+          {!compact && !small && <Text style={{ fontSize: 12, color: c.muted }}>Sportart</Text>}
           <Text style={{ fontSize: small ? 15 : 17, fontWeight: '600', color: c.text }} numberOfLines={1}>{current?.name ?? 'Keine Sportart'}</Text>
         </View>
         <ChevronDown size={small ? 18 : 22} color={c.muted} />
