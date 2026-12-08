@@ -1,30 +1,51 @@
 import { useMemo, useRef } from 'react';
-import { PanResponder, View } from 'react-native';
+import { type GestureResponderEvent, View } from 'react-native';
 
 import { useColors } from '@/theme/colors';
 
 /**
- * Seitliches Wischen wechselt die Sportart (Alle → Sportart 1 → Sportart 2 …).
- * Nur deutlich waagerechte Bewegungen zählen, senkrechtes Scrollen bleibt normal.
+ * Seitliches Wischen irgendwo auf der Seite wechselt die Sportart (Alle → Sportart 1 → Sportart 2 …).
+ * Nutzt die rohen Touch-Ereignisse, die auch ankommen, wenn ein Knopf, eine Liste oder
+ * die scrollende Seite den Finger übernimmt. Nur deutlich waagerechte Bewegungen zählen.
  */
 export function useSportSwipe(ids: string[], value: string, onChange: (id: string) => void) {
   const state = useRef({ ids, value, onChange });
   state.current = { ids, value, onChange };
-  return useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
-        onPanResponderTerminationRequest: () => true,
-        onPanResponderRelease: (_e, g) => {
-          const { ids: list, value: v, onChange: set } = state.current;
-          if (Math.abs(g.dx) < 60 || list.length < 2) return;
-          const i = Math.max(0, list.indexOf(v));
-          const next = g.dx < 0 ? Math.min(list.length - 1, i + 1) : Math.max(0, i - 1);
-          if (next !== i) set(list[next]);
-        },
-      }).panHandlers,
-    [],
-  );
+  const touch = useRef<{ x: number; y: number; lx: number; ly: number; t: number; multi: boolean } | null>(null);
+  return useMemo(() => {
+    const finish = () => {
+      const s = touch.current;
+      touch.current = null;
+      if (!s || s.multi) return;
+      const dx = s.lx - s.x;
+      const dy = s.ly - s.y;
+      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - s.t > 1000) return;
+      const { ids: list, value: v, onChange: set } = state.current;
+      if (list.length < 2) return;
+      const i = Math.max(0, list.indexOf(v));
+      const next = dx < 0 ? Math.min(list.length - 1, i + 1) : Math.max(0, i - 1);
+      if (next !== i) set(list[next]);
+    };
+    return {
+      onTouchStart: (e: GestureResponderEvent) => {
+        const { pageX, pageY } = e.nativeEvent;
+        if (e.nativeEvent.touches.length > 1) {
+          if (touch.current) touch.current.multi = true;
+          return;
+        }
+        touch.current = { x: pageX, y: pageY, lx: pageX, ly: pageY, t: Date.now(), multi: false };
+      },
+      onTouchMove: (e: GestureResponderEvent) => {
+        const s = touch.current;
+        if (!s) return;
+        if (e.nativeEvent.touches.length > 1) s.multi = true;
+        s.lx = e.nativeEvent.pageX;
+        s.ly = e.nativeEvent.pageY;
+      },
+      onTouchEnd: finish,
+      onTouchCancel: finish,
+    };
+  }, []);
 }
 
 /** Punkte, die zeigen, welche Sportart gerade gewählt ist */
