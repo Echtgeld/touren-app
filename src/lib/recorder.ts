@@ -1,6 +1,7 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 
+import { copyWaysFromGuide } from './tourWays';
 import { addPoints, createTour, deleteTour, finishTour, getPoints, getRecordingState, getTour, setLastSport, setRecordingState } from './db';
 import { getRecSettings, onLocations, prepareExtras, startExtras, stopExtras } from './recordingExtras';
 
@@ -102,6 +103,11 @@ export async function stopRecording(): Promise<number | null> {
     return null;
   }
   finishTour(s.tourId, Date.now());
+  try {
+    copyWaysFromGuide(s.tourId);
+  } catch {
+    // Wegarten sind nur eine Zugabe
+  }
   return s.tourId;
 }
 

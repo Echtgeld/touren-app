@@ -3,11 +3,12 @@ import * as Location from 'expo-location';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ArrowLeftRight, ChevronDown, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { GradeLegend } from '@/components/GradeLegend';
+import { WayBar } from '@/components/WayBar';
 import { ProfileChart } from '@/components/ProfileChart';
 import { SportPicker } from '@/components/SportPicker';
 import { Button, ValueGrid } from '@/components/ui';
@@ -104,6 +105,29 @@ export default function PlanEditor() {
   const [menu, setMenu] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(getSetting('planProfileOpen') !== '0');
+  // Höhe des Höhenprofils, am Griff oben ziehen (gespeichert)
+  const [chartH, setChartH] = useState(() => Number(getSetting('planChartH')) || 72);
+  const dragStart = useRef(72);
+  const chartHRef = useRef(chartH);
+  chartHRef.current = chartH;
+  const grip = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 3,
+        onPanResponderGrant: () => {
+          dragStart.current = chartHRef.current;
+        },
+        onPanResponderMove: (_e, g) => {
+          const h = Math.round(Math.min(320, Math.max(50, dragStart.current - g.dy)));
+          setChartH(h);
+          if (!profileOpen && g.dy < -10) setProfileOpen(true);
+        },
+        onPanResponderRelease: () => setSetting('planChartH', String(chartHRef.current)),
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [profileOpen],
+  );
   const [showMine, setShowMine] = useState(getSetting('planShowMine') === '1');
   const [nameDialog, setNameDialog] = useState<null | { title: string; preset: string; onDone: (n: string) => void }>(null);
   const cameraRef = useRef<CameraRef>(null);
@@ -367,10 +391,26 @@ export default function PlanEditor() {
         return;
       }
       const at = insertIndex(raw, mpp * 22);
-      // Rundtour: neuer Punkt kommt vor das Ziel (das ja wieder der Start ist), nicht dahinter
-      const pos = at ?? (loop ? points.length - 1 : null);
+      // Rundtour: neuer Punkt kommt dorthin, wo er den kleinsten Umweg macht (sonst entsteht eine zweite Schleife)
+      const pos = at ?? (loop ? cheapestInsert(p) : null);
       change((list) => (pos == null ? [...list, p] : [...list.slice(0, pos), p, ...list.slice(pos)]));
     }, 250);
+  }
+
+  /** Stelle in der Runde, an der ein neuer Punkt den kleinsten Umweg macht */
+  function cheapestInsert(p: LngLat): number {
+    let best = points.length - 1;
+    let bestCost = Infinity;
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i];
+      const b = points[i + 1];
+      const cost = flatDist(a, p) + flatDist(p, b) - flatDist(a, b);
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = i + 1;
+      }
+    }
+    return best;
   }
 
   /** Nächster Wegpunkt innerhalb von maxM Metern (beim Rundkurs zählt das Ziel als Start) */
@@ -825,6 +865,10 @@ export default function PlanEditor() {
       </View>
 
       <View style={[styles.panel, { backgroundColor: c.surface, paddingBottom: insets.bottom + 8 }, shadow]}>
+        {/* Griff: nach oben ziehen = Höhenprofil größer, nach unten = kleiner */}
+        <View {...grip.panHandlers} hitSlop={{ top: 12, bottom: 8 }} style={{ alignSelf: 'stretch', alignItems: 'center', paddingVertical: 4, marginTop: -6 }}>
+          <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: c.line }} />
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ flex: 1 }}>
             <SportPicker sports={sports} value={sport} onChange={(s) => { setSport(s); setDirty(true); }} compact />
@@ -856,7 +900,7 @@ export default function PlanEditor() {
         )}
         {profileOpen && profile.filter((p) => p.y != null).length > 1 && (
           <>
-            <ProfileChart data={profile} unit="m" color={c.accent} height={72} bands={grades} cursor={cursor} onCursor={setCursor} label={(i) => `${km(profile[i].x)} · ${profile[i].y != null ? meters(profile[i].y!) : '–'}`} />
+            <ProfileChart data={profile} unit="m" color={c.accent} height={chartH} bands={grades} cursor={cursor} onCursor={setCursor} label={(i) => `${km(profile[i].x)} · ${profile[i].y != null ? meters(profile[i].y!) : '–'}`} />
             <GradeLegend size={11} />
           </>
         )}
@@ -943,30 +987,6 @@ function Tool({ icon: Icon, label, onPress, disabled, accent }: { icon: typeof U
         {label}
       </Text>
     </Pressable>
-  );
-}
-
-/** Balken mit den Wegarten (Asphalt, Schotter, Pfad) und ihren Anteilen */
-function WayBar({ ways }: { ways: WayMix }) {
-  const c = useColors();
-  const total = WAY_KINDS.reduce((a, k) => a + ways[k.key], 0) || 1;
-  const shown = WAY_KINDS.filter((k) => ways[k.key] / total >= 0.005);
-  return (
-    <View style={{ gap: 5 }}>
-      <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden' }}>
-        {shown.map((k) => (
-          <View key={k.key} style={{ flex: ways[k.key], backgroundColor: k.color }} />
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {shown.map((k) => (
-          <Text key={k.key} style={{ fontSize: 11, color: c.muted }}>
-            <Text style={{ color: k.color, fontWeight: '800' }}>■ </Text>
-            {k.label} {Math.round((ways[k.key] / total) * 100)} % ({km(ways[k.key])})
-          </Text>
-        ))}
-      </View>
-    </View>
   );
 }
 

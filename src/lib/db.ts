@@ -99,7 +99,7 @@ for (const col of ['rating INTEGER', 'source TEXT', 'ways TEXT']) {
     // Spalte gibt es schon
   }
 }
-for (const col of ['place TEXT', 'line TEXT', 'source TEXT', 'notes TEXT', 'rating INTEGER']) {
+for (const col of ['place TEXT', 'line TEXT', 'source TEXT', 'notes TEXT', 'rating INTEGER', 'ways TEXT']) {
   try {
     db.execSync(`ALTER TABLE tours ADD COLUMN ${col}`);
   } catch {
@@ -173,6 +173,8 @@ export type Tour = {
   source: string | null;
   notes: string | null;
   rating: number | null;
+  /** Wegarten als JSON (Meter je Art), aus der Planung oder per BRouter ermittelt */
+  ways: string | null;
 };
 
 /* ---------- Zustand der laufenden Aufzeichnung ---------- */
@@ -386,7 +388,7 @@ export function mergeBackup(path: string): { imported: number; skipped: number }
 
 const TOUR_COLUMNS = new Set([
   'name', 'sport', 'started_at', 'ended_at', 'distance', 'total_time', 'moving_time', 'ascent', 'descent',
-  'min_ele', 'max_ele', 'avg_speed', 'max_speed', 'place', 'line', 'source', 'notes', 'rating',
+  'min_ele', 'max_ele', 'avg_speed', 'max_speed', 'place', 'line', 'source', 'notes', 'rating', 'ways',
 ]);
 
 /* ---------- Tour zuschneiden ---------- */
@@ -560,6 +562,10 @@ export function savePlan(id: number | null, p: PlanInput): number {
 
 export function renamePlan(id: number, name: string) {
   db.runSync('UPDATE plans SET name = ? WHERE id = ?', name, id);
+}
+
+export function setTourWays(id: number, ways: string | null) {
+  db.runSync('UPDATE tours SET ways = ? WHERE id = ?', ways, id);
 }
 
 export function setPlanRating(id: number, rating: number | null) {

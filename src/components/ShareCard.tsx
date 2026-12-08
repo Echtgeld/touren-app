@@ -5,6 +5,8 @@ import { Image, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { GradeLegend } from '@/components/GradeLegend';
+import { WayBar } from '@/components/WayBar';
+import type { WayMix } from '@/lib/routing';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteThumb } from '@/components/RouteThumb';
 import { Card, ValueGrid } from '@/components/ui';
@@ -38,6 +40,12 @@ export function ShareCard({
 }) {
   const c = useColors();
   const hasEle = profile.some((p) => p.ele != null);
+  let ways: WayMix | null = null;
+  try {
+    ways = tour.ways ? (JSON.parse(tour.ways) as WayMix) : null;
+  } catch {
+    ways = null;
+  }
   const hasSpeed = profile.some((p) => p.speed != null);
   return (
     <View ref={ref} collapsable={false} style={{ width: W, backgroundColor: c.bg }}>
@@ -129,6 +137,13 @@ export function ShareCard({
                 { label: 'Max. Tempo', value: kmh(tour.max_speed) },
               ]}
             />
+          </Card>
+        )}
+
+        {ways && (
+          <Card style={{ gap: 10 }}>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>Wegarten</Text>
+            <WayBar ways={ways} />
           </Card>
         )}
 

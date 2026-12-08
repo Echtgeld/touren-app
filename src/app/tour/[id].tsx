@@ -1,6 +1,6 @@
 import { Camera, type CameraRef, Map, type MapRef, Marker as MapMarker } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mic, Mountain, Navigation, Pencil, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
+import { Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mic, Mountain, Navigation, Pencil, Route as RouteIcon, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,9 @@ import { MarkerLayer } from '@/components/MarkerLayer';
 import { OptionSheet } from '@/components/OptionSheet';
 import { GradeLegend } from '@/components/GradeLegend';
 import { NameDialog } from '@/components/NameDialog';
+import { WayBar } from '@/components/WayBar';
+import { fetchTourWays } from '@/lib/tourWays';
+import type { WayMix } from '@/lib/routing';
 import { ShareCard, shareTourImage } from '@/components/ShareCard';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
@@ -58,6 +61,14 @@ export default function TourDetail() {
   const [sharing, setSharing] = useState(false);
   const [menu, setMenu] = useState(false);
   const [voice, setVoice] = useState(false);
+  const [waysBusy, setWaysBusy] = useState(false);
+  const tourWays = useMemo<WayMix | null>(() => {
+    try {
+      return tour?.ways ? (JSON.parse(tour.ways) as WayMix) : null;
+    } catch {
+      return null;
+    }
+  }, [tour]);
 
   if (!tour) {
     return (
@@ -273,6 +284,36 @@ export default function TourDetail() {
                 { label: 'Pausen', value: duration(Math.max(0, tour.total_time - tour.moving_time)) },
               ]}
             />
+          </Card>
+
+          <Card style={{ gap: 10 }}>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>Wegarten</Text>
+            {tourWays ? (
+              <WayBar ways={tourWays} />
+            ) : (
+              <>
+                <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
+                  Asphalt, Schotter oder Pfad: Dafür schickt die App vereinfachte Punkte dieser Strecke (etwa alle 300 m) an den Routendienst BRouter. Bei nachgefahrenen Planungen geht das automatisch ohne Internet.
+                </Text>
+                <Button
+                  variant="secondary"
+                  icon={RouteIcon}
+                  title={waysBusy ? 'Wird ermittelt …' : 'Wegarten ermitteln'}
+                  onPress={async () => {
+                    if (waysBusy) return;
+                    setWaysBusy(true);
+                    try {
+                      await fetchTourWays(tourId);
+                      setVersion((v) => v + 1);
+                    } catch (e) {
+                      Alert.alert('Wegarten nicht ermittelt', `Keine Verbindung oder kein Weg gefunden.\n${String(e).slice(0, 120)}`);
+                    } finally {
+                      setWaysBusy(false);
+                    }
+                  }}
+                />
+              </>
+            )}
           </Card>
 
           <Card style={{ gap: 10 }}>

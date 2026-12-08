@@ -19,13 +19,13 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Unten auf „Planen“, dann „Neue Tour planen“. Die Karte startet an deinem Standort, „Mein Standort als Start“ setzt dort Punkt A
 • Suchfeld oben: Orte, Hütten und Gipfel finden. Treffer antippen, dann das Fähnchen antippen = Wegpunkt
 • Ab etwa Zoomstufe 11 stehen Gipfelnamen mit Höhe auf der Karte
-• Auf die Karte tippen: Start, weitere Punkte, Ziel. Die App sucht den Weg dazwischen. Bei einer Rundtour kommt ein neuer Punkt vor das Ziel
+• Auf die Karte tippen: Start, weitere Punkte, Ziel. Die App sucht den Weg dazwischen. Bei einer Rundtour kommt ein neuer Punkt dorthin, wo er den kleinsten Umweg macht
 • Auf die blaue Linie tippen: Punkt wird dazwischen eingefügt. Nah an einem Gipfel tippen: Punkt rastet genau dort ein
 • Punkt (oder knapp daneben) antippen: Verschieben, Entfernen, beim Start „Auch als Ziel“ (Rundtour) oder „Mein Standort als Start“
 • Lange auf einen Punkt drücken: gleich verschieben, dann neue Stelle antippen
 • Unten: Zurück und Vorwärts (jeden Schritt rückgängig machen und wiederholen), Rundtour, Umkehren, Speichern, Nachfahren
 • Sportart und Sterne oben im Bereich unter der Karte
-• Werte antippen: Höhenprofil und Wegarten (Asphalt, Schotter, Pfad) ein- und ausklappen
+• Werte antippen: Höhenprofil und Wegarten (Asphalt, Schotter, Pfad) ein- und ausklappen. Am Griff oben ziehen: Höhenprofil größer oder kleiner
 • Höhenprofil antippen oder darüber wischen: die Stelle wird auf der Karte gezeigt
 • Drei Punkte oben rechts: Umbenennen, Wegen folgen an/aus, Wegpunkte als Liste, Meine Touren einblenden, Karte offline speichern, Als neue Tour speichern, GPX teilen, Löschen
 • Nach Änderungen fragt Speichern: diese Tour aktualisieren oder als neue Tour speichern
@@ -61,7 +61,8 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Eine Tour ansehen*
 • Oben Zeit, Distanz, Ø-Tempo und Aufstieg
-• Darunter Gipfel, Höhenprofil (steile Stücke gelb, orange, rot), Tempo, Fotos
+• Darunter Gipfel, Höhenprofil (steile Stücke gelb, orange, rot), Tempo, Wegarten, Fotos
+• Wegarten: bei nachgefahrenen Planungen automatisch, sonst „Wegarten ermitteln“ (schickt vereinfachte Punkte der Strecke an BRouter)
 • Ins Diagramm tippen: Werte an der Stelle. Auf die Überschrift tippen: große Karte mit Cursor
 • In der großen Karte: mit zwei Fingern im Diagramm zoomen, der Bereich wird auf der Karte lila markiert. „Ganze Tour“ zoomt zurück
 • Drei Punkte oben rechts: Bearbeiten (Name, Sportart, Sammlungen, Sterne, Notiz), Nachfahren, GPX teilen, Übersicht als Bild teilen (ganze Übersicht für WhatsApp), Zuschneiden, Löschen
@@ -100,7 +101,7 @@ export const SERVICES: Service[] = [
   { name: 'OpenFreeMap / OpenStreetMap', what: 'Karten Standard, Hell, Bunt und Dunkel. Die Gipfel-Liste stammt ebenfalls aus OpenStreetMap und liegt in der App.', data: 'Lädt nur Kartenkacheln, keine Touren.' },
   { name: 'OpenTopoMap', what: 'Topografische Karte mit Höhenlinien.', data: 'Lädt nur Kartenkacheln.' },
   { name: 'Esri World Imagery', what: 'Satellitenbilder.', data: 'Lädt nur Kartenkacheln.' },
-  { name: 'BRouter (brouter.de)', what: 'Sucht beim Planen den Weg zwischen deinen Punkten (kostenlos).', data: 'Nur die gesetzten Wegpunkte einer Planung.' },
+  { name: 'BRouter (brouter.de)', what: 'Sucht beim Planen den Weg zwischen deinen Punkten (kostenlos).', data: 'Die gesetzten Wegpunkte einer Planung. Bei „Wegarten ermitteln“ vereinfachte Punkte der Tour (nur auf Knopfdruck).' },
   { name: 'Photon (photon.komoot.io)', what: 'Findet beim Planen Orte, Hütten und Straßen über das Suchfeld (kostenlos, OpenStreetMap).', data: 'Nur der eingegebene Suchbegriff und die ungefähre Kartenmitte.' },
   { name: 'Apple Spracherkennung', what: 'Namen per Sprache eingeben.', data: 'Läuft nur auf dem iPhone, es geht nichts ins Internet.' },
   { name: 'Apple Kartendienst', what: 'Ortsname am Start einer Tour, abschaltbar.', data: 'Nur der Startpunkt der Tour.' },
