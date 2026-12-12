@@ -40,8 +40,36 @@ export function haversine(aLat: number, aLon: number, bLat: number, bLon: number
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
+const MAX_SPEED = 45; // schneller als ~160 km/h zum vorigen Punkt = GPS-Sprung (m/s)
+
+/**
+ * GPS-Ausreißer entfernen: einzelne Punkte, die weit wegspringen und gleich wieder
+ * zurückkommen (Zickzack in der Stadt), und Sprünge mit unmöglichem Tempo.
+ */
+export function removeSpikes(points: TrackPoint[]): TrackPoint[] {
+  const out: TrackPoint[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    const prev = out[out.length - 1];
+    if (prev && prev.seg === p.seg) {
+      const a = haversine(prev.lat, prev.lon, p.lat, p.lon);
+      const dt = (p.t - prev.t) / 1000;
+      if (dt > 0 && a > 50 && a / dt > MAX_SPEED) continue;
+      const next = points[i + 1];
+      if (next && next.seg === p.seg) {
+        const b = haversine(p.lat, p.lon, next.lat, next.lon);
+        const c = haversine(prev.lat, prev.lon, next.lat, next.lon);
+        // hin und gleich wieder zurück: Spitze
+        if (a > 20 && b > 20 && c < 0.4 * Math.min(a, b)) continue;
+      }
+    }
+    out.push(p);
+  }
+  return out;
+}
+
 export function usablePoints(points: TrackPoint[]) {
-  return points.filter((p) => p.acc == null || p.acc <= MAX_ACCURACY);
+  return removeSpikes(points.filter((p) => p.acc == null || p.acc <= MAX_ACCURACY));
 }
 
 function smoothElevation(points: TrackPoint[], window = 5): (number | null)[] {

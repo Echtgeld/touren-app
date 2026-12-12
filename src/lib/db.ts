@@ -35,6 +35,18 @@ db.execSync(`
     seg INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX IF NOT EXISTS idx_points_tour ON points (tour_id, t);
+  CREATE TABLE IF NOT EXISTS matched_points (
+    tour_id INTEGER NOT NULL,
+    i INTEGER NOT NULL,
+    t REAL NOT NULL,
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    ele REAL,
+    acc REAL,
+    speed REAL,
+    seg INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_matched_tour ON matched_points (tour_id, i);
   CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT);
   CREATE TABLE IF NOT EXISTS sports (
     id TEXT PRIMARY KEY,
@@ -222,11 +234,40 @@ export function addPoints(tourId: number, seg: number, pts: Omit<TrackPoint, 'se
   });
 }
 
+/** Spur der Tour: an die Wege angepasst, wenn vorhanden, sonst wie aufgezeichnet */
 export function getPoints(tourId: number): TrackPoint[] {
+  const m = db.getAllSync<TrackPoint>(
+    'SELECT t, lat, lon, ele, acc, speed, seg FROM matched_points WHERE tour_id = ? ORDER BY i',
+    tourId,
+  );
+  return m.length ? m : getRawPoints(tourId);
+}
+
+/** Punkte genau so, wie das GPS sie aufgezeichnet hat */
+export function getRawPoints(tourId: number): TrackPoint[] {
   return db.getAllSync<TrackPoint>(
     'SELECT t, lat, lon, ele, acc, speed, seg FROM points WHERE tour_id = ? ORDER BY t',
     tourId,
   );
+}
+
+export function hasMatchedPoints(tourId: number) {
+  return !!db.getFirstSync('SELECT 1 FROM matched_points WHERE tour_id = ? LIMIT 1', tourId);
+}
+
+/** An Wege angepasste Spur speichern (null = wieder die Original-Punkte verwenden) und neu berechnen */
+export function setMatchedPoints(tourId: number, pts: TrackPoint[] | null) {
+  db.withTransactionSync(() => {
+    db.runSync('DELETE FROM matched_points WHERE tour_id = ?', tourId);
+    (pts ?? []).forEach((p, i) => {
+      db.runSync(
+        'INSERT INTO matched_points (tour_id, i, t, lat, lon, ele, acc, speed, seg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        tourId, i, p.t, p.lat, p.lon, p.ele, p.acc, p.speed, p.seg,
+      );
+    });
+  });
+  const tour = getTour(tourId);
+  if (tour?.ended_at) finishTour(tourId, tour.ended_at);
 }
 
 export function getTour(id: number): Tour | null {
@@ -251,7 +292,7 @@ export function finishTour(id: number, endedAt: number): TourStats {
   return stats;
 }
 
-const STATS_VERSION = '2';
+const STATS_VERSION = '3'; // 3: GPS-Ausreißer werden herausgefiltert
 
 /** Kennzahlen aller Touren neu berechnen, wenn sich die Berechnung geändert hat */
 export function recomputeStatsIfNeeded() {
@@ -310,6 +351,7 @@ export function updateTourInfo(id: number, name: string, notes: string, rating: 
 export function deleteTour(id: number) {
   db.withTransactionSync(() => {
     db.runSync('DELETE FROM points WHERE tour_id = ?', id);
+    db.runSync('DELETE FROM matched_points WHERE tour_id = ?', id);
     db.runSync('DELETE FROM markers WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tour_peaks WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tour_collections WHERE tour_id = ?', id);
@@ -401,6 +443,7 @@ const TOUR_COLUMNS = new Set([
 export function trimTour(id: number, from: number, to: number) {
   db.withTransactionSync(() => {
     db.runSync('DELETE FROM points WHERE tour_id = ? AND (t < ? OR t > ?)', id, from, to);
+    db.runSync('DELETE FROM matched_points WHERE tour_id = ? AND (t < ? OR t > ?)', id, from, to);
     db.runSync('DELETE FROM markers WHERE tour_id = ? AND (t < ? OR t > ?)', id, from, to);
     db.runSync('UPDATE tours SET started_at = ? WHERE id = ?', from, id);
   });
@@ -533,7 +576,7 @@ export type Plan = {
   duration: number;
   /** Sterne 1–5 */
   rating: number | null;
-  /** 'gpx' = importiert, 'tour' = aus einer gefahrenen Tour, sonst selbst geplant */
+  /** 'gpx' = importiert, 'tour' = aus einer gefahrenen Tour, 'ziel' = beim Aufzeichnen eingegebenes Ziel (vorübergehend), sonst selbst geplant */
   source: string | null;
   /** Wegarten als JSON {asphalt, schotter, pfad, unbekannt} in Metern */
   ways: string | null;
@@ -541,7 +584,8 @@ export type Plan = {
 export type PlanInput = Omit<Plan, 'id' | 'created_at' | 'rating' | 'source' | 'ways'> & { source?: string | null; ways?: string | null };
 
 export function listPlans(): Plan[] {
-  return db.getAllSync<Plan>('SELECT * FROM plans ORDER BY created_at DESC');
+  // Ziele, die beim Aufzeichnen eingegeben wurden, sind nur vorübergehend und erscheinen nicht in der Liste
+  return db.getAllSync<Plan>("SELECT * FROM plans WHERE source IS NOT 'ziel' ORDER BY created_at DESC");
 }
 
 export function getPlan(id: number): Plan | null {

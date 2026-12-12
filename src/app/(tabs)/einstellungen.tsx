@@ -55,6 +55,7 @@ export default function SettingsScreen() {
   const goalHint = goalYear || goalWeek ? [goalYear && `${goalYear} km im Jahr`, goalWeek && `${goalWeek} km pro Woche`].filter(Boolean).join(', ') : 'Noch kein Ziel gesetzt.';
   const [theme, setTheme] = useState<ThemeMode>(getThemeMode());
   const [backupDays, setBackupDays] = useState(daysSinceBackup());
+  const [autoMatch, setAutoMatch] = useState(getSetting('autoMatch') !== '0');
 
   function switchRow(title: string, text: string, value: boolean, onChange: (v: boolean) => void) {
     return (
@@ -278,7 +279,7 @@ export default function SettingsScreen() {
 
       <VoiceSection />
 
-      <Section icon={Route} title="Aufzeichnung" hint="Sprachansage, Akku-Sparmodus, Hinweise.">
+      <Section icon={Route} title="Aufzeichnung" hint="Sprachansage, Spur an Wege anpassen, Akku-Sparmodus, Hinweise.">
         <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>Sprachansage</Text>
         <Segmented
           options={ANNOUNCE}
@@ -287,6 +288,7 @@ export default function SettingsScreen() {
         />
         <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>Sagt Distanz und Zeit an, auch bei gesperrtem iPhone.</Text>
         {switchRow("Akku-Sparmodus", "GPS etwas ungenauer und seltener. Hält deutlich länger, Distanz kann leicht abweichen.", rs.powerSave, (v) => updateRs({ powerSave: v }))}
+        {switchRow("Spur an Wege anpassen", "Nach dem Beenden folgt die Spur den Wegen: GPS-Ausreißer fallen weg, Lücken werden entlang der Wege gefüllt. Dafür gehen die Punkte der Tour an den kostenlosen Dienst Valhalla der FOSSGIS (OpenStreetMap). Bei der Tour kannst du jederzeit zur Original-Spur zurück.", autoMatch, (v) => { setAutoMatch(v); setSetting('autoMatch', v ? '1' : '0'); })}
         {switchRow("Hinweis bei Stillstand", "Mitteilung, wenn die Aufzeichnung läuft, du dich aber 15 Minuten nicht bewegt hast.", rs.stillReminder, (v) => updateRs({ stillReminder: v }))}
         {switchRow("Akku-Warnung", "Mitteilung bei 20 % und 10 % Akku während der Aufzeichnung.", rs.batteryWarn, (v) => updateRs({ batteryWarn: v }))}
         {switchRow("Nachfahren: Warnung beim Verlassen", "Vibration und Ansage, wenn du mehr als 50 m von der Vorlage abweichst, und wenn du wieder auf der Route bist.", rs.offRouteWarn, (v) => updateRs({ offRouteWarn: v }))}

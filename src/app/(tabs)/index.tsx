@@ -1,11 +1,12 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronDown, ChevronUp, Ellipsis, Expand, LocateFixed, MapPinPlus, Navigation, Pause, Play, Square, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Ellipsis, Expand, Flag, LocateFixed, MapPinPlus, Navigation, Pause, Play, Square, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { GoalSheet } from '@/components/GoalSheet';
 import { MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { OptionSheet } from '@/components/OptionSheet';
@@ -13,10 +14,12 @@ import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { Button } from '@/components/ui';
-import { addMarker, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
+import { addMarker, deletePlan, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
 import { clock, distanceParts, meterParts, type Parts, speedParts } from '@/lib/format';
 import { buildProfile, computeStats, type ProfilePoint, toLineString, type TourStats } from '@/lib/geo';
 import { MARKER_KINDS } from '@/lib/markers';
+import { autoMatchTour } from '@/lib/mapMatch';
+import type { Place } from '@/lib/placeSearch';
 import { fillMissingPlaces } from '@/lib/places';
 import { ensurePermissions, pauseRecording, restoreRecording, resumeRecording, startRecording, stopRecording } from '@/lib/recorder';
 import { radius, shadow, useColors } from '@/theme/colors';
@@ -24,7 +27,7 @@ import { useMapType } from '@/theme/map';
 import { getDefault } from '@/lib/defaults';
 import { type BackRoute, getBackRoute, getNavState, guideSource, locate, locateFrom, makeGuide, type NavState, resetNav, setBackRoute } from '@/lib/guideNav';
 import { planFromTour } from '@/lib/importExport';
-import { brouterProfile, brouterRoute, type LngLat, type RoutePoint, straightRoute, thinLine } from '@/lib/routing';
+import { brouterProfile, brouterRoute, type LngLat, type RouteResult, type RoutePoint, straightRoute, thinLine } from '@/lib/routing';
 
 type Value = { label: string; parts: Parts };
 type Guide = { id: number; key: string; name: string; line: [number, number][]; sport: string; planId: number | null; tourId: number | null };
@@ -89,6 +92,8 @@ export default function RecordScreen() {
   const [nav, setNav] = useState<NavState | null>(null);
   const [guideSheet, setGuideSheet] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [goalSheet, setGoalSheet] = useState(false);
+  const [near, setNear] = useState<LngLat | null>(null);
   const cameraRef = useRef<CameraRef>(null);
 
   useEffect(() => {
@@ -205,7 +210,17 @@ export default function RecordScreen() {
           setRec(null);
           setStats(null);
           setShape(null);
+          // Ein beim Aufzeichnen eingegebenes Ziel wird nach der Tour nicht mehr gebraucht
+          const src = guideSource();
+          if (src?.planId && getPlan(src.planId)?.source === 'ziel') removeGuide();
           if (id) {
+            // Spur an die Wege anpassen (Einstellung, braucht Internet, sonst bleibt sie wie aufgezeichnet)
+            setBusy('Spur wird an die Wege angepasst …');
+            try {
+              await autoMatchTour(id);
+            } finally {
+              setBusy(null);
+            }
             fillMissingPlaces();
             router.push(`/tour/${id}`);
           }
@@ -239,6 +254,8 @@ export default function RecordScreen() {
   }
 
   function removeGuide() {
+    const src = guideSource();
+    if (src?.planId && getPlan(src.planId)?.source === 'ziel') deletePlan(src.planId);
     setSetting('guideTour', '');
     setBackRoute(null);
     resetNav();
@@ -279,6 +296,96 @@ export default function RecordScreen() {
     }
   }
 
+  /** Wegpunkte der Planung, die vom Standort aus noch vor einem liegen */
+  function remainingWaypoints(plan: { line: string; waypoints: string }, pos: LngLat): LngLat[] {
+    const line = JSON.parse(plan.line) as RoutePoint[];
+    const wps = JSON.parse(plan.waypoints) as LngLat[];
+    const g = makeGuide(line);
+    const cur = locate(g, pos[1], pos[0], null).along;
+    let from = 0;
+    const rest: LngLat[] = [];
+    for (const w of wps) {
+      const l = locateFrom(g, w[1], w[0], from);
+      from = l.idx;
+      if (l.along > cur + 30) rest.push(w);
+    }
+    return rest;
+  }
+
+  /** Ziel gewählt (Suche oder langes Drücken auf die Karte): gibt es schon eine Vorlage, nachfragen */
+  function chooseGoal(target: LngLat, name: string) {
+    setGoalSheet(false);
+    if (!guide) return routeToGoal(target, name, false);
+    setTimeout(() => {
+      Alert.alert(name, 'Wie soll das Ziel dazukommen?', [
+        { text: 'Danach anfahren', onPress: () => routeToGoal(target, name, true) },
+        { text: 'Stattdessen hierhin', onPress: () => routeToGoal(target, name, false) },
+        { text: 'Abbrechen', style: 'cancel' },
+      ]);
+    }, 400);
+  }
+
+  /** Route vom Standort zum Ziel (bei „danach“ über die restlichen Wegpunkte der Vorlage) und als Vorlage zum Nachfahren setzen */
+  async function routeToGoal(target: LngLat, name: string, append: boolean) {
+    setBusy('Weg zum Ziel wird berechnet …');
+    try {
+      const pos = await here();
+      if (!pos) return Alert.alert('Kein Standort', 'Warte kurz, bis der Standort da ist.');
+      const st = getRecordingState();
+      let sportId = (st ? getTour(st.tourId)?.sport : null) ?? sport ?? guide?.sport ?? '';
+      let pts: LngLat[] = [pos, target];
+      let goalName = `Ziel: ${name}`;
+      if (append) {
+        const pid = editablePlan();
+        const plan = pid ? getPlan(pid) : null;
+        if (plan) {
+          pts = [pos, ...remainingWaypoints(plan, pos), target];
+          goalName = `${plan.name} → ${name}`;
+          sportId = plan.sport;
+        }
+      }
+      const { profile, kind } = routeKind(sportId);
+      let r: RouteResult;
+      try {
+        r = await brouterRoute(pts, profile, kind);
+      } catch {
+        r = straightRoute(pts, kind);
+        Alert.alert('Ohne Netz', 'Der Weg zum Ziel ist nur als gerade Linie eingezeichnet.');
+      }
+      // Vorheriges vorübergehendes Ziel aufräumen
+      const old = guideSource();
+      const oldPlan = old?.planId ? getPlan(old.planId) : null;
+      if (oldPlan?.source === 'ziel') deletePlan(oldPlan.id);
+      const nid = savePlan(null, {
+        name: goalName,
+        sport: sportId,
+        waypoints: JSON.stringify(pts),
+        line: JSON.stringify(thinLine(r.line)),
+        routed: r.routed ? 1 : 0,
+        distance: r.distance,
+        ascent: r.ascent,
+        descent: r.descent,
+        duration: r.duration,
+        ways: r.ways ? JSON.stringify(r.ways) : null,
+        source: 'ziel',
+      });
+      setSetting('guideTour', `p:${nid}`);
+      setBackRoute(null);
+      reloadGuide();
+      const xs = r.line.map((p) => p[0]);
+      const ys = r.line.map((p) => p[1]);
+      setFollow(false);
+      cameraRef.current?.fitBounds([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], { padding: { top: 140, bottom: 280, left: 40, right: 80 }, duration: 800 });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function openGoalSheet() {
+    setGoalSheet(true);
+    setNear(await here());
+  }
+
   /** Vom Standort über die noch nicht erreichten Wegpunkte neu berechnen */
   async function recalcFromHere() {
     const pid = editablePlan();
@@ -288,17 +395,7 @@ export default function RecordScreen() {
     try {
       const pos = await here();
       if (!pos) return Alert.alert('Kein Standort', 'Warte kurz, bis der Standort da ist.');
-      const line = JSON.parse(plan.line) as RoutePoint[];
-      const wps = JSON.parse(plan.waypoints) as LngLat[];
-      const g = makeGuide(line);
-      const cur = locate(g, pos[1], pos[0], null).along;
-      let from = 0;
-      const rest: LngLat[] = [];
-      for (const w of wps) {
-        const l = locateFrom(g, w[1], w[0], from);
-        from = l.idx;
-        if (l.along > cur + 30) rest.push(w);
-      }
+      const rest = remainingWaypoints(plan, pos);
       if (!rest.length) return Alert.alert('Nichts mehr übrig', 'Alle Wegpunkte der Vorlage liegen schon hinter dir. Mit „Zurück zum Start“ bekommst du den Weg zum Start.');
       const pts: LngLat[] = [pos, ...rest];
       const { profile, kind } = routeKind(plan.sport);
@@ -321,6 +418,7 @@ export default function RecordScreen() {
         descent: r.descent,
         duration: r.duration,
         ways: r.ways ? JSON.stringify(r.ways) : plan.ways,
+        source: plan.source === 'ziel' ? 'ziel' : null,
       });
       setSetting('guideTour', `p:${nid}`);
       setBackRoute(null);
@@ -330,10 +428,11 @@ export default function RecordScreen() {
     }
   }
 
-  /** Karte auf die ganze Vorlage (und den Weg zum Start) zoomen */
+  /** Karte auf die ganze bisher aufgezeichnete Tour, die Vorlage und den Weg zum Start zoomen */
   function showWholeRoute() {
-    if (!guide) return;
-    const all = [...guide.line, ...(back?.line ?? [])];
+    const recorded: number[][] = shape?.geometry.type === 'MultiLineString' ? shape.geometry.coordinates.flat() : [];
+    const all = [...recorded, ...(guide?.line ?? []), ...(back?.line ?? [])];
+    if (!all.length) return;
     const xs = all.map((p) => p[0]);
     const ys = all.map((p) => p[1]);
     setFollow(false);
@@ -364,7 +463,14 @@ export default function RecordScreen() {
         logo={false}
         compass
         compassHiddenFacingNorth={false}
-        compassPosition={{ top: insets.top + 16 + (1 + (guide ? 1 : 0) + (recording ? 1 : 0) + (hasPermission ? 1 : 0)) * 58, right: 19 }}
+        compassPosition={{ top: insets.top + 16 + (1 + (guide || recording ? 1 : 0) + (recording ? 1 : 0) + (hasPermission ? 2 : 0)) * 58, right: 19 }}
+        onLongPress={(e) => {
+          const [lon, lat] = e.nativeEvent.lngLat;
+          Alert.alert('Hierher navigieren?', 'Der Weg vom Standort zu diesem Punkt wird berechnet und als Vorlage zum Nachfahren angezeigt.', [
+            { text: 'Abbrechen', style: 'cancel' },
+            { text: 'Als Ziel', onPress: () => chooseGoal([lon, lat], 'Punkt auf der Karte') },
+          ]);
+        }}
         onRegionWillChange={(e) => {
           if (e.nativeEvent.userInteraction) setFollow(false);
         }}
@@ -439,9 +545,14 @@ export default function RecordScreen() {
 
       <View style={[styles.fabs, { top: insets.top + 12 }]}>
         <MapTypeButton scope="aufzeichnen" />
-        {guide && (
-          <Pressable style={[styles.fab, { backgroundColor: c.surface }, shadow]} onPress={showWholeRoute}>
+        {(guide || recording) && (
+          <Pressable style={[styles.fab, { backgroundColor: c.surface }, shadow]} onPress={showWholeRoute} accessibilityLabel="Ganze Tour anzeigen">
             <Expand size={22} color={c.text} />
+          </Pressable>
+        )}
+        {hasPermission && (
+          <Pressable style={[styles.fab, { backgroundColor: c.surface }, shadow]} onPress={openGoalSheet} accessibilityLabel="Ziel eingeben">
+            <Flag size={22} color={c.text} />
           </Pressable>
         )}
         {recording && (
@@ -459,7 +570,21 @@ export default function RecordScreen() {
         )}
       </View>
 
-      {recording && standing && (
+      {busy && !guide && (
+        <View style={[styles.autoPause, { backgroundColor: c.surface, top: insets.top + 12 }, shadow]}>
+          <Text style={{ color: c.text, fontWeight: '600', fontSize: 13 }}>{busy}</Text>
+        </View>
+      )}
+
+      <GoalSheet
+        visible={goalSheet}
+        near={near}
+        hasGoal={!!guide}
+        onPick={(p: Place) => chooseGoal([p.lon, p.lat], p.name)}
+        onClose={() => setGoalSheet(false)}
+      />
+
+      {recording && standing && !(busy && !guide) && (
         <View style={[styles.autoPause, { backgroundColor: c.surface, top: insets.top + (guide ? (nav || busy ? 84 : 64) : 12) }, shadow]}>
           <Pause size={14} color={c.accent} />
           <Text style={{ color: c.text, fontWeight: '600', fontSize: 13 }}>Auto-Pause · Bewegungszeit steht</Text>

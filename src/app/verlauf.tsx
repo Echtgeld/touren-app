@@ -75,7 +75,8 @@ export default function ProfileView() {
   const values = p
     ? [
         { label: 'Zeit', value: clock((p.t - t0) / 1000) },
-        { label: 'Distanz', value: kmExact(p.d) },
+        // Wert an der gewählten Stelle, darunter die ganze Strecke (sonst sieht es nach einem Widerspruch zur Achse aus)
+        { label: `von ${kmExact(profile[profile.length - 1]?.d ?? tour.distance)}`, value: kmExact(p.d) },
         kind.id === 'hoehe'
           ? { label: 'Höhe', value: meters(p.ele) }
           : { label: 'Tempo', value: kmh(p.speed) },
