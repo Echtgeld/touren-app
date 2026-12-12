@@ -17,9 +17,11 @@ import { bounds, buildProfile, gradeColors, gradeAt, toLineString } from '@/lib/
 import { PROFILE_KINDS } from '@/lib/profiles';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
+import { useAppActive } from '@/lib/useAppActive';
 
 /** Große Ansicht: Karte + Profil mit Cursor, die Position wird auf der Karte markiert */
 export default function ProfileView() {
+  const appActive = useAppActive();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { mapStyle } = useMapType('verlauf');
@@ -75,7 +77,8 @@ export default function ProfileView() {
   const values = p
     ? [
         { label: 'Zeit', value: clock((p.t - t0) / 1000) },
-        { label: 'Distanz', value: kmExact(p.d) },
+        // Wert an der gewählten Stelle, darunter die ganze Strecke (sonst sieht es nach einem Widerspruch zur Achse aus)
+        { label: `von ${kmExact(profile[profile.length - 1]?.d ?? tour.distance)}`, value: kmExact(p.d) },
         kind.id === 'hoehe'
           ? { label: 'Höhe', value: meters(p.ele) }
           : { label: 'Tempo', value: kmh(p.speed) },
@@ -99,6 +102,7 @@ export default function ProfileView() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {appActive && (
       <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: insets.top + 122, right: 19 }}>
         {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: insets.top + 70, bottom: 360, left: 40, right: 40 } }} />}
         <RouteLayer shape={shape} />
@@ -115,6 +119,7 @@ export default function ProfileView() {
         )}
         {showMe && <UserLocation />}
       </Map>
+      )}
 
       <Pressable onPress={() => router.back()} style={[styles.round, { top: insets.top + 8, left: 16, backgroundColor: c.surface }, shadow]}>
         <ArrowLeft size={22} color={c.text} />

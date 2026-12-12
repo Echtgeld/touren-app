@@ -19,7 +19,8 @@ import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { Button, Card, ValueGrid } from '@/components/ui';
-import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, listCollections, listTours, listMarkers, listSports, listTourPeaks, setSetting, setTourCollections, updateTourInfo } from '@/lib/db';
+import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, hasMatchedPoints, listCollections, listTours, listMarkers, listSports, listTourPeaks, setMatchedPoints, setSetting, setTourCollections, updateTourInfo } from '@/lib/db';
+import { matchTour } from '@/lib/mapMatch';
 import { markerEmoji, markerLabel } from '@/lib/markers';
 import { useTourPhotos } from '@/lib/photos';
 import { dateLong, duration, km, kmh, meters, time, kmExact } from '@/lib/format';
@@ -28,8 +29,10 @@ import { planFromTour, shareTourGpx } from '@/lib/importExport';
 import { iconFor } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
+import { useAppActive } from '@/lib/useAppActive';
 
 export default function TourDetail() {
+  const appActive = useAppActive();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { mapStyle } = useMapType('tour');
@@ -64,6 +67,8 @@ export default function TourDetail() {
   const [menu, setMenu] = useState(false);
   const [voice, setVoice] = useState(false);
   const [waysBusy, setWaysBusy] = useState(false);
+  const [matchBusy, setMatchBusy] = useState(false);
+  const matched = useMemo(() => hasMatchedPoints(tourId), [tourId, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const tourWays = useMemo<WayMix | null>(() => {
     try {
       return tour?.ways ? (JSON.parse(tour.ways) as WayMix) : null;
@@ -96,6 +101,20 @@ export default function TourDetail() {
       { text: 'Abbrechen', style: 'cancel' },
       { text: 'Löschen', style: 'destructive', onPress: () => { deleteTour(tourId); router.back(); } },
     ]);
+  }
+
+  async function onMatch() {
+    if (matchBusy) return;
+    setMatchBusy(true);
+    try {
+      const ok = await matchTour(tourId);
+      if (ok) setVersion((v) => v + 1);
+      else Alert.alert('Nicht angepasst', 'Zu dieser Spur wurden keine passenden Wege gefunden.');
+    } catch {
+      Alert.alert('Ohne Netz', 'Die Spur konnte gerade nicht angepasst werden. Versuche es später noch einmal.');
+    } finally {
+      setMatchBusy(false);
+    }
   }
 
   function onFollow() {
@@ -160,6 +179,7 @@ export default function TourDetail() {
       />
       <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={[styles.mapBox, { backgroundColor: c.surface2 }]}>
+          {appActive && (
           <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 186, right: 15 }}>
             {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
             <RouteLayer shape={shape} />
@@ -178,6 +198,7 @@ export default function TourDetail() {
             ))}
             {showMe && <UserLocation />}
           </Map>
+          )}
           <MapTypeButton scope="tour" style={{ position: 'absolute', top: 12, right: 12 }} />
           <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={{ position: 'absolute', top: 124, right: 12 }} />
           {bbox && (
@@ -540,6 +561,9 @@ export default function TourDetail() {
           { id: 'plan', label: 'Als Planung speichern', icon: <Signpost size={20} color={c.text} /> },
           { id: 'gpx', label: 'GPX teilen', icon: <Share2 size={20} color={c.text} /> },
           { id: 'image', label: 'Übersicht als Bild teilen', icon: <ImageIcon size={20} color={c.text} /> },
+          matched
+            ? { id: 'unmatch', label: 'Original-Spur verwenden', icon: <RouteIcon size={20} color={c.text} /> }
+            : { id: 'match', label: matchBusy ? 'Wird an Wege angepasst …' : 'Spur an Wege anpassen', icon: <RouteIcon size={20} color={c.text} /> },
           { id: 'trim', label: 'Zuschneiden', icon: <Scissors size={20} color={c.text} /> },
           { id: 'delete', label: 'Löschen', icon: <Trash size={20} color={c.danger} /> },
         ]}
@@ -554,6 +578,11 @@ export default function TourDetail() {
             }
             if (id === 'gpx') shareTourGpx(tourId);
             if (id === 'image') onShareImage();
+            if (id === 'match') onMatch();
+            if (id === 'unmatch') {
+              setMatchedPoints(tourId, null);
+              setVersion((v) => v + 1);
+            }
             if (id === 'trim') router.push({ pathname: '/zuschneiden', params: { id: String(tourId) } });
             if (id === 'delete') onDelete();
           }, 350);

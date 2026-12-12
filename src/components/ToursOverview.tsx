@@ -19,6 +19,7 @@ import { iconFor } from '@/lib/sports';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { defaultsVersion, getDefault, TOUR_SORTS } from '@/lib/defaults';
+import { useAppActive } from '@/lib/useAppActive';
 
 const SORTS = TOUR_SORTS;
 
@@ -27,6 +28,7 @@ const MAP_MODES = ['Touren', 'Heatmap'] as const;
 
 /** Tourenliste mit Suche/Filter und Kartenansicht (Startpunkte mit Anzahl, wie bei Komoot) */
 export function ToursOverview({ header, onChanged }: { header?: ReactNode; onChanged?: () => void }) {
+  const appActive = useAppActive();
   const c = useColors();
   const { mapStyle } = useMapType('touren');
   const mapRef = useRef<MapRef>(null);
@@ -328,6 +330,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
         </View>
       ) : (
         <View style={{ flex: 1 }}>
+          {appActive && (
           <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 186, right: 15 }} onPress={onMapPress as never}>
             <Camera ref={cameraRef} initialViewState={bbox ? { bounds: bbox, padding: FIT_PADDING } : undefined} />
             {heat ? (
@@ -398,6 +401,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
             ))}
             {showMe && <UserLocation />}
           </Map>
+          )}
           <View style={styles.mapTop}>
             <View style={{ flex: 1 }}>
               <Segmented

@@ -7,6 +7,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { Button, Card, SectionTitle } from '@/components/ui';
 import { radius, useColors } from '@/theme/colors';
 import { MAP_TYPES, useMapType } from '@/theme/map';
+import { useAppActive } from '@/lib/useAppActive';
 
 type PackInfo = { id: string; name: string; percent: number; sizeMb: number; state: string; style: string };
 
@@ -14,6 +15,7 @@ const MIN_ZOOM = 8;
 const MAX_ZOOM = 15;
 
 export default function OfflineMaps() {
+  const appActive = useAppActive();
   const c = useColors();
   const { mapType } = useMapType();
   const mapRef = useRef<MapRef>(null);
@@ -84,10 +86,12 @@ export default function OfflineMaps() {
         „{styleLabel}“ in allen Zoomstufen bis Wegdetails. Topografisch und Satellit lassen sich nicht offline speichern.
       </Text>
       <View style={[styles.mapBox, { borderColor: c.line }]}>
+        {appActive && (
         <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 12, right: 15 }}>
           <Camera initialViewState={{ center: [10.45, 51.16], zoom: 5 }} trackUserLocation="default" />
           <UserLocation />
         </Map>
+        )}
       </View>
       <TextInput
         value={name}

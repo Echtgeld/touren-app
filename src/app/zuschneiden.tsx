@@ -13,11 +13,13 @@ import { clock, km, time, kmExact } from '@/lib/format';
 import { bounds, buildProfile } from '@/lib/geo';
 import { radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
+import { useAppActive } from '@/lib/useAppActive';
 
 const MODES = ['Anfang', 'Ende'] as const;
 
 /** Anfang und/oder Ende einer Tour abschneiden, z. B. wenn das Beenden vergessen wurde */
 export default function TrimScreen() {
+  const appActive = useAppActive();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { mapStyle } = useMapType('tour');
@@ -67,6 +69,7 @@ export default function TrimScreen() {
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Stack.Screen options={{ headerShown: true, title: 'Zuschneiden' }} />
       <View style={{ flex: 1 }}>
+        {appActive && (
         <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 70, right: 15 }}>
           {bbox && <Camera initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
           <GeoJSONSource id="cutA" data={lines.cutA}>
@@ -80,6 +83,7 @@ export default function TrimScreen() {
             <Layer id="keep-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.route, 'line-width': 5 }} />
           </GeoJSONSource>
         </Map>
+        )}
         <MapTypeButton scope="tour" style={{ position: 'absolute', top: 12, right: 12 }} />
       </View>
       <View style={[styles.panel, { backgroundColor: c.surface, paddingBottom: insets.bottom + 12 }]}>

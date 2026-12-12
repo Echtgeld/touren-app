@@ -40,8 +40,72 @@ export function haversine(aLat: number, aLon: number, bLat: number, bLon: number
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
+const MAX_SPEED = 45; // schneller als ~160 km/h zum vorigen Punkt = GPS-Sprung (m/s)
+
+/**
+ * GPS-Ausreißer entfernen: einzelne Punkte, die weit wegspringen und gleich wieder
+ * zurückkommen (Zickzack in der Stadt), und Sprünge mit unmöglichem Tempo.
+ */
+export function removeSpikes(points: TrackPoint[]): TrackPoint[] {
+  const out: TrackPoint[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    const prev = out[out.length - 1];
+    if (prev && prev.seg === p.seg) {
+      const a = haversine(prev.lat, prev.lon, p.lat, p.lon);
+      const dt = (p.t - prev.t) / 1000;
+      if (dt > 0 && a > 50 && a / dt > MAX_SPEED) continue;
+      const next = points[i + 1];
+      if (next && next.seg === p.seg) {
+        const b = haversine(p.lat, p.lon, next.lat, next.lon);
+        const c = haversine(prev.lat, prev.lon, next.lat, next.lon);
+        // hin und gleich wieder zurück: Spitze
+        if (a > 20 && b > 20 && c < 0.4 * Math.min(a, b)) continue;
+      }
+    }
+    out.push(p);
+  }
+  return out;
+}
+
+const STILL_WINDOW = 60; // s: so lange innerhalb von STILL_IN = Stillstand
+const STILL_IN = 12; // m
+const STILL_OUT = 25; // m: erst so weit weg vom Standpunkt geht es weiter
+
+/**
+ * Stillstand-Zittern entfernen: Steht man, wandern die GPS-Punkte um einige Meter hin und her
+ * und summieren sich zu Distanz auf (bei einer Stunde Pause leicht 800 m). Bleibt man 60 s
+ * innerhalb von 12 m, zählen weitere Punkte erst wieder, wenn man sich 25 m vom Standpunkt entfernt hat.
+ */
+export function removeStationary(points: TrackPoint[]): TrackPoint[] {
+  const out: TrackPoint[] = [];
+  let anchor: TrackPoint | null = null;
+  for (const p of points) {
+    if (anchor && anchor.seg === p.seg) {
+      if (haversine(anchor.lat, anchor.lon, p.lat, p.lon) < STILL_OUT) continue;
+      anchor = null;
+      out.push(p);
+      continue;
+    }
+    anchor = null;
+    out.push(p);
+    // Punkt von vor etwa STILL_WINDOW Sekunden (gleicher Abschnitt)
+    let j = out.length - 1;
+    while (j > 0 && out[j - 1].seg === p.seg && p.t - out[j - 1].t <= STILL_WINDOW * 1000) j--;
+    if (j > 0 && out[j - 1].seg === p.seg) j--;
+    const span = (p.t - out[j].t) / 1000;
+    if (span < STILL_WINDOW || span > STILL_WINDOW * 3) continue;
+    let still = true;
+    for (let k = j; k < out.length - 1 && still; k++) {
+      if (haversine(out[k].lat, out[k].lon, p.lat, p.lon) >= STILL_IN) still = false;
+    }
+    if (still) anchor = p;
+  }
+  return out;
+}
+
 export function usablePoints(points: TrackPoint[]) {
-  return points.filter((p) => p.acc == null || p.acc <= MAX_ACCURACY);
+  return removeStationary(removeSpikes(points.filter((p) => p.acc == null || p.acc <= MAX_ACCURACY)));
 }
 
 function smoothElevation(points: TrackPoint[], window = 5): (number | null)[] {
