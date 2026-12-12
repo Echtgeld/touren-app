@@ -17,9 +17,11 @@ import { bounds, buildProfile, gradeColors, gradeAt, toLineString } from '@/lib/
 import { PROFILE_KINDS } from '@/lib/profiles';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
+import { useAppActive } from '@/lib/useAppActive';
 
 /** Große Ansicht: Karte + Profil mit Cursor, die Position wird auf der Karte markiert */
 export default function ProfileView() {
+  const appActive = useAppActive();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { mapStyle } = useMapType('verlauf');
@@ -100,6 +102,7 @@ export default function ProfileView() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {appActive && (
       <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: insets.top + 122, right: 19 }}>
         {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: insets.top + 70, bottom: 360, left: 40, right: 40 } }} />}
         <RouteLayer shape={shape} />
@@ -116,6 +119,7 @@ export default function ProfileView() {
         )}
         {showMe && <UserLocation />}
       </Map>
+      )}
 
       <Pressable onPress={() => router.back()} style={[styles.round, { top: insets.top + 8, left: 16, backgroundColor: c.surface }, shadow]}>
         <ArrowLeft size={22} color={c.text} />

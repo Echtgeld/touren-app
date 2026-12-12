@@ -24,6 +24,7 @@ import { MAP_TYPES, useMapType } from '@/theme/map';
 import { OptionSheet } from '@/components/OptionSheet';
 import { NameDialog } from '@/components/NameDialog';
 import { getDefault } from '@/lib/defaults';
+import { useAppActive } from '@/lib/useAppActive';
 
 const FALLBACK: LngLat = [10.3, 47.55];
 const FIT = { top: 80, bottom: 60, left: 50, right: 70 };
@@ -68,6 +69,7 @@ async function currentPosition(): Promise<LngLat | null> {
 
 /** Tour planen: Punkte auf die Karte tippen, die App sucht den Weg dazwischen */
 export default function PlanEditor() {
+  const appActive = useAppActive();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { mapStyle } = useMapType('planen');
@@ -656,7 +658,7 @@ export default function PlanEditor() {
         }}
       />
       <View style={{ flex: 1 }}>
-        {existing || center ? (
+        {(existing || center) && appActive ? (
         <Map
           style={StyleSheet.absoluteFill}
           mapStyle={mapStyle}

@@ -28,6 +28,7 @@ import { getDefault } from '@/lib/defaults';
 import { type BackRoute, getBackRoute, getNavState, guideSource, locate, locateFrom, makeGuide, type NavState, resetNav, setBackRoute } from '@/lib/guideNav';
 import { planFromTour } from '@/lib/importExport';
 import { brouterProfile, brouterRoute, type LngLat, type RouteResult, type RoutePoint, straightRoute, thinLine } from '@/lib/routing';
+import { useAppActive } from '@/lib/useAppActive';
 
 type Value = { label: string; parts: Parts };
 type Guide = { id: number; key: string; name: string; line: [number, number][]; sport: string; planId: number | null; tourId: number | null };
@@ -70,6 +71,7 @@ function clockTime(ms: number) {
 }
 
 export default function RecordScreen() {
+  const appActive = useAppActive();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { mapStyle } = useMapType('aufzeichnen');
@@ -95,6 +97,7 @@ export default function RecordScreen() {
   const [goalSheet, setGoalSheet] = useState(false);
   const [near, setNear] = useState<LngLat | null>(null);
   const cameraRef = useRef<CameraRef>(null);
+  const lastView = useRef<{ center: [number, number]; zoom: number } | null>(null);
 
   useEffect(() => {
     Location.getForegroundPermissionsAsync().then(async ({ status }) => {
@@ -457,6 +460,7 @@ export default function RecordScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: c.bg }]}>
+      {appActive && (
       <Map
         style={StyleSheet.absoluteFill}
         mapStyle={mapStyle}
@@ -471,13 +475,17 @@ export default function RecordScreen() {
             { text: 'Als Ziel', onPress: () => chooseGoal([lon, lat], 'Punkt auf der Karte') },
           ]);
         }}
+        onRegionDidChange={(e) => {
+          // Ausschnitt merken: Im Hintergrund wird die Karte entfernt und danach hier wieder geöffnet
+          lastView.current = { center: e.nativeEvent.center, zoom: e.nativeEvent.zoom };
+        }}
         onRegionWillChange={(e) => {
           if (e.nativeEvent.userInteraction) setFollow(false);
         }}
       >
         <Camera
           ref={cameraRef}
-          initialViewState={{ center: [10.45, 51.16], zoom: 5 }}
+          initialViewState={lastView.current ?? { center: [10.45, 51.16], zoom: 5 }}
           trackUserLocation={hasPermission && follow ? 'default' : undefined}
         />
         {guide && (
@@ -496,6 +504,7 @@ export default function RecordScreen() {
         {recording && <MarkerLayer markers={markers} />}
         {hasPermission && <UserLocation heading />}
       </Map>
+      )}
 
       {guide && (
         <Pressable onPress={() => setGuideSheet(true)} style={[styles.guideChip, { top: insets.top + 12, backgroundColor: c.surface }, shadow]}>

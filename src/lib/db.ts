@@ -292,7 +292,7 @@ export function finishTour(id: number, endedAt: number): TourStats {
   return stats;
 }
 
-const STATS_VERSION = '3'; // 3: GPS-Ausreißer werden herausgefiltert
+const STATS_VERSION = '3'; // 3: GPS-Ausreißer und Stillstand-Zittern werden herausgefiltert
 
 /** Kennzahlen aller Touren neu berechnen, wenn sich die Berechnung geändert hat */
 export function recomputeStatsIfNeeded() {

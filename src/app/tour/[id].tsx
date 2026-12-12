@@ -29,8 +29,10 @@ import { planFromTour, shareTourGpx } from '@/lib/importExport';
 import { iconFor } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
+import { useAppActive } from '@/lib/useAppActive';
 
 export default function TourDetail() {
+  const appActive = useAppActive();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { mapStyle } = useMapType('tour');
@@ -177,6 +179,7 @@ export default function TourDetail() {
       />
       <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={[styles.mapBox, { backgroundColor: c.surface2 }]}>
+          {appActive && (
           <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 186, right: 15 }}>
             {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
             <RouteLayer shape={shape} />
@@ -195,6 +198,7 @@ export default function TourDetail() {
             ))}
             {showMe && <UserLocation />}
           </Map>
+          )}
           <MapTypeButton scope="tour" style={{ position: 'absolute', top: 12, right: 12 }} />
           <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={{ position: 'absolute', top: 124, right: 12 }} />
           {bbox && (

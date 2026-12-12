@@ -1,5 +1,5 @@
 import { getRawPoints, getSetting, getSport, getTour, setMatchedPoints } from './db';
-import { haversine, removeSpikes, type TrackPoint } from './geo';
+import { haversine, type TrackPoint, usablePoints } from './geo';
 import { brouterProfile } from './routing';
 
 /**
@@ -126,7 +126,7 @@ async function matchChunk(pts: TrackPoint[], costing: string, signal?: AbortSign
 /** Ganze Tour anpassen. Liefert die neue Spur oder null, wenn es nicht geklappt hat. */
 export async function matchTrack(raw: TrackPoint[], kind: 'fuss' | 'rad', signal?: AbortSignal): Promise<TrackPoint[] | null> {
   const costing = kind === 'rad' ? 'bicycle' : 'pedestrian';
-  const pts = removeSpikes(raw.filter((p) => p.acc == null || p.acc <= 35));
+  const pts = usablePoints(raw);
   if (pts.length < 5) return null;
   // Je Abschnitt (zwischen Pausen) und in Stücken von höchstens CHUNK Punkten
   const groups: TrackPoint[][] = [];
