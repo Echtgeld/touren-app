@@ -41,6 +41,7 @@ export function haversine(aLat: number, aLon: number, bLat: number, bLon: number
 }
 
 const MAX_SPEED = 45; // schneller als ~160 km/h zum vorigen Punkt = GPS-Sprung (m/s)
+const SHORT_DT = 2; // s: so kurz nach der vorigen Ortung wird auf Sprünge geprüft
 
 /**
  * GPS-Ausreißer entfernen: einzelne Punkte, die weit wegspringen und gleich wieder
@@ -57,6 +58,13 @@ export function removeSpikes(points: TrackPoint[]): TrackPoint[] {
       if (dt > 0 && a > 50 && a / dt > MAX_SPEED) continue;
       const next = points[i + 1];
       if (next && next.seg === p.seg) {
+        // Ortung kurz nach der vorigen, die ein paar Meter wegspringt: ergibt sonst Tempo-Spitzen
+        // von über 90 km/h. Verglichen mit dem Tempo vom vorigen zum nächsten Punkt.
+        const span = (next.t - prev.t) / 1000;
+        if (dt > 0 && dt < SHORT_DT && span > 0) {
+          const ref = haversine(prev.lat, prev.lon, next.lat, next.lon) / span;
+          if (a / dt > 3 * ref + 3) continue;
+        }
         const b = haversine(p.lat, p.lon, next.lat, next.lon);
         const c = haversine(prev.lat, prev.lon, next.lat, next.lon);
         // hin und gleich wieder zurück: Spitze
@@ -126,6 +134,7 @@ function smoothElevation(points: TrackPoint[], window = 5): (number | null)[] {
 export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: number | null): TourStats {
   const points = usablePoints(raw);
   const eles = smoothElevation(points);
+  const speeds = smoothSpeeds(points);
   let distance = 0;
   let movingTime = 0;
   let ascent = 0;
@@ -160,8 +169,8 @@ export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: num
     // Längere Lücke, in der man aber eindeutig weitergekommen ist (z. B. fehlende GPS-Punkte):
     // zählt als Bewegung, sonst wird die Bewegungszeit viel zu kurz.
     else if (dt > MAX_GAP && d / dt >= MOVING_SPEED && d / dt <= MAX_GAP_SPEED) movingTime += dt;
-    const s = b.speed != null && b.speed >= 0 ? b.speed : dt > 0 ? d / dt : 0;
-    if (s < 60) maxSpeed = Math.max(maxSpeed, s);
+    const s = speeds[i];
+    if (s != null && s < 60) maxSpeed = Math.max(maxSpeed, s);
   }
 
   const last = points[points.length - 1];
@@ -181,30 +190,82 @@ export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: num
   };
 }
 
+/**
+ * Geglättetes Tempo, wie bei Komoot. Das Fenster richtet sich nach der Strecke, nicht nach der
+ * Punktzahl: SPEED_DIST Meter um den Punkt, aber mindestens SPEED_MIN_T und höchstens SPEED_MAX_T
+ * Sekunden. Zu Fuß (6–7 km/h) sind das etwa 55 s, auf dem Rad mit 30 km/h 12 s, bei einer
+ * Abfahrt mit 60 km/h 10 s. So bleibt der GPS-Fehler im Verhältnis zur Strecke gleich
+ * klein, und schnelle Tempowechsel und Spitzen auf dem Rad werden nicht weggebügelt.
+ * Abstimmung und Messwerte: docs/besonderheiten.md, Abschnitt „Tempo glätten“.
+ */
+export const SPEED_DIST = 100; // m
+export const SPEED_MIN_T = 10; // s
+export const SPEED_MAX_T = 60; // s
+
+/** Geglättete Geschwindigkeit je Punkt (m/s). Das Fenster endet an Pausen und an Lücken über MAX_GAP. */
+export function smoothSpeeds(
+  points: TrackPoint[],
+  dist = SPEED_DIST,
+  minT = SPEED_MIN_T,
+  maxT = SPEED_MAX_T,
+): (number | null)[] {
+  const n = points.length;
+  const out: (number | null)[] = new Array(n).fill(null);
+  let start = 0;
+  while (start < n) {
+    // zusammenhängender Lauf: gleicher Abschnitt, keine Lücke über MAX_GAP
+    let end = start;
+    while (
+      end + 1 < n &&
+      points[end + 1].seg === points[start].seg &&
+      points[end + 1].t - points[end].t <= MAX_GAP * 1000
+    ) end++;
+    const cum = [0];
+    for (let k = start + 1; k <= end; k++) {
+      cum.push(cum[cum.length - 1] + haversine(points[k - 1].lat, points[k - 1].lon, points[k].lat, points[k].lon));
+    }
+    // aufsummierte Strecke zur Zeit t (linear zwischen den Punkten)
+    let j = start;
+    const at = (t: number) => {
+      while (j > start && points[j].t > t) j--;
+      while (j < end && points[j + 1].t <= t) j++;
+      if (j >= end) return cum[end - start];
+      const a = points[j], b = points[j + 1];
+      const f = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 0;
+      return cum[j - start] + (cum[j + 1 - start] - cum[j - start]) * f;
+    };
+    const t0 = points[start].t, t1 = points[end].t;
+    // Fenster [a, b] mit der Länge len (ms) um t, am Rand zur anderen Seite verschoben
+    const win = (t: number, len: number): [number, number] => [
+      Math.max(t0, Math.min(t - len / 2, t1 - len)),
+      Math.min(t1, Math.max(t + len / 2, t0 + len)),
+    ];
+    const speedIn = ([a, b]: [number, number]) => (b - a >= 1000 ? (at(b) - at(a)) / ((b - a) / 1000) : null);
+    for (let i = start; i <= end; i++) {
+      const t = points[i].t;
+      // Fensterlänge aus dem groben Tempo über maxT: so lang, dass es etwa dist Meter umfasst.
+      // (Nicht aus dem Fenster selbst, sonst verkürzt GPS-Zittern das Fenster und treibt das Tempo hoch.)
+      const rough = speedIn(win(t, maxT * 1000));
+      const len = rough && rough > 0 ? Math.min(maxT, Math.max(minT, dist / rough)) : maxT;
+      out[i] = speedIn(win(t, len * 1000));
+    }
+    start = end + 1;
+  }
+  return out;
+}
+
 /** Höhen- und Geschwindigkeitsprofil über die Distanz */
 export function buildProfile(raw: TrackPoint[]): ProfilePoint[] {
   const points = usablePoints(raw);
   const eles = smoothElevation(points);
+  const speeds = smoothSpeeds(points);
   const out: ProfilePoint[] = [];
   let d = 0;
   for (let i = 0; i < points.length; i++) {
-    let speed: number | null = null;
     if (i > 0 && points[i - 1].seg === points[i].seg) {
-      const step = haversine(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon);
-      d += step;
-      // Geschwindigkeit über ein Fenster von ±3 Punkten glätten
-      const a = points[Math.max(0, i - 3)];
-      const b = points[Math.min(points.length - 1, i + 3)];
-      const dt = (b.t - a.t) / 1000;
-      if (a.seg === b.seg && dt > 0) {
-        let dist = 0;
-        for (let j = Math.max(1, i - 2); j <= Math.min(points.length - 1, i + 3); j++) {
-          dist += haversine(points[j - 1].lat, points[j - 1].lon, points[j].lat, points[j].lon);
-        }
-        speed = dist / dt;
-      }
+      d += haversine(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon);
     }
-    out.push({ d, ele: eles[i], speed, lat: points[i].lat, lon: points[i].lon, t: points[i].t });
+    out.push({ d, ele: eles[i], speed: speeds[i], lat: points[i].lat, lon: points[i].lon, t: points[i].t });
   }
   return out;
 }
