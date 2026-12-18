@@ -101,7 +101,6 @@ export default function ProfileScreen() {
           </Text>
         </Pressable>
       )}
-      <Text style={{ fontSize: 20, fontWeight: '800', color: c.text, marginTop: 4 }}>Meine Touren</Text>
     </View>
   );
 

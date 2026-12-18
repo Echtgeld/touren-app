@@ -24,7 +24,7 @@ export function DefaultsSection({ sports }: { sports: Sport[] }) {
   const [, setTick] = useState(0);
   const [open, setOpen] = useState<DefaultKey | null>(null);
 
-  const allSports: Option[] = [{ id: 'alle', label: 'Alle Sportarten' }, ...sports.map((s) => ({ id: s.id, label: s.name }))];
+  const allSports: Option[] = [{ id: 'zuletzt', label: 'Zuletzt gewählte' }, { id: 'alle', label: 'Alle Sportarten' }, ...sports.map((s) => ({ id: s.id, label: s.name }))];
   const lastOrSport: Option[] = [{ id: 'zuletzt', label: 'Zuletzt benutzte' }, ...sports.map((s) => ({ id: s.id, label: s.name }))];
 
   const groups: { title: string; rows: { key: DefaultKey; label: string; options: Option[] }[] }[] = [

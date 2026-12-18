@@ -665,7 +665,7 @@ export default function PlanEditor() {
           logo={false}
           compass
           compassHiddenFacingNorth={false}
-          compassPosition={{ top: bbox ? 186 : 130, right: 15 }}
+          compassPosition={{ top: route ? 242 : bbox ? 186 : 130, right: 15 }}
           onRegionDidChange={(e) => {
             const v = e.nativeEvent;
             setView({ center: v.center as LngLat, zoom: v.zoom, bounds: v.bounds as [number, number, number, number] });
@@ -772,6 +772,9 @@ export default function PlanEditor() {
             style={{ position: 'absolute', top: 124, right: 12 }}
             onPress={() => cameraRef.current?.fitBounds(bbox, { padding: FIT, duration: 500 })}
           />
+        )}
+        {route && (
+          <MapRoundButton icon={CloudDownload} label="Karte offline speichern" style={{ position: 'absolute', top: 180, right: 12 }} onPress={saveOffline} />
         )}
         <View style={styles.searchWrap}>
           <View style={[styles.searchBox, { backgroundColor: c.surface }, shadow]}>

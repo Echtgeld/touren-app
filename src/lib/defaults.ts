@@ -5,8 +5,8 @@ import { getSetting, setSetting } from './db';
  * Was man auf einer Seite umstellt, gilt nur bis zum nächsten Ändern der Voreinstellung.
  */
 export const DEFAULTS = {
-  /** Statistik */
-  statsSport: 'alle',
+  /** Statistik: 'zuletzt' = zuletzt gewählte Sportart */
+  statsSport: 'zuletzt',
   statsPeriod: 'Jahr',
   statsMetric: 'Zeit',
   statsMode: 'Monate',
@@ -53,6 +53,8 @@ export const STATS_MODES = ['Wochen', 'Monate', 'Jahre'].map((x) => ({ id: x, la
 export const TOUR_SORTS = [
   { id: 'neu', label: 'Datum (neueste zuerst)' },
   { id: 'alt', label: 'Datum (älteste zuerst)' },
+  { id: 'name', label: 'Name A–Z' },
+  { id: 'name-za', label: 'Name Z–A' },
   { id: 'distanz', label: 'Distanz' },
   { id: 'dauer', label: 'Zeit' },
   { id: 'aufstieg', label: 'Aufstieg' },
