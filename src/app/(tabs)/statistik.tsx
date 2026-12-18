@@ -1,15 +1,16 @@
-import { router, useFocusEffect } from 'expo-router';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Mountain, Target, Trophy } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as Sharing from 'expo-sharing';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Mountain, Share2, Target, Trophy } from 'lucide-react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
 
 import { Card, SectionTitle } from '@/components/ui';
 import { OptionSheet } from '@/components/OptionSheet';
-import { SportDots, useSportSwipe } from '@/components/SportSwipe';
 import { defaultsVersion, getDefault } from '@/lib/defaults';
 import { Section } from '@/components/Section';
 import { type Bar, BarChart } from '@/components/BarChart';
-import { getSetting, listPeakVisits, listSports, listTours, type PeakVisitRow, type Sport, type Tour } from '@/lib/db';
+import { getSetting, setSetting, listPeakVisits, listSports, listTours, type PeakVisitRow, type Sport, type Tour } from '@/lib/db';
 import { summarizePeaks } from '@/lib/peakStats';
 import { iconFor } from '@/lib/sports';
 import { radius, sportColor } from '@/theme/colors';
@@ -108,6 +109,12 @@ function records(tours: Tour[]): Record_[] {
   return out;
 }
 
+/** Sportart beim Start: Voreinstellung, bei „Zuletzt gewählte“ die zuletzt gewählte */
+function startSport() {
+  const d = getDefault('statsSport');
+  return d === 'zuletzt' ? getSetting('lastStatsSport') || 'alle' : d;
+}
+
 const asPeriod = (v: string): Period => ((PERIODS as readonly string[]).includes(v) ? (v as Period) : 'Jahr');
 const asMetric = (v: string): Metric => ((METRICS as readonly string[]).includes(v) ? (v as Metric) : 'Zeit');
 const asMode = (v: string): ChartMode => ((CHART_MODES as readonly string[]).includes(v) ? (v as ChartMode) : 'Monate');
@@ -116,7 +123,15 @@ export default function StatsScreen() {
   const c = useColors();
   const [period, setPeriod] = useState<Period>(() => asPeriod(getDefault('statsPeriod')));
   const [offset, setOffset] = useState(0);
-  const [filter, setFilter] = useState<string>(() => getDefault('statsSport'));
+  const [filter, setFilterState] = useState<string>(startSport);
+  // Gewählte Sportart merken: bei „Zuletzt gewählte“ startet die Statistik wieder damit
+  const setFilter = useCallback((id: string) => {
+    setFilterState(id);
+    setSetting('lastStatsSport', id);
+  }, []);
+  const navigation = useNavigation();
+  const shotRef = useRef<View>(null);
+  const [shooting, setShooting] = useState(false);
   const [metric, setMetric] = useState<Metric>(() => asMetric(getDefault('statsMetric')));
   const [chartMode, setChartMode] = useState<ChartMode>(() => asMode(getDefault('statsMode')));
   const [sel, setSel] = useState<number | null>(null);
@@ -141,7 +156,7 @@ export default function StatsScreen() {
         defVer.current = defaultsVersion();
         setPeriod(asPeriod(getDefault('statsPeriod')));
         setOffset(0);
-        setFilter(getDefault('statsSport'));
+        setFilterState(startSport());
         setMetric(asMetric(getDefault('statsMetric')));
         setChartMode(asMode(getDefault('statsMode')));
       }
@@ -165,10 +180,6 @@ export default function StatsScreen() {
   }, [sports]);
   const sportName = (id: string) => sports.find((sp) => sp.id === id)?.name ?? 'Tour';
   const usedSports = useMemo(() => sports.filter((sp) => allTours.some((t) => t.sport === sp.id)), [sports, allTours]);
-  // Seitlich wischen: Alle → Sportart 1 → Sportart 2 …
-  const swipeIds = useMemo(() => ['alle', ...usedSports.map((sp) => sp.id)], [usedSports]);
-  const dotColors = useMemo(() => Object.fromEntries(usedSports.map((sp) => [sp.id, colorOf(sp.id)])), [usedSports, colorOf]);
-  const swipe = useSportSwipe(swipeIds, filter, setFilter);
 
   /* ---------- Diagramm ---------- */
   const buckets = useMemo<Range[]>(() => {
@@ -269,22 +280,48 @@ export default function StatsScreen() {
   const filterLabel = filter === 'alle' ? 'Alle Sportarten' : sportName(filter);
   const modes = period === 'Alle' ? CHART_MODES : CHART_MODES.filter((m) => m !== 'Jahre');
 
+  /** Kacheln, Diagramm, Sportarten, Gipfel und Rekorde als ein Bild teilen */
+  const shareImage = useCallback(async () => {
+    if (!shotRef.current) return;
+    setShooting(true);
+    try {
+      await new Promise((res) => setTimeout(res, 120)); // Pfeile ausblenden lassen
+      const uri = await captureRef(shotRef, { format: 'jpg', quality: 0.92, result: 'tmpfile' });
+      await Sharing.shareAsync(uri, { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: 'Statistik teilen' });
+    } catch (e) {
+      Alert.alert('Teilen nicht möglich', String(e));
+    } finally {
+      setShooting(false);
+    }
+  }, []);
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Pressable hitSlop={10} onPress={shareImage} disabled={shooting} accessibilityLabel="Als Bild teilen" style={{ marginRight: 16 }}>
+          {shooting ? <ActivityIndicator color={c.text} /> : <Share2 size={22} color={c.text} />}
+        </Pressable>
+      ),
+    });
+  }, [navigation, shareImage, shooting, c.text]);
+
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }} {...swipe}>
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
       <View style={{ gap: 8 }}>
         <View style={styles.dropRow}>
           <Drop label={filterLabel} active={filter !== 'alle'} onPress={() => setSheet('sport')} grow />
           <Drop label={PERIOD_LABEL[period]} onPress={() => setSheet('period')} />
         </View>
-        <SportDots ids={swipeIds} value={filter} colors={dotColors} />
       </View>
 
+      <View ref={shotRef} collapsable={false} style={{ gap: 14, backgroundColor: c.bg, paddingVertical: shooting ? 12 : 0, paddingHorizontal: shooting ? 4 : 0 }}>
+      {shooting && (
+        <Text style={{ fontSize: 15, fontWeight: '600', color: c.muted }}>Statistik · {filterLabel}</Text>
+      )}
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 38 }}>
         <Text style={{ flex: 1, fontSize: 24, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>
           {shown.label}
         </Text>
-        {sel != null ? (
+        {shooting ? null : sel != null ? (
           <Pressable hitSlop={8} onPress={() => setSel(null)} style={[styles.reset, { backgroundColor: c.surface2 }]}>
             <Text style={{ fontSize: 14, fontWeight: '600', color: c.text }}>Ganzer Zeitraum</Text>
           </Pressable>
@@ -299,17 +336,6 @@ export default function StatsScreen() {
           </>
         ) : null}
       </View>
-
-      {period === 'Jahr' && sel == null && (
-        <Pressable
-          onPress={() => router.push({ pathname: '/jahresrueckblick', params: { year: String(new Date(range.from).getFullYear()), sport: filter } })}
-          style={[styles.review, { backgroundColor: c.accent }]}
-        >
-          <CalendarDays size={20} color={c.onAccent} />
-          <Text style={{ flex: 1, color: c.onAccent, fontSize: 16, fontWeight: '700' }}>Jahresrückblick {new Date(range.from).getFullYear()}</Text>
-          <ChevronRight size={20} color={c.onAccent} />
-        </Pressable>
-      )}
 
       <View style={styles.tiles}>
         {tiles.map((x) => (
@@ -425,6 +451,8 @@ export default function StatsScreen() {
           ))}
         </Card>
       )}
+      {shooting && <Text style={{ textAlign: 'center', color: c.muted, fontSize: 12 }}>Summit</Text>}
+      </View>
 
       {(goals.year > 0 || goals.week > 0) && (
         <Card style={{ gap: 14 }}>
@@ -497,7 +525,6 @@ export default function StatsScreen() {
       <OptionSheet visible={sheet === 'metric'} title="Diagramm zeigt" value={metric} options={METRICS.map((m) => ({ id: m, label: m }))} onSelect={(id) => setMetric(id as Metric)} onClose={() => setSheet(null)} />
       <OptionSheet visible={sheet === 'mode'} title="Einteilung" value={chartMode} options={modes.map((m) => ({ id: m, label: m }))} onSelect={(id) => setChartMode(id as ChartMode)} onClose={() => setSheet(null)} />
     </ScrollView>
-    </View>
   );
 
   function Drop({ label, onPress, active, grow, small }: { label: string; onPress: () => void; active?: boolean; grow?: boolean; small?: boolean }) {

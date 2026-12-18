@@ -27,6 +27,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Sportart und Sterne oben im Bereich unter der Karte
 • Werte antippen: Höhenprofil und Wegarten (Asphalt, Schotter, Pfad) ein- und ausklappen.
 • Höhenprofil antippen oder darüber wischen: die Stelle wird auf der Karte gezeigt
+• Wolken-Knopf rechts auf der Karte: Karte entlang der Route offline speichern
 • Drei Punkte oben rechts: Umbenennen, Wegen folgen an/aus, Wegpunkte als Liste, Meine Touren einblenden, Karte offline speichern, Als neue Planung speichern, GPX teilen, Löschen
 • Nach Änderungen fragt Speichern: diese Planung aktualisieren oder als neue Planung speichern
 • Namen per Sprache: Mikrofon im Namensfenster, Befehle „fertig“, „löschen“, „zurück“, „abbrechen“, „heute“ (Wörter in den Einstellungen änderbar)
@@ -45,14 +46,13 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Abbiegehinweise per Sprache: in den Einstellungen einschalten (Standard aus)
 
 *Statistik*
-• Oben Sportart und Zeitraum (Tag, Woche, Monat, Jahr) wählen
+• Oben Sportart und Zeitraum (Tag, Woche, Monat, Jahr) antippen und wählen, die zuletzt gewählte Sportart bleibt eingestellt
 • Pfeile neben der Überschrift: früherer Zeitraum, gilt für die ganze Seite
 • Touren, Zeit, Distanz und Aufstieg, mit Prozent gegen den Zeitraum davor
 • Diagramm: Zeit, Distanz, Aufstieg oder Gipfel, nach Wochen oder Monaten
-• Seitlich wischen wechselt die Sportart für die ganze Seite (Alle, dann jede Sportart)
 • Darunter Gipfel, „Nach Sportart“ und persönliche Rekorde
 • Ganz unten Ziele und der Kalender zum Aufklappen
-• Zeitraum Jahr: „Jahresrückblick“ mit Monaten, Highlights und Gipfeln, auch als Bild zum Teilen, Sportart per Wischen
+• Teilen-Knopf oben rechts: Kacheln, Diagramm, Sportarten, Gipfel und Rekorde als ein Bild teilen
 
 *Gipfel sammeln*
 • Führt eine Tour näher als 50 m an einem Gipfel vorbei, wird er gesammelt
@@ -61,9 +61,10 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Gipfel aus OpenStreetMap für Deutschland, Österreich, Schweiz und Südtirol, sie liegen in der App (kein Internet nötig)
 
 *Touren*
-• Oben deine Summen, auch je Sportart, darunter „Meine Touren“
+• Oben deine Summen, auch je Sportart, darunter deine Touren mit Zeit, Distanz, Aufstieg und Gipfeln (▲)
 • Nach Sammlung filtern, z. B. „Lieblingsrunden“
-• Suchen nach Name oder Ort, nach Sportart filtern (auch seitlich wischen), sortieren (auch nach Sternen)
+• Suchen nach Name oder Ort, „Sportart“ antippen: mehrere Sportarten anhaken (die Auswahl bleibt gespeichert), sortieren (auch nach Sternen und Name A–Z oder Z–A)
+• Beim Scrollen verschwindet „Kartenansicht“, der Pfeil bringt dich nach oben
 • „Kartenansicht“: Zahlen zeigen, wie viele Touren dort starten, braune Punkte sind deine Gipfel. Zahl antippen, dann unten die Tour wählen.
 • Heatmap: alle gefahrenen Wege auf einen Blick
 • „Import“: GPX-Dateien, z. B. aus Komoot

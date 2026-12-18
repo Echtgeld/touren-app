@@ -17,7 +17,8 @@ import { radius, useColors } from '@/theme/colors';
 const SORTS = [
   { id: 'neu', label: 'Datum (neueste zuerst)' },
   { id: 'alt', label: 'Datum (älteste zuerst)' },
-  { id: 'name', label: 'Name' },
+  { id: 'name', label: 'Name A–Z' },
+  { id: 'name-za', label: 'Name Z–A' },
   { id: 'distanz', label: 'Distanz' },
   { id: 'aufstieg', label: 'Aufstieg' },
   { id: 'sterne', label: 'Sterne (beste zuerst)' },
@@ -35,6 +36,7 @@ export default function PlansScreen() {
       neu: (a, b) => b.created_at - a.created_at,
       alt: (a, b) => a.created_at - b.created_at,
       name: (a, b) => a.name.localeCompare(b.name, 'de'),
+      'name-za': (a, b) => b.name.localeCompare(a.name, 'de'),
       distanz: (a, b) => b.distance - a.distance,
       aufstieg: (a, b) => b.ascent - a.ascent,
       sterne: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.created_at - a.created_at,
