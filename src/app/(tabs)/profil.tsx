@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar, AVATARS } from '@/components/Avatar';
 import { ToursOverview } from '@/components/ToursOverview';
 import { daysSinceBackup } from '@/lib/backup';
-import { getSetting, listSports, listTours, type Sport, type Tour } from '@/lib/db';
+import { getSetting, listPeakVisits, listSports, listTours, type Sport, type Tour } from '@/lib/db';
 import { duration, km, meters } from '@/lib/format';
 import { iconFor } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
@@ -44,6 +44,11 @@ export default function ProfileScreen() {
       distance: sum((t) => t.distance),
       ascent: sum((t) => t.ascent),
       time: sum((t) => t.moving_time),
+      // verschiedene Gipfel dieser Touren
+      peaks: (() => {
+        const ids = new Set(sumTours.map((t) => t.id));
+        return new Set(listPeakVisits().filter((v) => ids.has(v.tour_id)).map((v) => v.id)).size;
+      })(),
       since: Number.isFinite(first) ? new Date(first).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) : null,
     };
   }, [tours, sumTours]);
@@ -75,6 +80,7 @@ export default function ProfileScreen() {
         <Total label="Zeit" value={duration(totals.time)} />
         <Total label="Distanz" value={km(totals.distance)} />
         <Total label="Aufstieg" value={meters(totals.ascent)} />
+        <Total label="Gipfel" value={String(totals.peaks)} />
       </View>
       {perSport.length > 1 && (
         <View style={[styles.totals, { backgroundColor: c.surface, flexDirection: 'column', gap: 10, paddingHorizontal: 14 }]}>
@@ -108,9 +114,10 @@ export default function ProfileScreen() {
 
   function Total({ label, value }: { label: string; value: string }) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-        <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }} numberOfLines={1}>{value}</Text>
-        <Text style={{ fontSize: 12, color: c.muted }}>{label}</Text>
+      // eine Zeile: bei wenig Platz wird die Schrift kleiner statt umzubrechen
+      <View style={{ flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 2 }}>
+        <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{value}</Text>
+        <Text style={{ fontSize: 12, color: c.muted }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
       </View>
     );
   }
