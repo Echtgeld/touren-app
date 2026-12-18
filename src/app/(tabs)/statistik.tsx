@@ -231,11 +231,36 @@ export default function StatsScreen() {
   const prevTours = useMemo(() => (prevShown ? tours.filter((t) => inRange(t.started_at, prevShown)) : []), [tours, prevShown]);
   const sum = (list: Tour[], f: (t: Tour) => number) => list.reduce((a, t) => a + f(t), 0);
   const pct = (f: (t: Tour) => number) => (prevShown ? changePct(sum(shownTours, f), sum(prevTours, f)) : null);
-  const tiles = [
+  const activeDays = (list: Tour[]) => new Set(list.map((t) => new Date(t.started_at).toDateString())).size;
+  // Stärkster Monat (ab etwa zwei Monaten Zeitraum), sonst stärkster Tag, nach Distanz
+  const strongest = useMemo(() => {
+    const byMonth = shown.to - shown.from > 40 * DAY;
+    const m = new Map<string, { d: number; at: number }>();
+    for (const t of shownTours) {
+      const d = new Date(t.started_at);
+      const key = byMonth ? `${d.getFullYear()}-${d.getMonth()}` : d.toDateString();
+      const e = m.get(key) ?? { d: 0, at: t.started_at };
+      e.d += t.distance;
+      m.set(key, e);
+    }
+    let best: { d: number; at: number } | null = null;
+    for (const e of m.values()) if (!best || e.d > best.d) best = e;
+    const label = byMonth ? 'Stärkster Monat' : 'Stärkster Tag';
+    if (!best || best.d <= 0) return { label, value: '–', sub: '' };
+    const d = new Date(best.at);
+    const sameYear = new Date(shown.from).getFullYear() === new Date(shown.to - 1).getFullYear();
+    const value = byMonth
+      ? d.toLocaleDateString('de-DE', sameYear ? { month: 'long' } : { month: 'short', year: 'numeric' })
+      : d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+    return { label, value, sub: km(best.d) };
+  }, [shownTours, shown]);
+  const tiles: { label: string; value: string; pct?: number | null; sub?: string }[] = [
     { label: 'Touren', value: String(shownTours.length), pct: prevShown ? changePct(shownTours.length, prevTours.length) : null },
+    { label: 'Aktive Tage', value: String(activeDays(shownTours)), pct: prevShown ? changePct(activeDays(shownTours), activeDays(prevTours)) : null },
     { label: 'Zeit', value: duration(sum(shownTours, (t) => t.moving_time)), pct: pct((t) => t.moving_time) },
     { label: 'Distanz', value: km(sum(shownTours, (t) => t.distance)), pct: pct((t) => t.distance) },
     { label: 'Aufstieg', value: meters(sum(shownTours, (t) => t.ascent)), pct: pct((t) => t.ascent) },
+    { label: strongest.label, value: strongest.value, sub: strongest.sub },
   ];
 
   /* ---------- Sportarten, Gipfel, Rekorde ---------- */
@@ -278,7 +303,8 @@ export default function StatsScreen() {
   const weekKm = tours.filter((t) => t.started_at >= periodStart('Woche')).reduce((a, t) => a + t.distance, 0) / 1000;
   const yearShare = (Date.now() - periodStart('Jahr')) / (365 * DAY);
   const filterLabel = filter === 'alle' ? 'Alle Sportarten' : sportName(filter);
-  const modes = period === 'Alle' ? CHART_MODES : CHART_MODES.filter((m) => m !== 'Jahre');
+  // Monate, Wochen und Jahre sind immer wählbar
+  const modes = CHART_MODES;
 
   /** Kacheln, Diagramm, Sportarten, Gipfel und Rekorde als ein Bild teilen */
   const shareImage = useCallback(async () => {
@@ -342,7 +368,9 @@ export default function StatsScreen() {
           <View key={x.label} style={[styles.tile, { backgroundColor: c.surface }]}>
             <Text style={{ fontSize: 14, color: c.muted }}>{x.label}</Text>
             <Text style={{ fontSize: 24, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
-            {prevShown && (
+            {x.sub != null ? (
+              <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{x.sub || ' '}</Text>
+            ) : prevShown && (
               <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
                 <Text style={{ fontWeight: '700', color: x.pct != null && x.pct > 0 ? '#9BB53A' : c.muted }}>
                   {x.pct == null ? '–' : `${x.pct > 0 ? '+' : ''}${x.pct} %`}

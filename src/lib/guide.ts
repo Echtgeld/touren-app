@@ -48,8 +48,8 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 *Statistik*
 • Oben Sportart und Zeitraum (Tag, Woche, Monat, Jahr) antippen und wählen, die zuletzt gewählte Sportart bleibt eingestellt
 • Pfeile neben der Überschrift: früherer Zeitraum, gilt für die ganze Seite
-• Touren, Zeit, Distanz und Aufstieg, mit Prozent gegen den Zeitraum davor
-• Diagramm: Zeit, Distanz, Aufstieg oder Gipfel, nach Wochen oder Monaten
+• Touren, aktive Tage, Zeit, Distanz und Aufstieg, mit Prozent gegen den Zeitraum davor, dazu der stärkste Monat (bei kurzen Zeiträumen der stärkste Tag)
+• Diagramm: Zeit, Distanz, Aufstieg oder Gipfel, nach Wochen, Monaten oder Jahren
 • Darunter Gipfel, „Nach Sportart“ und persönliche Rekorde
 • Ganz unten Ziele und der Kalender zum Aufklappen
 • Teilen-Knopf oben rechts: Kacheln, Diagramm, Sportarten, Gipfel und Rekorde als ein Bild teilen
