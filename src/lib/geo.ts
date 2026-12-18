@@ -191,21 +191,26 @@ export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: num
 }
 
 /**
- * Geglättete Geschwindigkeit je Punkt (m/s), wie bei Komoot: Strecke in einem Zeitfenster von
- * SPEED_WINDOW Sekunden um den Punkt geteilt durch die Zeit. Das Fenster hängt an der Zeit, nicht
- * an der Punktzahl, damit es bei jeder Aufzeichnungsrate (1 s bei Summit, 6 s bei Komoot-GPX)
- * gleich stark glättet. Es endet an Pausen und an Lücken über MAX_GAP.
- *
- * Abgestimmt an einer Wanderung, die gleichzeitig mit Summit und Komoot aufgezeichnet wurde
- * (18.12.2026): Bei 45 s liegen beide Kurven im Mittel 0,25 km/h auseinander und die Spitze
- * bei 7,8 statt 7,3 km/h; bei ±3 Punkten waren es Spitzen bis 13,5 km/h (Höchstwert 92 km/h).
+ * Geglättetes Tempo, wie bei Komoot. Das Fenster richtet sich nach der Strecke, nicht nach der
+ * Punktzahl: SPEED_DIST Meter um den Punkt, aber mindestens SPEED_MIN_T und höchstens SPEED_MAX_T
+ * Sekunden. Zu Fuß (6–7 km/h) sind das etwa 55 s, auf dem Rad mit 30 km/h 12 s, bei einer
+ * Abfahrt mit 60 km/h 10 s. So bleibt der GPS-Fehler im Verhältnis zur Strecke gleich
+ * klein, und schnelle Tempowechsel und Spitzen auf dem Rad werden nicht weggebügelt.
+ * Abstimmung und Messwerte: docs/besonderheiten.md, Abschnitt „Tempo glätten“.
  */
-export const SPEED_WINDOW = 45;
+export const SPEED_DIST = 100; // m
+export const SPEED_MIN_T = 10; // s
+export const SPEED_MAX_T = 60; // s
 
-export function smoothSpeeds(points: TrackPoint[], window = SPEED_WINDOW): (number | null)[] {
+/** Geglättete Geschwindigkeit je Punkt (m/s). Das Fenster endet an Pausen und an Lücken über MAX_GAP. */
+export function smoothSpeeds(
+  points: TrackPoint[],
+  dist = SPEED_DIST,
+  minT = SPEED_MIN_T,
+  maxT = SPEED_MAX_T,
+): (number | null)[] {
   const n = points.length;
   const out: (number | null)[] = new Array(n).fill(null);
-  const half = (window / 2) * 1000;
   let start = 0;
   while (start < n) {
     // zusammenhängender Lauf: gleicher Abschnitt, keine Lücke über MAX_GAP
@@ -230,13 +235,19 @@ export function smoothSpeeds(points: TrackPoint[], window = SPEED_WINDOW): (numb
       return cum[j - start] + (cum[j + 1 - start] - cum[j - start]) * f;
     };
     const t0 = points[start].t, t1 = points[end].t;
+    // Fenster [a, b] mit der Länge len (ms) um t, am Rand zur anderen Seite verschoben
+    const win = (t: number, len: number): [number, number] => [
+      Math.max(t0, Math.min(t - len / 2, t1 - len)),
+      Math.min(t1, Math.max(t + len / 2, t0 + len)),
+    ];
+    const speedIn = ([a, b]: [number, number]) => (b - a >= 1000 ? (at(b) - at(a)) / ((b - a) / 1000) : null);
     for (let i = start; i <= end; i++) {
-      // am Rand das Fenster zur anderen Seite verschieben, damit es gleich lang bleibt
-      const a = Math.max(t0, Math.min(points[i].t - half, t1 - 2 * half));
-      const b = Math.min(t1, Math.max(points[i].t + half, t0 + 2 * half));
-      if (b - a < 1000) continue;
-      const from = at(a);
-      out[i] = (at(b) - from) / ((b - a) / 1000);
+      const t = points[i].t;
+      // Fensterlänge aus dem groben Tempo über maxT: so lang, dass es etwa dist Meter umfasst.
+      // (Nicht aus dem Fenster selbst, sonst verkürzt GPS-Zittern das Fenster und treibt das Tempo hoch.)
+      const rough = speedIn(win(t, maxT * 1000));
+      const len = rough && rough > 0 ? Math.min(maxT, Math.max(minT, dist / rough)) : maxT;
+      out[i] = speedIn(win(t, len * 1000));
     }
     start = end + 1;
   }
