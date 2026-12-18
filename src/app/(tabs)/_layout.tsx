@@ -1,17 +1,15 @@
 import { Tabs } from 'expo-router';
 import { ChartColumn, Footprints, Route, Settings, Signpost } from 'lucide-react-native';
 
+import { FloatingTabBar } from '@/components/FloatingTabBar';
 import { useColors } from '@/theme/colors';
 
 export default function TabLayout() {
   const c = useColors();
   return (
     <Tabs
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
-        tabBarActiveTintColor: c.accent,
-        tabBarInactiveTintColor: c.muted,
-        tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.line },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         headerStyle: { backgroundColor: c.bg },
         headerTitleAlign: 'left',
         headerTitleStyle: { fontSize: 26, fontWeight: '800', color: c.text },

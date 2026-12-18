@@ -2,6 +2,9 @@
 // *Sternchen* = fett in WhatsApp
 export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
+*Untere Leiste*
+• Wie bei Komoot: Touren, Planen, Aufzeichnen, Statistik, Einstellungen. Der gewählte Bereich ist farbig hervorgehoben
+
 *Aufzeichnen*
 • Unten auf „Aufzeichnen“, Sportart wählen (vorausgewählt ist die vom letzten Mal) und Start tippen
 • Das iPhone darf gesperrt in die Tasche, die Aufzeichnung läuft weiter. Dafür beim Standort „Immer“ erlauben.
