@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Avatar, AVATARS } from '@/components/Avatar';
 import { DefaultsSection } from '@/components/DefaultsSection';
 import { VoiceSection } from '@/components/VoiceSection';
@@ -29,6 +30,7 @@ type Draft = { id: string | null; name: string; icon: string };
 
 export default function SettingsScreen() {
   const c = useColors();
+  const barSpace = useTabBarSpace();
   const insets = useSafeAreaInsets();
   const { mapType, setMapType } = useMapType();
   const [sports, setSports] = useState<Sport[]>([]);
@@ -131,7 +133,7 @@ export default function SettingsScreen() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}>
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: barSpace + 24 }}>
       <Section
         lead={<Avatar emoji={avatar} size={44} />}
         title={profileName || 'Mein Profil'}

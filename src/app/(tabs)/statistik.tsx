@@ -9,6 +9,7 @@ import { Card, SectionTitle } from '@/components/ui';
 import { OptionSheet } from '@/components/OptionSheet';
 import { defaultsVersion, getDefault } from '@/lib/defaults';
 import { Section } from '@/components/Section';
+import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { type Bar, BarChart } from '@/components/BarChart';
 import { getSetting, setSetting, listPeakVisits, listSports, listTours, type PeakVisitRow, type Sport, type Tour } from '@/lib/db';
 import { summarizePeaks } from '@/lib/peakStats';
@@ -130,6 +131,7 @@ export default function StatsScreen() {
     setSetting('lastStatsSport', id);
   }, []);
   const navigation = useNavigation();
+  const barSpace = useTabBarSpace();
   const shotRef = useRef<View>(null);
   const [shooting, setShooting] = useState(false);
   const [metric, setMetric] = useState<Metric>(() => asMetric(getDefault('statsMetric')));
@@ -331,7 +333,7 @@ export default function StatsScreen() {
   }, [navigation, shareImage, shooting, c.text]);
 
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: barSpace + 24 }}>
       <View style={{ gap: 8 }}>
         <View style={styles.dropRow}>
           <Drop label={filterLabel} active={filter !== 'alle'} onPress={() => setSheet('sport')} grow />

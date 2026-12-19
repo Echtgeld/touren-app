@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
+import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Stars } from '@/components/Stars';
 import { OptionSheet } from '@/components/OptionSheet';
 import { RouteThumb } from '@/components/RouteThumb';
@@ -27,6 +28,7 @@ const SORTS = [
 /** Geplante Touren: Liste und „Neue Tour planen“ */
 export default function PlansScreen() {
   const c = useColors();
+  const barSpace = useTabBarSpace();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [sports, setSports] = useState<Sport[]>([]);
   const [sort, setSort] = useState(getSetting('planSort') ?? 'neu');
@@ -62,7 +64,7 @@ export default function PlansScreen() {
   return (
     <FlatList
       style={{ backgroundColor: c.bg }}
-      contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
+      contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: barSpace + 24 }}
       data={sorted}
       keyExtractor={(p) => String(p.id)}
       ListHeaderComponent={

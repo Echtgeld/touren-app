@@ -7,13 +7,14 @@ import { radius, shadow, useColors } from '@/theme/colors';
 /**
  * Untere Leiste wie bei Komoot: abgerundete Leiste mit Symbol und Beschriftung,
  * der gewählte Tab steht in einer dunkleren Pille und ist farbig.
- * Die Leiste nimmt ihren eigenen Platz ein, damit nichts auf den Seiten verdeckt wird.
+ * Sie schwebt über der Seite, die Seite geht bis zum unteren Rand (wie der Knopf „Kartenansicht“).
+ * Seiten lassen unten mit useTabBarSpace() Platz, damit ihre Knöpfe nicht verdeckt werden.
  */
 export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ backgroundColor: c.bg, paddingHorizontal: 10, paddingTop: 6, paddingBottom: Math.max(insets.bottom - 6, 8) }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingBottom: bottomGap(insets.bottom) }}>
       <View style={[styles.bar, { backgroundColor: c.surface, borderColor: c.line }, shadow]}>
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
@@ -51,7 +52,16 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
   );
 }
 
+const BAR_HEIGHT = 64;
+const bottomGap = (inset: number) => Math.max(inset - 6, 8);
+
+/** Platz, den die schwebende Leiste unten belegt (für Abstände und Knöpfe darüber) */
+export function useTabBarSpace() {
+  const insets = useSafeAreaInsets();
+  return BAR_HEIGHT + bottomGap(insets.bottom);
+}
+
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, padding: 5 },
+  bar: { height: BAR_HEIGHT, flexDirection: 'row', borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, padding: 5 },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, paddingHorizontal: 2, borderRadius: radius.pill },
 });

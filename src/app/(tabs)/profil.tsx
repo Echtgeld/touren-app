@@ -64,6 +64,17 @@ export default function ProfileScreen() {
     return Object.entries(m).sort((a, b) => b[1].d - a[1].d);
   }, [sumTours]);
 
+  const totalItems = [
+    { label: 'Touren', value: String(sumTours.length) },
+    { label: 'Zeit', value: duration(totals.time) },
+    { label: 'Distanz', value: km(totals.distance) },
+    { label: 'Aufstieg', value: meters(totals.ascent) },
+    { label: 'Gipfel', value: String(totals.peaks) },
+  ];
+  // Alle Werte in derselben Schriftgröße: die längste Zahl bestimmt, wie groß alle sind
+  const longest = Math.max(...totalItems.map((x) => x.value.length));
+  const totalSize = longest <= 7 ? 15 : longest <= 8 ? 14 : longest <= 9 ? 13 : 12;
+
   const needBackup = tours.length >= 3 && (backupDays == null || backupDays > 30);
 
   const header = (
@@ -76,11 +87,9 @@ export default function ProfileScreen() {
         </View>
       </View>
       <View style={[styles.totals, { backgroundColor: c.surface }]}>
-        <Total label="Touren" value={String(sumTours.length)} />
-        <Total label="Zeit" value={duration(totals.time)} />
-        <Total label="Distanz" value={km(totals.distance)} />
-        <Total label="Aufstieg" value={meters(totals.ascent)} />
-        <Total label="Gipfel" value={String(totals.peaks)} />
+        {totalItems.map((x) => (
+          <Total key={x.label} label={x.label} value={x.value} size={totalSize} />
+        ))}
       </View>
       {perSport.length > 1 && (
         <View style={[styles.totals, { backgroundColor: c.surface, flexDirection: 'column', gap: 10, paddingHorizontal: 14 }]}>
@@ -112,12 +121,12 @@ export default function ProfileScreen() {
 
   return <ToursOverview header={header} onChanged={refresh} />;
 
-  function Total({ label, value }: { label: string; value: string }) {
+  function Total({ label, value, size }: { label: string; value: string; size: number }) {
     return (
-      // eine Zeile: bei wenig Platz wird die Schrift kleiner statt umzubrechen
-      <View style={{ flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 2 }}>
-        <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{value}</Text>
-        <Text style={{ fontSize: 12, color: c.muted }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
+      // eine Zeile, alle Werte gleich groß, kein Umbruch
+      <View style={{ flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 1 }}>
+        <Text style={{ fontSize: size, fontWeight: '700', color: c.text }} numberOfLines={1} allowFontScaling={false}>{value}</Text>
+        <Text style={{ fontSize: 12, color: c.muted }} numberOfLines={1} allowFontScaling={false}>{label}</Text>
       </View>
     );
   }
