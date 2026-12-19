@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MapTypeButton } from '@/components/MapTypeButton';
 import { ProfileChart } from '@/components/ProfileChart';
 import { Button, Segmented, ValueGrid } from '@/components/ui';
-import { getPoints, getTour, trimTour } from '@/lib/db';
+import { getPoints, getTour, speedKindOf, trimTour } from '@/lib/db';
 import { clock, km, time, kmExact } from '@/lib/format';
 import { bounds, buildProfile } from '@/lib/geo';
 import { radius, useColors } from '@/theme/colors';
@@ -28,7 +28,7 @@ export default function TrimScreen() {
   const tour = useMemo(() => getTour(tourId), [tourId]);
   const points = useMemo(() => getPoints(tourId), [tourId]);
   const bbox = useMemo(() => bounds(points), [points]);
-  const profile = useMemo(() => buildProfile(points), [points]);
+  const profile = useMemo(() => buildProfile(points, speedKindOf(tour?.sport)), [points, tour?.sport]);
   const [mode, setMode] = useState<(typeof MODES)[number]>('Ende');
   const [from, setFrom] = useState(0);
   const [to, setTo] = useState(Math.max(0, profile.length - 1));

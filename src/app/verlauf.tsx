@@ -11,7 +11,7 @@ import { GradeLegend } from '@/components/GradeLegend';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { ValueGrid } from '@/components/ui';
-import { getPoints, getTour } from '@/lib/db';
+import { getPoints, getTour, speedKindOf } from '@/lib/db';
 import { clock, duration, km, kmh, meters, kmExact } from '@/lib/format';
 import { bounds, buildProfile, gradeColors, gradeAt, toLineString } from '@/lib/geo';
 import { PROFILE_KINDS } from '@/lib/profiles';
@@ -31,7 +31,7 @@ export default function ProfileView() {
   const points = useMemo(() => getPoints(tourId), [tourId]);
   const shape = useMemo(() => toLineString(points), [points]);
   const bbox = useMemo(() => bounds(points), [points]);
-  const profile = useMemo(() => buildProfile(points), [points]);
+  const profile = useMemo(() => buildProfile(points, speedKindOf(tour?.sport)), [points, tour?.sport]);
   const grades = useMemo(() => gradeColors(profile), [profile]);
   const [kindIdx, setKindIdx] = useState(Math.max(0, PROFILE_KINDS.findIndex((k) => k.id === params.art)));
   const [cursor, setCursor] = useState<number | null>(params.i != null ? Number(params.i) : null);

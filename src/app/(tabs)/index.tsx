@@ -15,10 +15,11 @@ import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Button } from '@/components/ui';
-import { addMarker, deletePlan, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
+import { addMarker, deletePlan, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, speedKindOf, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
 import { clock, distanceParts, meterParts, type Parts, speedParts } from '@/lib/format';
 import { buildProfile, computeStats, type ProfilePoint, toLineString, type TourStats } from '@/lib/geo';
 import { MARKER_KINDS } from '@/lib/markers';
+import { autoDem } from '@/lib/dem';
 import { autoMatchTour } from '@/lib/mapMatch';
 import type { Place } from '@/lib/placeSearch';
 import { fillMissingPlaces } from '@/lib/places';
@@ -117,10 +118,11 @@ export default function RecordScreen() {
     const tour = getTour(s.tourId);
     if (!tour) return;
     const pts = getPoints(s.tourId);
-    setStats(computeStats(pts, tour.started_at));
+    const kind = speedKindOf(tour.sport);
+    setStats(computeStats(pts, tour.started_at, null, kind));
     setShape(toLineString(pts));
     setMarkers(listMarkers(s.tourId));
-    setProfile(buildProfile(pts));
+    setProfile(buildProfile(pts, kind));
     // Auto-Pause: kein neuer Punkt seit 20 s oder zu langsam → Bewegungszeit steht
     const last = pts[pts.length - 1];
     setStanding(!s.paused && !!last && (Date.now() - last.t > 20_000 || (last.speed != null && last.speed >= 0 && last.speed < 0.6)));
@@ -223,6 +225,8 @@ export default function RecordScreen() {
             setBusy('Spur wird an die Wege angepasst …');
             try {
               await autoMatchTour(id);
+              setBusy('Höhen werden ermittelt …');
+              await autoDem(id);
             } finally {
               setBusy(null);
             }

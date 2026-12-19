@@ -1,7 +1,7 @@
 import { Camera, type CameraRef, Map, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mic, Mountain, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, TrendingUp, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,7 +19,8 @@ import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { Button, Card, ValueGrid } from '@/components/ui';
-import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, hasMatchedPoints, listCollections, listTours, listMarkers, listSports, listTourPeaks, setMatchedPoints, setSetting, setTourCollections, updateTourInfo } from '@/lib/db';
+import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, hasMatchedPoints, listCollections, listTours, listMarkers, listSports, listTourPeaks, setMatchedPoints, setSetting, setTourCollections, speedKindOf, updateTourInfo } from '@/lib/db';
+import { autoDem } from '@/lib/dem';
 import { matchTour } from '@/lib/mapMatch';
 import { markerEmoji, markerLabel } from '@/lib/markers';
 import { useTourPhotos } from '@/lib/photos';
@@ -45,7 +46,15 @@ export default function TourDetail() {
   const points = useMemo(() => getPoints(tourId), [tourId, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const shape = useMemo(() => toLineString(points), [points]);
   const bbox = useMemo(() => bounds(points), [points]);
-  const profile = useMemo(() => buildProfile(points), [points]);
+  const profile = useMemo(() => buildProfile(points, speedKindOf(tour?.sport)), [points, tour?.sport]);
+  // Ältere Touren: Höhen aus dem Geländemodell einmal nachladen (braucht Internet)
+  useEffect(() => {
+    let alive = true;
+    autoDem(tourId).then((ok) => alive && ok && setVersion((v) => v + 1));
+    return () => {
+      alive = false;
+    };
+  }, [tourId]);
   const grades = useMemo(() => gradeColors(profile), [profile]);
   const [cur, setCur] = useState<{ art: string; i: number } | null>(null);
   const [edit, setEdit] = useState<{ name: string; notes: string; rating: number | null; sport: string; cols: number[] } | null>(null);
