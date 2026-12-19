@@ -5,6 +5,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
+import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { RouteThumb } from '@/components/RouteThumb';
@@ -29,6 +30,7 @@ const MAP_MODES = ['Touren', 'Heatmap'] as const;
 export function ToursOverview({ header, onChanged }: { header?: ReactNode; onChanged?: () => void }) {
   const c = useColors();
   const { mapStyle } = useMapType('touren');
+  const barSpace = useTabBarSpace();
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const [showMe, setShowMe] = useState(false);
@@ -287,7 +289,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
           scrollEventThrottle={100}
           data={filtered}
           keyExtractor={(t) => String(t.id)}
-          contentContainerStyle={{ padding: 16, paddingBottom: 100, gap: 4 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: barSpace + 84, gap: 4 }}
           initialNumToRender={12}
           windowSize={7}
           ListHeaderComponent={
@@ -443,7 +445,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
           <MapRoundButton icon={Expand} label="Alle Touren zeigen" style={styles.fitBtn} onPress={() => { setPicked([]); showAll(); }} />
           <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={[styles.fitBtn, { top: 124 }]} />
           {!heat && pickedTours.length > 0 && (
-            <View style={styles.carouselWrap}>
+            <View style={[styles.carouselWrap, { bottom: barSpace + 12 }]}>
               <View style={styles.carouselHead}>
                 <Text style={[styles.carouselTitle, { backgroundColor: c.surface, color: c.text }]}>
                   {pickedTours.length === 1 ? '1 Tour' : `${pickedTours.length} Touren`}
@@ -482,7 +484,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
 
       {!(view === 'karte' && !heat && pickedTours.length > 0) && !(view === 'liste' && scrolled) && (
       <Pressable
-        style={[styles.floating, { backgroundColor: c.accent, bottom: 16 }, shadow]}
+        style={[styles.floating, { backgroundColor: c.accent, bottom: barSpace + 12 }, shadow]}
         onPress={() => {
           setPicked([]);
           setView(view === 'liste' ? 'karte' : 'liste');
@@ -496,7 +498,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       {view === 'liste' && scrolled && (
         <Pressable
           accessibilityLabel="nach oben"
-          style={[styles.toTop, { backgroundColor: c.accent }, shadow]}
+          style={[styles.toTop, { backgroundColor: c.accent, bottom: barSpace + 12 }, shadow]}
           onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
         >
           <ArrowUp size={22} color={c.onAccent} />

@@ -12,6 +12,7 @@ import { OptionSheet } from '@/components/OptionSheet';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
+import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Button } from '@/components/ui';
 import { addMarker, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
 import { clock, distanceParts, meterParts, type Parts, speedParts } from '@/lib/format';
@@ -68,6 +69,7 @@ function clockTime(ms: number) {
 
 export default function RecordScreen() {
   const c = useColors();
+  const barSpace = useTabBarSpace();
   const insets = useSafeAreaInsets();
   const { mapStyle } = useMapType('aufzeichnen');
   const [hasPermission, setHasPermission] = useState(false);
@@ -485,7 +487,7 @@ export default function RecordScreen() {
         onClose={() => setMarkerSheet(false)}
       />
 
-      <View style={[styles.sheet, { backgroundColor: c.surface }, shadow]}>
+      <View style={[styles.sheet, { backgroundColor: c.surface, bottom: barSpace + 6 }, shadow]}>
         <Pressable hitSlop={12} onPress={() => setCompact((v) => !v)} disabled={!recording} style={{ alignSelf: 'stretch', alignItems: 'center', paddingVertical: 2 }}>
           <View style={[styles.handle, { backgroundColor: c.line }]} />
         </Pressable>
