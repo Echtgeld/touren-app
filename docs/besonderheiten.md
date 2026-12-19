@@ -20,7 +20,7 @@ Danach werden Distanz, Zeit, Höhenmeter und Tempo berechnet.
 
 ## Tempo glätten (Tempo-Verlauf und Max. Tempo)
 
-Stand: Dezember 2026, PR 3.
+Stand: 18.12.2026 (PR 3), nachgeschärft am 19.12.2026.
 
 ### Problem
 
@@ -62,32 +62,98 @@ Bei einer Wanderung am 18.12.2026, die gleichzeitig mit Summit und Komoot aufgez
 
 Ein festes Zeitfenster, das zu Fuß gut passt, ist auf dem Rad viel zu lang: Es bügelt Abfahrten und Bremsungen weg. Deshalb hängt das Fenster an der Strecke.
 
+### Zweite Runde (19.12.2026): je Sportart, Anfang und Ende
+
+Rückmeldung von Alex: Die Kurve von Komoot ist noch deutlich ruhiger, und die Summit-Kurve fällt am Anfang und am Ende auf 0.
+
+**Sportart:** Zu Fuß darf stärker geglättet werden als auf dem Rad, weil sich das Tempo beim Gehen kaum sprunghaft ändert. Gemessen wurde die Unruhe (mittlere Änderung von einem Wert zum nächsten, alle 10 s) an der Vergleichstour:
+
+| Einstellung zu Fuß | Summit Unruhe | Summit min–max | Abstand zu Komoot |
+|---|---|---|---|
+| 100 m (10–60 s) | 0,20 km/h | 5,9–7,9 km/h | 0,29 km/h |
+| 150 m (20–120 s) | 0,14 km/h | 6,2–7,9 km/h | 0,25 km/h |
+| **200 m (20–120 s)** | **0,11 km/h** | **6,1–7,5 km/h** | **0,22 km/h** |
+| 300 m (30–150 s) | 0,08 km/h | 6,2–7,3 km/h | 0,20 km/h |
+
+Die Komoot-Kurve hat aus den eigenen Komoot-Punkten eine Unruhe von 0,11 km/h. Mit 200 m ist Summit genauso ruhig. Noch größere Fenster würden kurze Steilstücke beim Wandern verschwinden lassen.
+
+**Anfang und Ende:** Komoot zeigt das Tempo über der Bewegungszeit, Stehen kommt also gar nicht vor. Bei Summit gab es am Anfang zwei Punkte im Stand (vor dem Losgehen) und am Ende knapp eine Minute Stehen mit Punkten im Abstand von 20–30 s. Beides zog die Kurve auf 0 bzw. 4 km/h herunter. Jetzt gilt:
+
+- Ein Halt (mindestens 10 s ohne Bewegung) beendet das Tempo-Fenster wie eine Pause.
+- Punkte im Stand (unter 2 km/h) haben im Tempo-Verlauf keinen Wert. Die Kurve beginnt und endet mit dem Gehtempo (Vergleichstour: 6,6 und 6,7 km/h statt 0 und 1,8 km/h).
+
 ### Umsetzung
 
-`smoothSpeeds` in `src/lib/geo.ts`:
+`smoothSpeeds` in `src/lib/geo.ts`, Einstellungen in `SPEED_PARAMS`:
 
-- Für jeden Punkt wird zuerst das grobe Tempo über 60 s bestimmt.
-- Daraus wird die Fensterlänge berechnet: so lang, dass etwa **100 m** hineinpassen, aber mindestens **10 s** und höchstens **60 s**. Zu Fuß mit 6–7 km/h sind das etwa 55 s, auf dem Rad mit 30 km/h 12 s, bei 60 km/h 10 s.
+| Sportart | Strecke im Fenster | Fenster | Beispiele |
+|---|---|---|---|
+| zu Fuß (Wandern, Laufen, alles ohne Rad-Symbol) | 200 m | 20–120 s | Wandern 6,5 km/h ≈ 110 s, Laufen 12 km/h = 60 s |
+| Rad (Fahrrad, MTB, Rennrad) | 100 m | 10–60 s | 30 km/h = 12 s, Abfahrt 60 km/h = 10 s |
+
+- Für jeden Punkt wird zuerst das grobe Tempo über das längste Fenster bestimmt.
+- Daraus wird die Fensterlänge berechnet: so lang, dass die Strecke hineinpasst, begrenzt auf das Minimum und Maximum der Sportart.
 - Das Tempo am Punkt ist die Strecke in diesem Fenster geteilt durch die Zeit. Die Strecke an den Fenstergrenzen wird zwischen den Punkten interpoliert, damit es nicht auf die Punktabstände ankommt.
-- Das Fenster endet an Pausen und an Lücken über 60 s. Am Rand wird es zur anderen Seite verschoben, damit es gleich lang bleibt.
+- Das Fenster endet an Pausen, an Halten (10 s ohne Bewegung) und an Lücken über 60 s. Am Rand wird es zur anderen Seite verschoben, damit es gleich lang bleibt.
 - **Max. Tempo** ist der höchste Wert dieser geglätteten Kurve.
-- Die Fensterlänge wird bewusst aus dem groben 60-s-Tempo bestimmt und nicht aus dem Fenster selbst: Sonst macht GPS-Zittern die Strecke länger, das Fenster dadurch kürzer und das Tempo noch höher (getestet: Spitze 8,7 statt 7,9 km/h).
+- Die Fensterlänge wird bewusst aus dem groben Tempo bestimmt und nicht aus dem Fenster selbst: Sonst macht GPS-Zittern die Strecke länger, das Fenster dadurch kürzer und das Tempo noch höher (getestet: Spitze 8,7 statt 7,9 km/h).
+- Welche Sportart zu Fuß oder Rad ist, kommt aus dem Symbol der Sportart (`speedKindOf` in `db.ts`, gleiche Einteilung wie beim Planen und beim Anpassen an die Wege).
 
-Warum 100 m: Der GPS-Fehler von ein paar Metern ist dann im Verhältnis zur Strecke bei jeder Geschwindigkeit gleich klein (etwa 3–5 %). Die Untergrenze von 10 s hält schnelle Abfahrten noch ruhig, die Obergrenze von 60 s verhindert, dass langsames Bergaufgehen über Minuten verschmiert.
+Warum nach Strecke: Der GPS-Fehler von ein paar Metern ist dann im Verhältnis zur Strecke bei jeder Geschwindigkeit gleich klein. Die Untergrenze hält schnelle Abfahrten noch ruhig, die Obergrenze verhindert, dass langsames Bergaufgehen über Minuten verschmiert.
 
 ### Was gleich bleibt
 
 - **Ø-Tempo** = Distanz ÷ Bewegungszeit, unverändert. Bei der Vergleichstour misst Summit 3,32 km und Komoot 3,20 km, deshalb ist das Ø-Tempo bei Summit 6,8 km/h und bei Komoot 6,6 km/h. Komoot glättet offenbar auch die Spur selbst.
 - **Tempo beim Aufzeichnen** zeigt weiter die aktuelle GPS-Geschwindigkeit des iPhones.
+- Summit zeigt das Tempo über der **Distanz**, Komoot über der **Bewegungszeit**.
 
 ### Stellschrauben
 
 | Konstante | Wert | Wirkung |
 |---|---|---|
-| `SPEED_DIST` | 100 m | größer = ruhiger, aber träger |
-| `SPEED_MIN_T` | 10 s | kleiner = Spitzen auf dem Rad genauer, aber unruhiger |
-| `SPEED_MAX_T` | 60 s | größer = langsame Abschnitte ruhiger |
+| `SPEED_PARAMS.fuss` | 200 m, 20–120 s | größer = ruhiger, aber träger |
+| `SPEED_PARAMS.rad` | 100 m, 10–60 s | kleineres Minimum = Spitzen genauer, aber unruhiger |
+| `STOP_DT` | 10 s | so lange ohne Bewegung = Halt, das Fenster endet |
 | `SHORT_DT` | 2 s | bis zu diesem Abstand werden Doppel-Ortungen geprüft |
+
+## Höhe: höchster und tiefster Punkt
+
+Stand: 19.12.2026.
+
+### Problem
+
+Vergleichstour vom 18.12.2026: Summit zeigte höchster Punkt 981 m und tiefster 930 m, Komoot 930 m und 880 m. Der Unterschied war überall gleich, rund 50 m.
+
+### Ursache
+
+Die Hintergrund-Aufzeichnung von expo-location (`EXLocationTaskConsumer` → `EXLocation.m`) liefert auf dem iPhone `ellipsoidalAltitude`, also die Höhe über dem GPS-Ellipsoid. Höhen in Karten beziehen sich auf den Meeresspiegel (Geoid). Der Abstand zwischen beiden heißt Geoid-Höhe und beträgt im Allgäu 47 m, auf Mallorca 49 m, in Norddeutschland rund 40 m.
+
+Nachgeprüft mit einem Geländemodell (AWS Terrain Tiles, Zoomstufe 14) an jedem Punkt der Vergleichstour:
+
+| Aufzeichnung | GPS-Höhe minus Gelände |
+|---|---|
+| Komoot | im Mittel +0,7 m (Komoot verwendet Geländehöhen) |
+| Summit | im Mittel +47,8 m (35 bis 54 m), Geoid-Höhe dort: 47,2 m |
+
+### Lösung in zwei Stufen
+
+1. **Auf Meereshöhe umrechnen (immer, auch ohne Netz).** Der Recorder zieht beim Speichern die Geoid-Höhe ab (`geoidHeight` in `src/lib/geoid.ts`, Modell EGM96 von GeographicLib, in Europa im 1°-Raster, sonst 3°, Abweichung meist unter 1 m). Ältere Aufzeichnungen werden beim ersten Start einmal umgerechnet (`fixGeoidHeights` in `db.ts`, Merker `ele_fix` je Tour). Das gilt nur für Touren, die in der App aufgezeichnet wurden. Importierte GPX-Dateien stimmen schon. Touren aus älteren Sicherungen werden nach dem Einlesen ebenfalls umgerechnet.
+2. **Höhen aus dem Geländemodell (wie Komoot, braucht Internet).** Nach dem Beenden und beim Öffnen einer älteren Tour fragt die App alle 20 m entlang der Spur die Geländehöhe beim Valhalla-Dienst der FOSSGIS ab (`/height`, `src/lib/dem.ts`, höchstens 15 s). Diese Höhen ersetzen die GPS-Höhen, zwischen den Stützstellen nach der Zeit interpoliert. Gespeichert in der Tabelle `tour_dem`, die Original-Punkte bleiben unverändert. Fehlen mehr als 10 % der Höhen, bleibt es bei der umgerechneten GPS-Höhe.
+
+### Ergebnis Vergleichstour
+
+| | Aufstieg | Abstieg | Höchster Punkt | Tiefster Punkt |
+|---|---|---|---|---|
+| Komoot (App) | 40 m | 50 m | 930 m | 880 m |
+| Summit bisher | 46 m | 51 m | 981 m | 930 m |
+| Summit, Stufe 1 (GPS − Geoid) | 46 m | 51 m | 933 m | 882 m |
+| Summit, Stufe 2 (Geländehöhen*) | 41 m | 42 m | 929 m | 886 m |
+
+\* nachgerechnet mit dem AWS-Geländemodell. Valhalla nutzt ein ähnliches Modell, die genauen Werte können um ein paar Meter abweichen. Der Dienst konnte aus der Entwicklungsumgebung nicht direkt getestet werden.
+
+### Achtung bei Updates
+
+Sollte expo-location künftig auch im Hintergrund die Höhe über dem Meer liefern, wäre Stufe 1 doppelt. Dann in `recorder.ts` die Umrechnung entfernen.
 
 ## Weitere Berechnungen
 

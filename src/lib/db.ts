@@ -1,7 +1,9 @@
 import * as SQLite from 'expo-sqlite';
 
-import { computeStats, simplifyLine, type TourStats, type TrackPoint } from './geo';
+import { computeStats, simplifyLine, type SpeedKind, type TourStats, type TrackPoint } from './geo';
+import { geoidHeight } from './geoid';
 import { findPeaks, type PeakVisit } from './peaks';
+import { brouterProfile } from './routing';
 
 // Alle Daten liegen nur in dieser Datei auf dem iPhone.
 const db = SQLite.openDatabaseSync('touren.db');
@@ -103,6 +105,9 @@ db.execSync(`
   );
 `);
 
+// Höhen aus dem Geländemodell je Tour als JSON [[t, Höhe], …] (siehe dem.ts), '' = nicht verfügbar
+db.execSync('CREATE TABLE IF NOT EXISTS tour_dem (tour_id INTEGER PRIMARY KEY, data TEXT NOT NULL)');
+
 // Spalten, die später dazugekommen sind
 for (const col of ['rating INTEGER', 'source TEXT', 'ways TEXT']) {
   try {
@@ -111,7 +116,8 @@ for (const col of ['rating INTEGER', 'source TEXT', 'ways TEXT']) {
     // Spalte gibt es schon
   }
 }
-for (const col of ['place TEXT', 'line TEXT', 'source TEXT', 'notes TEXT', 'rating INTEGER', 'ways TEXT']) {
+// ele_fix: 1 = Höhen der aufgezeichneten Punkte sind auf Meereshöhe umgerechnet (siehe fixGeoidHeights)
+for (const col of ['place TEXT', 'line TEXT', 'source TEXT', 'notes TEXT', 'rating INTEGER', 'ways TEXT', 'ele_fix INTEGER']) {
   try {
     db.execSync(`ALTER TABLE tours ADD COLUMN ${col}`);
   } catch {
@@ -207,7 +213,8 @@ export function setRecordingState(s: RecordingState) {
 
 export function createTour(sport: string, startedAt: number): number {
   const name = defaultName(sport, startedAt);
-  const r = db.runSync('INSERT INTO tours (name, sport, started_at) VALUES (?, ?, ?)', name, sport, startedAt);
+  // ele_fix = 1: der Recorder speichert die Höhe schon auf Meereshöhe umgerechnet
+  const r = db.runSync('INSERT INTO tours (name, sport, started_at, ele_fix) VALUES (?, ?, ?, 1)', name, sport, startedAt);
   return Number(r.lastInsertRowId);
 }
 
@@ -234,13 +241,81 @@ export function addPoints(tourId: number, seg: number, pts: Omit<TrackPoint, 'se
   });
 }
 
-/** Spur der Tour: an die Wege angepasst, wenn vorhanden, sonst wie aufgezeichnet */
+/**
+ * Spur der Tour: an die Wege angepasst, wenn vorhanden, sonst wie aufgezeichnet.
+ * Gibt es Höhen aus dem Geländemodell, ersetzen sie die GPS-Höhen (wie bei Komoot).
+ */
 export function getPoints(tourId: number): TrackPoint[] {
   const m = db.getAllSync<TrackPoint>(
     'SELECT t, lat, lon, ele, acc, speed, seg FROM matched_points WHERE tour_id = ? ORDER BY i',
     tourId,
   );
-  return m.length ? m : getRawPoints(tourId);
+  const pts = m.length ? m : getRawPoints(tourId);
+  return applyDem(pts, getDem(tourId));
+}
+
+/** Höhen aus dem Geländemodell ([t, Höhe] nach Zeit sortiert) auf die Punkte übertragen, zwischen den Stützstellen nach Zeit interpoliert */
+function applyDem(pts: TrackPoint[], dem: [number, number][] | null): TrackPoint[] {
+  if (!dem || dem.length < 2) return pts;
+  let j = 0;
+  return pts.map((p) => {
+    while (j < dem.length - 2 && dem[j + 1][0] <= p.t) j++;
+    const [ta, ea] = dem[j];
+    const [tb, eb] = dem[j + 1];
+    if (p.t <= ta) return { ...p, ele: ea };
+    if (p.t >= tb) return { ...p, ele: eb };
+    return { ...p, ele: ea + ((eb - ea) * (p.t - ta)) / (tb - ta) };
+  });
+}
+
+/** null = noch nicht abgefragt, [] = abgefragt, aber nicht verfügbar */
+export function getDem(tourId: number): [number, number][] | null {
+  const r = db.getFirstSync<{ data: string }>('SELECT data FROM tour_dem WHERE tour_id = ?', tourId);
+  if (!r) return null;
+  try {
+    return r.data ? (JSON.parse(r.data) as [number, number][]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Höhen aus dem Geländemodell speichern ([] = nicht verfügbar, null = vergessen) und neu berechnen */
+export function setDem(tourId: number, dem: [number, number][] | null) {
+  if (dem == null) db.runSync('DELETE FROM tour_dem WHERE tour_id = ?', tourId);
+  else db.runSync('INSERT OR REPLACE INTO tour_dem (tour_id, data) VALUES (?, ?)', tourId, dem.length ? JSON.stringify(dem) : '');
+  const tour = getTour(tourId);
+  if (tour?.ended_at) finishTour(tourId, tour.ended_at);
+}
+
+/** Tempo-Glättung je Sportart: Rad oder zu Fuß */
+export function speedKindOf(sportId: string | null | undefined): SpeedKind {
+  const sp = sportId ? getSport(sportId) : null;
+  return brouterProfile(sp?.icon, sp?.name).kind;
+}
+
+/**
+ * expo-location liefert bei der Hintergrund-Aufzeichnung auf dem iPhone die Höhe über dem
+ * GPS-Ellipsoid (ellipsoidalAltitude) statt über dem Meeresspiegel. Im Allgäu liegt das rund 47 m
+ * zu hoch. Ältere Aufzeichnungen (und solche aus älteren Sicherungen) werden hier einmal umgerechnet.
+ * Nur in der App aufgezeichnete Touren (source leer), importierte GPX-Dateien stimmen schon.
+ */
+export function fixGeoidHeights(): number {
+  const tours = db.getAllSync<{ id: number }>('SELECT id FROM tours WHERE source IS NULL AND ele_fix IS NULL');
+  for (const t of tours) {
+    const p = db.getFirstSync<{ lat: number; lon: number }>('SELECT lat, lon FROM points WHERE tour_id = ? ORDER BY t LIMIT 1', t.id);
+    db.withTransactionSync(() => {
+      if (p) {
+        // Die Geoid-Höhe ändert sich auf einer Tour kaum (unter 1 m auf 50 km), daher ein Wert je Tour
+        const n = geoidHeight(p.lat, p.lon);
+        db.runSync('UPDATE points SET ele = ele - ? WHERE tour_id = ? AND ele IS NOT NULL', n, t.id);
+        db.runSync('UPDATE matched_points SET ele = ele - ? WHERE tour_id = ? AND ele IS NOT NULL', n, t.id);
+      }
+      db.runSync('UPDATE tours SET ele_fix = 1 WHERE id = ?', t.id);
+    });
+    const tour = getTour(t.id);
+    if (tour?.ended_at) finishTour(t.id, tour.ended_at);
+  }
+  return tours.length;
 }
 
 /** Punkte genau so, wie das GPS sie aufgezeichnet hat */
@@ -281,7 +356,7 @@ export function listTours(): Tour[] {
 export function finishTour(id: number, endedAt: number): TourStats {
   const tour = getTour(id)!;
   const points = getPoints(id);
-  const stats = computeStats(points, tour.started_at, endedAt);
+  const stats = computeStats(points, tour.started_at, endedAt, speedKindOf(tour.sport));
   db.runSync(
     `UPDATE tours SET ended_at = ?, distance = ?, total_time = ?, moving_time = ?, ascent = ?, descent = ?,
        min_ele = ?, max_ele = ?, avg_speed = ?, max_speed = ?, line = ? WHERE id = ?`,
@@ -292,14 +367,17 @@ export function finishTour(id: number, endedAt: number): TourStats {
   return stats;
 }
 
-const STATS_VERSION = '4'; // 3: GPS-Ausreißer und Stillstand-Zittern werden herausgefiltert; 4: Max. Tempo aus geglättetem Tempo
+// 3: GPS-Ausreißer und Stillstand-Zittern werden herausgefiltert; 4: Max. Tempo aus geglättetem Tempo;
+// 5: Tempo-Glättung je Sportart
+const STATS_VERSION = '5';
 
 /** Kennzahlen aller Touren neu berechnen, wenn sich die Berechnung geändert hat */
 export function recomputeStatsIfNeeded() {
+  fixGeoidHeights();
   if (getSetting('statsVersion') === STATS_VERSION) return;
-  const tours = db.getAllSync<{ id: number; started_at: number; ended_at: number }>('SELECT id, started_at, ended_at FROM tours WHERE ended_at IS NOT NULL');
+  const tours = db.getAllSync<{ id: number; sport: string; started_at: number; ended_at: number }>('SELECT id, sport, started_at, ended_at FROM tours WHERE ended_at IS NOT NULL');
   for (const t of tours) {
-    const s = computeStats(getPoints(t.id), t.started_at, t.ended_at);
+    const s = computeStats(getPoints(t.id), t.started_at, t.ended_at, speedKindOf(t.sport));
     db.runSync(
       'UPDATE tours SET distance = ?, moving_time = ?, ascent = ?, descent = ?, min_ele = ?, max_ele = ?, avg_speed = ?, max_speed = ? WHERE id = ?',
       s.distance, s.movingTime, s.ascent, s.descent, s.minEle, s.maxEle, s.avgSpeed, s.maxSpeed, t.id,
@@ -352,6 +430,7 @@ export function deleteTour(id: number) {
   db.withTransactionSync(() => {
     db.runSync('DELETE FROM points WHERE tour_id = ?', id);
     db.runSync('DELETE FROM matched_points WHERE tour_id = ?', id);
+    db.runSync('DELETE FROM tour_dem WHERE tour_id = ?', id);
     db.runSync('DELETE FROM markers WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tour_peaks WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tour_collections WHERE tour_id = ?', id);
@@ -427,6 +506,7 @@ export function mergeBackup(path: string): { imported: number; skipped: number }
     db.execSync('DETACH DATABASE backup');
   }
   backfillLines();
+  fixGeoidHeights(); // Touren aus älteren Sicherungen
   if (result.imported > 0) setSetting('peaksVersion', '');
   backfillPeaks();
   return result;
@@ -434,7 +514,7 @@ export function mergeBackup(path: string): { imported: number; skipped: number }
 
 const TOUR_COLUMNS = new Set([
   'name', 'sport', 'started_at', 'ended_at', 'distance', 'total_time', 'moving_time', 'ascent', 'descent',
-  'min_ele', 'max_ele', 'avg_speed', 'max_speed', 'place', 'line', 'source', 'notes', 'rating', 'ways',
+  'min_ele', 'max_ele', 'avg_speed', 'max_speed', 'place', 'line', 'source', 'notes', 'rating', 'ways', 'ele_fix',
 ]);
 
 /* ---------- Tour zuschneiden ---------- */

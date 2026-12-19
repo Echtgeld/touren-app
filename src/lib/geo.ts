@@ -131,10 +131,11 @@ function smoothElevation(points: TrackPoint[], window = 5): (number | null)[] {
   });
 }
 
-export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: number | null): TourStats {
+export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: number | null, kind: SpeedKind = 'fuss'): TourStats {
   const points = usablePoints(raw);
   const eles = smoothElevation(points);
-  const speeds = smoothSpeeds(points);
+  const { dist, minT, maxT } = SPEED_PARAMS[kind];
+  const speeds = smoothSpeeds(points, dist, minT, maxT);
   let distance = 0;
   let movingTime = 0;
   let ascent = 0;
@@ -192,34 +193,43 @@ export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: num
 
 /**
  * Geglättetes Tempo, wie bei Komoot. Das Fenster richtet sich nach der Strecke, nicht nach der
- * Punktzahl: SPEED_DIST Meter um den Punkt, aber mindestens SPEED_MIN_T und höchstens SPEED_MAX_T
- * Sekunden. Zu Fuß (6–7 km/h) sind das etwa 55 s, auf dem Rad mit 30 km/h 12 s, bei einer
- * Abfahrt mit 60 km/h 10 s. So bleibt der GPS-Fehler im Verhältnis zur Strecke gleich
- * klein, und schnelle Tempowechsel und Spitzen auf dem Rad werden nicht weggebügelt.
+ * Punktzahl, und hängt von der Sportart ab:
+ * - zu Fuß (Wandern, Laufen): 200 m, 20–120 s. Wandern mit 6–7 km/h ≈ 110 s, Laufen mit 12 km/h 60 s.
+ * - Rad (Fahrrad, MTB, Rennrad): 100 m, 10–60 s. 30 km/h ≈ 12 s, Abfahrt mit 60 km/h 10 s.
+ * So bleibt der GPS-Fehler im Verhältnis zur Strecke klein, und schnelle Tempowechsel und Spitzen
+ * auf dem Rad werden nicht weggebügelt.
  * Abstimmung und Messwerte: docs/besonderheiten.md, Abschnitt „Tempo glätten“.
  */
-export const SPEED_DIST = 100; // m
-export const SPEED_MIN_T = 10; // s
-export const SPEED_MAX_T = 60; // s
+const STOP_DT = 10; // s ohne Bewegung = Halt, das Tempo-Fenster endet dort
 
-/** Geglättete Geschwindigkeit je Punkt (m/s). Das Fenster endet an Pausen und an Lücken über MAX_GAP. */
+export type SpeedKind = 'fuss' | 'rad';
+export const SPEED_PARAMS: Record<SpeedKind, { dist: number; minT: number; maxT: number }> = {
+  fuss: { dist: 200, minT: 20, maxT: 120 },
+  rad: { dist: 100, minT: 10, maxT: 60 },
+};
+
+/** Geglättete Geschwindigkeit je Punkt (m/s). Das Fenster endet an Pausen, Halten und Lücken über MAX_GAP. */
 export function smoothSpeeds(
   points: TrackPoint[],
-  dist = SPEED_DIST,
-  minT = SPEED_MIN_T,
-  maxT = SPEED_MAX_T,
+  dist = SPEED_PARAMS.fuss.dist,
+  minT = SPEED_PARAMS.fuss.minT,
+  maxT = SPEED_PARAMS.fuss.maxT,
 ): (number | null)[] {
   const n = points.length;
   const out: (number | null)[] = new Array(n).fill(null);
   let start = 0;
   while (start < n) {
-    // zusammenhängender Lauf: gleicher Abschnitt, keine Lücke über MAX_GAP
+    // zusammenhängender Lauf: gleicher Abschnitt, keine Lücke über MAX_GAP und kein Halt.
+    // Halt = mindestens STOP_DT ohne Bewegung; diese Zeit zählt wie bei Komoot nicht mit,
+    // sonst zieht z. B. das Stehen am Ende der Tour das Tempo der letzten Minuten herunter.
     let end = start;
-    while (
-      end + 1 < n &&
-      points[end + 1].seg === points[start].seg &&
-      points[end + 1].t - points[end].t <= MAX_GAP * 1000
-    ) end++;
+    while (end + 1 < n && points[end + 1].seg === points[start].seg) {
+      const dt = (points[end + 1].t - points[end].t) / 1000;
+      if (dt > MAX_GAP) break;
+      const d = haversine(points[end].lat, points[end].lon, points[end + 1].lat, points[end + 1].lon);
+      if (dt >= STOP_DT && d / dt < MOVING_SPEED) break;
+      end++;
+    }
     const cum = [0];
     for (let k = start + 1; k <= end; k++) {
       cum.push(cum[cum.length - 1] + haversine(points[k - 1].lat, points[k - 1].lon, points[k].lat, points[k].lon));
@@ -254,11 +264,15 @@ export function smoothSpeeds(
   return out;
 }
 
-/** Höhen- und Geschwindigkeitsprofil über die Distanz */
-export function buildProfile(raw: TrackPoint[]): ProfilePoint[] {
+/**
+ * Höhen- und Geschwindigkeitsprofil über die Distanz. Im Stand (unter MOVING_SPEED) gibt es kein
+ * Tempo: Die Kurve beginnt und endet dann nicht bei 0, sondern zeigt wie bei Komoot nur die Bewegung.
+ */
+export function buildProfile(raw: TrackPoint[], kind: SpeedKind = 'fuss'): ProfilePoint[] {
   const points = usablePoints(raw);
   const eles = smoothElevation(points);
-  const speeds = smoothSpeeds(points);
+  const { dist, minT, maxT } = SPEED_PARAMS[kind];
+  const speeds = smoothSpeeds(points, dist, minT, maxT).map((v) => (v != null && v >= MOVING_SPEED ? v : null));
   const out: ProfilePoint[] = [];
   let d = 0;
   for (let i = 0; i < points.length; i++) {

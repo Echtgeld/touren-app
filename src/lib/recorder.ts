@@ -1,6 +1,7 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 
+import { geoidHeight } from './geoid';
 import { copyWaysFromGuide } from './tourWays';
 import { addPoints, createTour, deleteTour, finishTour, getPoints, getRecordingState, getTour, setLastSport, setRecordingState } from './db';
 import { getRecSettings, onLocations, prepareExtras, startExtras, stopExtras } from './recordingExtras';
@@ -20,7 +21,9 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(LOCATION_TASK, 
       t: l.timestamp,
       lat: l.coords.latitude,
       lon: l.coords.longitude,
-      ele: l.coords.altitude,
+      // Die Hintergrund-Aufzeichnung von expo-location liefert die Höhe über dem GPS-Ellipsoid
+      // (ellipsoidalAltitude, siehe EXLocation.m), nicht über dem Meer: im Allgäu rund 47 m zu hoch.
+      ele: l.coords.altitude != null ? l.coords.altitude - geoidHeight(l.coords.latitude, l.coords.longitude) : null,
       acc: l.coords.accuracy,
       speed: l.coords.speed,
     })),
