@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar, AVATARS } from '@/components/Avatar';
 import { ToursOverview } from '@/components/ToursOverview';
 import { daysSinceBackup } from '@/lib/backup';
-import { getSetting, listSports, listTours, type Sport, type Tour } from '@/lib/db';
+import { getSetting, listPeakVisits, listSports, listTours, type Sport, type Tour } from '@/lib/db';
 import { duration, km, meters } from '@/lib/format';
 import { iconFor } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
@@ -44,6 +44,11 @@ export default function ProfileScreen() {
       distance: sum((t) => t.distance),
       ascent: sum((t) => t.ascent),
       time: sum((t) => t.moving_time),
+      // verschiedene Gipfel dieser Touren
+      peaks: (() => {
+        const ids = new Set(sumTours.map((t) => t.id));
+        return new Set(listPeakVisits().filter((v) => ids.has(v.tour_id)).map((v) => v.id)).size;
+      })(),
       since: Number.isFinite(first) ? new Date(first).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) : null,
     };
   }, [tours, sumTours]);
@@ -59,6 +64,17 @@ export default function ProfileScreen() {
     return Object.entries(m).sort((a, b) => b[1].d - a[1].d);
   }, [sumTours]);
 
+  const totalItems = [
+    { label: 'Touren', value: String(sumTours.length) },
+    { label: 'Zeit', value: duration(totals.time) },
+    { label: 'Distanz', value: km(totals.distance) },
+    { label: 'Aufstieg', value: meters(totals.ascent) },
+    { label: 'Gipfel', value: String(totals.peaks) },
+  ];
+  // Alle Werte in derselben Schriftgröße: die längste Zahl bestimmt, wie groß alle sind
+  const longest = Math.max(...totalItems.map((x) => x.value.length));
+  const totalSize = longest <= 7 ? 15 : longest <= 8 ? 14 : longest <= 9 ? 13 : 12;
+
   const needBackup = tours.length >= 3 && (backupDays == null || backupDays > 30);
 
   const header = (
@@ -71,10 +87,9 @@ export default function ProfileScreen() {
         </View>
       </View>
       <View style={[styles.totals, { backgroundColor: c.surface }]}>
-        <Total label="Touren" value={String(sumTours.length)} />
-        <Total label="Zeit" value={duration(totals.time)} />
-        <Total label="Distanz" value={km(totals.distance)} />
-        <Total label="Aufstieg" value={meters(totals.ascent)} />
+        {totalItems.map((x) => (
+          <Total key={x.label} label={x.label} value={x.value} size={totalSize} />
+        ))}
       </View>
       {perSport.length > 1 && (
         <View style={[styles.totals, { backgroundColor: c.surface, flexDirection: 'column', gap: 10, paddingHorizontal: 14 }]}>
@@ -101,17 +116,17 @@ export default function ProfileScreen() {
           </Text>
         </Pressable>
       )}
-      <Text style={{ fontSize: 20, fontWeight: '800', color: c.text, marginTop: 4 }}>Meine Touren</Text>
     </View>
   );
 
   return <ToursOverview header={header} onChanged={refresh} />;
 
-  function Total({ label, value }: { label: string; value: string }) {
+  function Total({ label, value, size }: { label: string; value: string; size: number }) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-        <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }} numberOfLines={1}>{value}</Text>
-        <Text style={{ fontSize: 12, color: c.muted }}>{label}</Text>
+      // eine Zeile, alle Werte gleich groß, kein Umbruch
+      <View style={{ flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 1 }}>
+        <Text style={{ fontSize: size, fontWeight: '700', color: c.text }} numberOfLines={1} allowFontScaling={false}>{value}</Text>
+        <Text style={{ fontSize: 12, color: c.muted }} numberOfLines={1} allowFontScaling={false}>{label}</Text>
       </View>
     );
   }

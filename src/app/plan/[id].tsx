@@ -1,9 +1,9 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker as MapMarker, OfflineManager, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ArrowLeftRight, ChevronDown, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
+import { ArrowLeftRight, ChevronDown, ChevronUp, Clock, CloudDownload, Copy, Ellipsis, Eye, EyeOff, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
@@ -18,7 +18,7 @@ import { gradeColors, haversine, type ProfilePoint } from '@/lib/geo';
 import { sharePlanGpx } from '@/lib/importExport';
 import { peaksInBounds } from '@/lib/peaks';
 import { offlinePeaks, type Place, searchPlaces } from '@/lib/placeSearch';
-import { brouterProfile, brouterRoute, type LngLat, type RouteResult, routeFromLine, type RoutePoint, straightRoute, WAY_KINDS, type WayMix } from '@/lib/routing';
+import { brouterProfile, type LngLat, mixedRoute, type RouteResult, routeFromLine, type RoutePoint, straightRoute, WAY_KINDS, type WayMix } from '@/lib/routing';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { MAP_TYPES, useMapType } from '@/theme/map';
 import { OptionSheet } from '@/components/OptionSheet';
@@ -46,6 +46,37 @@ function segDist(p: LngLat, a: RoutePoint, b: RoutePoint) {
   const len = dx * dx + dy * dy;
   const u = len > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len)) : 0;
   return Math.hypot(ax + u * dx, ay + u * dy);
+}
+
+/**
+ * Schlüssel eines Abschnitts (Abschnitt i führt von Punkt i-1 zu Punkt i): die Koordinaten von Punkt i.
+ * Das Ziel einer Rundtour liegt auf dem Start und bekommt deshalb einen eigenen Schlüssel.
+ */
+function segKey(points: LngLat[], i: number) {
+  const p = points[i];
+  if (i > 1 && i === points.length - 1 && flatDist(points[0], p) < 30) return 'ziel';
+  return `${p[0].toFixed(6)},${p[1].toFixed(6)}`;
+}
+
+/** Gespeicherte Wegpunkte lesen: [lon, lat, 1] = Abschnitt bis zu diesem Punkt als gerade Linie */
+function readWaypoints(json: string | undefined, routed: boolean): { points: LngLat[]; straight: Set<string> } {
+  if (!json) return { points: [], straight: new Set() };
+  const raw = JSON.parse(json) as number[][];
+  const points = raw.map((q) => [q[0], q[1]] as LngLat);
+  const flagged = raw.some((q) => q.length > 2);
+  const straight = new Set<string>();
+  for (let i = 1; i < raw.length; i++) if (flagged ? raw[i][2] === 1 : !routed) straight.add(segKey(points, i));
+  return { points, straight };
+}
+
+/** Zuletzt gesuchte Orte (höchstens 6) */
+function recentPlaces(): Place[] {
+  try {
+    const v = JSON.parse(getSetting('planRecentPlaces') ?? '[]');
+    return Array.isArray(v) ? (v as Place[]).slice(0, 6) : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Aktueller Standort: zuerst der zuletzt bekannte, sonst kurz neu bestimmen (höchstens 5 s) */
@@ -84,8 +115,17 @@ export default function PlanEditor() {
     const id = pref === 'zuletzt' ? getLastSport() : pref;
     return sports.find((x) => x.id === id)?.id ?? sports[0]?.id ?? 'wandern';
   });
-  const [points, setPoints] = useState<LngLat[]>(existing ? JSON.parse(existing.waypoints) : []);
+  const initial = useMemo(() => readWaypoints(existing?.waypoints, existing?.routed === 1), [existing]);
+  const [points, setPoints] = useState<LngLat[]>(initial.points);
+  // Abschnitte als gerade Linie (Schlüssel siehe segKey). „Wegen folgen“ gilt für neue Abschnitte.
+  const [straightKeys, setStraightKeys] = useState<Set<string>>(initial.straight);
+  const straightRef = useRef(straightKeys);
+  straightRef.current = straightKeys;
   const [follow, setFollow] = useState(existing ? existing.routed === 1 : getDefault('planFollow') !== 'aus');
+  // Getippte Stelle: erst eine Markierung, Wegpunkt wird sie erst mit „Hinzufügen“
+  const [pin, setPin] = useState<{ p: LngLat; at: number | null; title: string; follow: boolean; away: number | null } | null>(null);
+  const [pinMode, setPinMode] = useState<'ende' | 'zwischen'>(() => (getSetting('planPinMode') === 'zwischen' ? 'zwischen' : 'ende'));
+  const [recent, setRecent] = useState<Place[]>(recentPlaces);
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -190,6 +230,9 @@ export default function PlanEditor() {
     Keyboard.dismiss();
     setSearchOpen(false);
     setTarget(p);
+    const next = [p, ...recent.filter((x) => x.key !== p.key)].slice(0, 6);
+    setRecent(next);
+    setSetting('planRecentPlaces', JSON.stringify(next));
     if (p.bbox && (p.bbox[2] - p.bbox[0] > 0.01 || p.bbox[3] - p.bbox[1] > 0.01)) {
       cameraRef.current?.fitBounds(p.bbox, { padding: FIT, duration: 800 });
     } else {
@@ -204,8 +247,32 @@ export default function PlanEditor() {
       clearTimeout(pending.current);
       pending.current = null;
     }
-    change((list) => [...list, [target.lon, target.lat]]);
+    openPin([target.lon, target.lat], null, target.name);
     setTarget(null);
+  }
+
+  /** Markierung an der getippten Stelle zeigen (noch kein Wegpunkt) */
+  function openPin(p: LngLat, at: number | null, title?: string) {
+    setPin({ p, at, title: title ?? (points.length === 0 ? 'Start' : points.length === 1 ? 'Ziel' : 'Wegpunkt'), follow, away: null });
+    // Entfernung vom Standort, wie bei Komoot
+    currentPosition().then((me) => {
+      if (me) setPin((x) => (x && x.p === p ? { ...x, away: flatDist(me, p) } : x));
+    });
+  }
+
+  /** Markierung als Wegpunkt übernehmen: ans Ende oder als Zwischenstopp */
+  function addPin() {
+    if (!pin) return;
+    const { p, at } = pin;
+    const straightNew = !pin.follow;
+    if (points.length < 2 || pinMode === 'ende') {
+      // Rundtour: „Ans Ende“ heißt vor das Ziel (das auf dem Start liegt)
+      change((list) => (loop ? [...list.slice(0, -1), p, list[list.length - 1]] : [...list, p]), straightNew);
+    } else {
+      const pos = at ?? cheapestInsert(p);
+      change((list) => [...list.slice(0, pos), p, ...list.slice(pos)], straightNew);
+    }
+    setPin(null);
   }
 
   /** Aktuellen Standort als Start (A) setzen; vorhandene Punkte bleiben dahinter */
@@ -237,8 +304,10 @@ export default function PlanEditor() {
       setError(null);
       return;
     }
-    if (!follow) {
-      setRoute(straightRoute(points, kind.kind));
+    const straight = points.map((_, i) => i > 0 && straightKeys.has(segKey(points, i)));
+    if (straight.slice(1).every(Boolean)) {
+      const r = straightRoute(points, kind.kind);
+      setRoute({ ...r, parts: [{ line: r.line, routed: false }] });
       setError(null);
       return;
     }
@@ -246,8 +315,9 @@ export default function PlanEditor() {
     const t = setTimeout(async () => {
       setBusy(true);
       try {
-        setRoute(await brouterRoute(points, kind.profile, kind.kind, ctrl.signal));
-        setError(null);
+        const r = await mixedRoute(points, straight, kind.profile, kind.kind, ctrl.signal);
+        setRoute(r);
+        setError(r.failed ? 'Kein Weg gefunden oder keine Verbindung. Gerade Linien werden gezeigt.' : null);
       } catch (e) {
         if (ctrl.signal.aborted) return;
         setRoute(straightRoute(points, kind.kind));
@@ -261,7 +331,7 @@ export default function PlanEditor() {
       ctrl.abort();
       clearTimeout(t);
     };
-  }, [points, follow, kind.profile, kind.kind]);
+  }, [points, straightKeys, kind.profile, kind.kind]);
 
   const bbox = useMemo<[number, number, number, number] | null>(() => {
     const src = route?.line ?? points;
@@ -282,11 +352,31 @@ export default function PlanEditor() {
     });
   }, [route]);
 
+  const eleRange = useMemo(() => {
+    const ys = profile.map((q) => q.y).filter((y): y is number => y != null);
+    return ys.length ? { min: Math.min(...ys), max: Math.max(...ys) } : null;
+  }, [profile]);
+
   /** Jede Änderung der Punkte läuft hierüber, damit sie rückgängig gemacht werden kann */
-  function change(fn: (list: LngLat[]) => LngLat[]) {
+  function change(fn: (list: LngLat[]) => LngLat[], straightNew = !follow) {
     const before = pointsRef.current;
     const next = fn(before);
     if (next === before) return;
+    // Neue Abschnitte bekommen die eingestellte Art (Wegen folgen oder gerade)
+    const old = new Set(before.map((_, i) => segKey(before, i)));
+    const keys = new Set(straightRef.current);
+    let touched = false;
+    next.forEach((_, i) => {
+      const k = segKey(next, i);
+      if (i === 0 || old.has(k)) return;
+      touched = true;
+      if (straightNew) keys.add(k);
+      else keys.delete(k);
+    });
+    if (touched) {
+      straightRef.current = keys;
+      setStraightKeys(keys);
+    }
     undoStack.current.push(before);
     if (undoStack.current.length > 100) undoStack.current.shift();
     redoStack.current = [];
@@ -371,10 +461,11 @@ export default function PlanEditor() {
         setMoving(null);
         return;
       }
+      // Noch kein Wegpunkt: erst eine Markierung, dann „Ans Ende“ oder „Zwischenstopp“ (wie bei Komoot).
+      // Auf der Linie getippt: Zwischenstopp genau dort.
       const at = insertIndex(raw, mpp * 22);
-      // Rundtour: neuer Punkt kommt dorthin, wo er den kleinsten Umweg macht (sonst entsteht eine zweite Schleife)
-      const pos = at ?? (loop ? cheapestInsert(p) : null);
-      change((list) => (pos == null ? [...list, p] : [...list.slice(0, pos), p, ...list.slice(pos)]));
+      if (at != null) setPinMode('zwischen');
+      openPin(p, at);
     }, 250);
   }
 
@@ -485,6 +576,13 @@ export default function PlanEditor() {
       },
     ];
     if (i === 0 && points.length >= 2 && !isLoop) buttons.splice(1, 0, { text: 'Auch als Ziel (Rundtour)', onPress: roundTrip });
+    if (i > 0) {
+      const isStraight = straightKeys.has(segKey(points, i));
+      buttons.splice(1, 0, {
+        text: isStraight ? 'Weg bis hier: Wegen folgen' : 'Weg bis hier: gerade Linie',
+        onPress: () => setSegStraight(i, !isStraight),
+      });
+    }
     if (i === 0)
       buttons.splice(1, 0, {
         text: 'Mein Standort als Start',
@@ -505,7 +603,35 @@ export default function PlanEditor() {
 
   function reverse() {
     if (points.length < 2) return;
-    change((list) => [...list].reverse());
+    // Umgekehrt führt Abschnitt i zum bisherigen Punkt n-1-i: Art des Abschnitts mitnehmen
+    const n = points.length;
+    const was = points.map((_, i) => i > 0 && straightKeys.has(segKey(points, i)));
+    const next = [...points].reverse();
+    const keys = new Set<string>();
+    for (let i = 1; i < n; i++) if (was[n - i]) keys.add(segKey(next, i));
+    undoStack.current.push(points);
+    redoStack.current = [];
+    pointsRef.current = next;
+    straightRef.current = keys;
+    setStraightKeys(keys);
+    setPoints(next);
+    setDirty(true);
+    setHist((h) => h + 1);
+  }
+
+  /** Abschnitt bis Punkt i: gerade Linie oder Wegen folgen */
+  function setSegStraight(i: number, on: boolean) {
+    const keys = new Set(straightKeys);
+    if (on) keys.add(segKey(points, i));
+    else keys.delete(segKey(points, i));
+    setStraightKeys(keys);
+    setDirty(true);
+  }
+
+  /** Alle Abschnitte auf einmal umstellen */
+  function setAllStraight(on: boolean) {
+    setStraightKeys(on ? new Set(points.map((_, i) => segKey(points, i)).slice(1)) : new Set());
+    setDirty(true);
   }
 
   function rate(n: number) {
@@ -518,7 +644,7 @@ export default function PlanEditor() {
     return {
       name: n,
       sport,
-      waypoints: JSON.stringify(points),
+      waypoints: JSON.stringify(points.map((q, i) => (i > 0 && straightKeys.has(segKey(points, i)) ? [q[0], q[1], 1] : q))),
       line: JSON.stringify(route!.line),
       routed: route!.routed ? 1 : 0,
       distance: route!.distance,
@@ -663,7 +789,7 @@ export default function PlanEditor() {
           logo={false}
           compass
           compassHiddenFacingNorth={false}
-          compassPosition={{ top: bbox ? 186 : 130, right: 15 }}
+          compassPosition={{ top: route ? 242 : bbox ? 186 : 130, right: 15 }}
           onRegionDidChange={(e) => {
             const v = e.nativeEvent;
             setView({ center: v.center as LngLat, zoom: v.zoom, bounds: v.bounds as [number, number, number, number] });
@@ -708,15 +834,22 @@ export default function PlanEditor() {
             </GeoJSONSource>
           )}
           {route && (
-            <GeoJSONSource id="plan" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: route.line.map((p) => [p[0], p[1]]) } }}>
+            <GeoJSONSource id="plan" data={partsFeature(route, true)}>
               <Layer id="plan-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8 }} />
-              <Layer
-                id="plan-line"
-                type="line"
-                layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-                paint={{ 'line-color': '#2F6FDE', 'line-width': 5, ...(route.routed ? {} : { 'line-dasharray': [1.5, 1.2] }) }}
-              />
+              <Layer id="plan-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#2F6FDE', 'line-width': 5 }} />
             </GeoJSONSource>
+          )}
+          {route && (
+            // Gerade Abschnitte (Wegen folgen aus) gestrichelt
+            <GeoJSONSource id="plan-gerade" data={partsFeature(route, false)}>
+              <Layer id="plan-gerade-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.8 }} />
+              <Layer id="plan-gerade-line" type="line" layout={{ 'line-cap': 'butt', 'line-join': 'round' }} paint={{ 'line-color': '#2F6FDE', 'line-width': 5, 'line-dasharray': [1.5, 1.2] }} />
+            </GeoJSONSource>
+          )}
+          {pin && (
+            <MapMarker id="markierung" lngLat={pin.p} anchor="bottom">
+              <MapPin size={36} color="#E03131" fill="#E03131" strokeWidth={1.5} />
+            </MapMarker>
           )}
           {points.map((p, i) =>
             loop && i === points.length - 1 ? null : (
@@ -771,6 +904,9 @@ export default function PlanEditor() {
             onPress={() => cameraRef.current?.fitBounds(bbox, { padding: FIT, duration: 500 })}
           />
         )}
+        {route && (
+          <MapRoundButton icon={CloudDownload} label="Karte offline speichern" style={{ position: 'absolute', top: 180, right: 12 }} onPress={saveOffline} />
+        )}
         <View style={styles.searchWrap}>
           <View style={[styles.searchBox, { backgroundColor: c.surface }, shadow]}>
             <Search size={18} color={c.muted} />
@@ -802,6 +938,44 @@ export default function PlanEditor() {
               </Pressable>
             )}
           </View>
+          {searchOpen && query.trim().length < 2 && (
+            // Wie bei Komoot: Standort und zuletzt gesuchte Orte, bevor man tippt
+            <View style={[styles.results, { backgroundColor: c.surface }, shadow]}>
+              <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 300 }}>
+                <Pressable
+                  onPress={async () => {
+                    Keyboard.dismiss();
+                    setSearchOpen(false);
+                    const me = await currentPosition();
+                    if (!me) return Alert.alert('Standort nicht verfügbar', 'Erlaube Summit den Standort in den iPhone-Einstellungen.');
+                    cameraRef.current?.flyTo({ center: me, zoom: Math.max(view?.zoom ?? 14, 14), duration: 600 });
+                    openPin(me, null, 'Mein Standort');
+                  }}
+                  style={[styles.result, { borderBottomColor: c.line }]}
+                >
+                  <LocateFixed size={18} color={c.accent} />
+                  <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: c.text }}>Aktueller Standort</Text>
+                </Pressable>
+                {recent.length > 0 && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 }}>
+                    <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: c.muted }}>Zuletzt gesucht</Text>
+                    <Pressable hitSlop={8} onPress={() => { setRecent([]); setSetting('planRecentPlaces', '[]'); }}>
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: c.route }}>Löschen</Text>
+                    </Pressable>
+                  </View>
+                )}
+                {recent.map((r) => (
+                  <Pressable key={`z${r.key}`} onPress={() => pick(r)} style={[styles.result, { borderBottomColor: c.line }]}>
+                    <Clock size={18} color={c.muted} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={1}>{r.name}</Text>
+                      {!!r.detail && <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{r.detail}</Text>}
+                    </View>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          )}
           {searchOpen && query.trim().length >= 2 && (
             <View style={[styles.results, { backgroundColor: c.surface }, shadow]}>
               <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 300 }}>
@@ -833,10 +1007,10 @@ export default function PlanEditor() {
               <X size={18} color="#222" />
             </Pressable>
           )}
-          {points.length === 1 && moving == null && !searchOpen && !target && (
-            <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Jetzt das Ziel antippen. Später: auf die Linie tippen fügt einen Punkt dazwischen ein</Text>
+          {points.length === 1 && moving == null && !searchOpen && !target && !pin && (
+            <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Jetzt das Ziel antippen. Später: auf die Linie tippen setzt einen Zwischenstopp</Text>
           )}
-          {points.length === 0 && !searchOpen && !target && (
+          {points.length === 0 && !searchOpen && !target && !pin && (
             <>
               <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Tippe auf die Karte, um Start und Ziel zu setzen</Text>
               <Pressable onPress={startHere} style={[styles.hintRow, { backgroundColor: c.accent, alignSelf: 'flex-start' }, shadow]}>
@@ -845,10 +1019,58 @@ export default function PlanEditor() {
               </Pressable>
             </>
           )}
-          {target && !searchOpen && (
+          {target && !searchOpen && !pin && (
             <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Tippe auf das Fähnchen „{target.name}“, um es als Wegpunkt zu setzen</Text>
           )}
         </View>
+        {pin && (
+          <View style={[styles.pinCard, { backgroundColor: c.surface }, shadow]}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 20, fontWeight: '800', color: c.text }} numberOfLines={1}>{pin.title}</Text>
+                {pin.away != null && (
+                  <Text style={{ fontSize: 14, color: c.accentText }}>{pin.away < 1000 ? `${Math.round(pin.away)} m` : km(pin.away)} von dir entfernt</Text>
+                )}
+              </View>
+              <Pressable hitSlop={10} onPress={() => setPin(null)} accessibilityLabel="Markierung entfernen">
+                <X size={22} color={c.text} />
+              </Pressable>
+            </View>
+            {points.length >= 2 && (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {([['ende', 'Ans Ende'], ['zwischen', 'Zwischenstopp']] as const).map(([id, label]) => {
+                  const on = pinMode === id;
+                  return (
+                    <Pressable
+                      key={id}
+                      onPress={() => { setPinMode(id); setSetting('planPinMode', id); }}
+                      style={[styles.radio, { backgroundColor: on ? c.accentSoft : c.surface2 }]}
+                    >
+                      <View style={[styles.radioDot, { borderColor: on ? c.accent : c.muted }]}>
+                        {on && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.accent }} />}
+                      </View>
+                      <Text style={{ fontSize: 15, fontWeight: '600', color: on ? c.accentText : c.text }} numberOfLines={1}>{label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              {points.length > 0 && (
+                <>
+                  <Switch value={pin.follow} onValueChange={(v) => setPin((x) => (x ? { ...x, follow: v } : x))} trackColor={{ true: c.accent, false: c.line }} />
+                  <Text style={{ flex: 1, fontSize: 14, color: c.text }} numberOfLines={2}>{pin.follow ? 'Wegen folgen' : 'Gerade Linie'}</Text>
+                </>
+              )}
+              <Pressable onPress={addPin} style={[styles.hintRow, { backgroundColor: c.accent, marginLeft: points.length > 0 ? 0 : 'auto' }]}>
+                <Plus size={18} color={c.onAccent} />
+                <Text style={{ fontSize: 15, fontWeight: '700', color: c.onAccent }}>
+                  {points.length === 0 ? 'Als Start setzen' : points.length === 1 ? 'Als Ziel setzen' : 'Zur Tour hinzufügen'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
         {busy && (
           <View style={[styles.busy, { backgroundColor: c.surface }, shadow]}>
             <ActivityIndicator color={c.accent} />
@@ -894,6 +1116,18 @@ export default function PlanEditor() {
           </>
         )}
         {profileOpen && ways && <WayBar ways={ways} />}
+        {profileOpen && route && (
+          // Weitere Details wie bei Komoot (aufgeklappt): höchster und tiefster Punkt, Ø-Tempo
+          <ValueGrid
+            small
+            columns={3}
+            items={[
+              { label: 'Höchster Punkt', value: eleRange ? meters(eleRange.max) : '–' },
+              { label: 'Tiefster Punkt', value: eleRange ? meters(eleRange.min) : '–' },
+              { label: 'Ø-Tempo', value: route.duration > 0 ? `${((route.distance / route.duration) * 3.6).toFixed(1).replace('.', ',')} km/h` : '–' },
+            ]}
+          />
+        )}
         <View style={{ flexDirection: 'row', gap: 5 }}>
           <Tool icon={Undo2} label="Zurück" disabled={undoStack.current.length === 0} onPress={undo} />
           <Tool icon={Redo2} label="Vorwärts" disabled={redoStack.current.length === 0} onPress={redo} />
@@ -910,7 +1144,9 @@ export default function PlanEditor() {
         value=""
         options={[
           ...(planId ? [{ id: 'rename', label: 'Umbenennen', icon: <Pencil size={20} color={c.text} /> }] : []),
-          { id: 'follow', label: follow ? 'Wegen folgen: an (antippen = aus)' : 'Wegen folgen: aus (antippen = an)', icon: <RouteIcon size={20} color={c.text} /> },
+          { id: 'follow', label: follow ? 'Neue Punkte: Wegen folgen (antippen = gerade Linie)' : 'Neue Punkte: gerade Linie (antippen = Wegen folgen)', icon: <RouteIcon size={20} color={c.text} /> },
+          ...(points.length > 1 && straightKeys.size > 0 ? [{ id: 'allFollow', label: 'Ganze Route Wegen folgen lassen', icon: <RouteIcon size={20} color={c.text} /> }] : []),
+          ...(points.length > 1 && route?.routed ? [{ id: 'allStraight', label: 'Ganze Route als gerade Linien', icon: <RouteIcon size={20} color={c.text} /> }] : []),
           { id: 'list', label: 'Wegpunkte als Liste', icon: <List size={20} color={c.text} /> },
           { id: 'mine', label: showMine ? 'Meine Touren ausblenden' : 'Meine Touren einblenden', icon: showMine ? <EyeOff size={20} color={c.text} /> : <Eye size={20} color={c.text} /> },
           ...(route ? [{ id: 'offline', label: 'Karte offline speichern', icon: <CloudDownload size={20} color={c.text} /> }] : []),
@@ -921,7 +1157,9 @@ export default function PlanEditor() {
         onSelect={(id) => {
           setTimeout(() => {
             if (id === 'rename') rename();
-            if (id === 'follow') { setFollow((v) => !v); setDirty(true); }
+            if (id === 'follow') setFollow((v) => !v);
+            if (id === 'allFollow') setAllStraight(false);
+            if (id === 'allStraight') setAllStraight(true);
             if (id === 'list') setListOpen(true);
             if (id === 'mine') toggleMine();
             if (id === 'offline') saveOffline();
@@ -1022,7 +1260,17 @@ function PointList({
   );
 }
 
+/** Abschnitte der Route zum Zeichnen: die, die Wegen folgen (routed) oder die geraden */
+function partsFeature(route: RouteResult, routed: boolean): GeoJSON.Feature {
+  const parts = route.parts ?? [{ line: route.line, routed: route.routed }];
+  const lines = parts.filter((x) => x.routed === routed && x.line.length > 1).map((x) => x.line.map((q) => [q[0], q[1]]));
+  return { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } };
+}
+
 const styles = StyleSheet.create({
+  pinCard: { position: 'absolute', left: 10, right: 10, bottom: 10, borderRadius: radius.l, padding: 14, gap: 10 },
+  radio: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 10, borderRadius: radius.m },
+  radioDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   tool: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 7, borderRadius: radius.m },
   hintRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.m },
   cursorDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#2F6FDE', borderWidth: 3, borderColor: '#fff' },

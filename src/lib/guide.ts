@@ -2,6 +2,9 @@
 // *Sternchen* = fett in WhatsApp
 export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
+*Untere Leiste*
+• Wie bei Komoot: schwebt über der Seite, Touren, Planen, Aufzeichnen, Statistik, Einstellungen. Der gewählte Bereich ist farbig hervorgehoben
+
 *Aufzeichnen*
 • Unten auf „Aufzeichnen“, Sportart wählen (vorausgewählt ist die vom letzten Mal) und Start tippen
 • Das iPhone darf gesperrt in die Tasche, die Aufzeichnung läuft weiter. Dafür beim Standort „Immer“ erlauben.
@@ -17,16 +20,18 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Planen*
 • Unten auf „Planen“, dann „Neue Tour planen“. Die Karte startet an deinem Standort, „Mein Standort als Start“ setzt dort Punkt A
-• Suchfeld oben: Orte, Hütten und Gipfel finden. Treffer antippen, dann das Fähnchen antippen = Wegpunkt
+• Suchfeld oben: Orte, Hütten und Gipfel finden. Vor dem Tippen stehen dort „Aktueller Standort“ und die zuletzt gesuchten Orte. Treffer antippen, dann das Fähnchen antippen
 • Ab etwa Zoomstufe 11 stehen Gipfelnamen mit Höhe auf der Karte
-• Auf die Karte tippen: Start, weitere Punkte, Ziel. Die App sucht den Weg dazwischen. Bei einer Rundtour kommt ein neuer Punkt dorthin, wo er den kleinsten Umweg macht
-• Auf die blaue Linie tippen: Punkt wird dazwischen eingefügt. Nah an einem Gipfel tippen: Punkt rastet genau dort ein
+• Auf die Karte tippen setzt erst eine rote Markierung (wie bei Komoot), noch keinen Wegpunkt. Unten wählst du „Ans Ende“ oder „Zwischenstopp“ (kleinster Umweg), ob dieser Abschnitt Wegen folgt, und tippst „Zur Tour hinzufügen“. Woanders tippen verschiebt die Markierung, das Kreuz verwirft sie
+• Auf die blaue Linie tippen: Markierung als Zwischenstopp genau dort. Nah an einem Gipfel tippen: Markierung rastet genau dort ein
+• Gerade Abschnitte (Wegen folgen aus) sind gestrichelt. „Wegen folgen“ im Menü gilt für neue Punkte, fertige Abschnitte bleiben, wie sie sind. Punkt antippen → „Weg bis hier“ stellt einen einzelnen Abschnitt um
 • Punkt (oder knapp daneben) antippen: Verschieben, Entfernen, beim Start „Auch als Ziel“ (Rundtour) oder „Mein Standort als Start“
 • Lange auf einen Punkt drücken: gleich verschieben, dann neue Stelle antippen
 • Unten: Zurück und Vorwärts (jeden Schritt rückgängig machen und wiederholen), Rundtour, Umkehren, Speichern, Nachfahren
 • Sportart und Sterne oben im Bereich unter der Karte
-• Werte antippen: Höhenprofil und Wegarten (Asphalt, Schotter, Pfad) ein- und ausklappen.
+• Werte antippen: Höhenprofil, Wegarten (Asphalt, Schotter, Pfad), höchster und tiefster Punkt und Ø-Tempo ein- und ausklappen. Die Knöpfe ganz unten bleiben immer sichtbar
 • Höhenprofil antippen oder darüber wischen: die Stelle wird auf der Karte gezeigt
+• Wolken-Knopf rechts auf der Karte: Karte entlang der Route offline speichern
 • Drei Punkte oben rechts: Umbenennen, Wegen folgen an/aus, Wegpunkte als Liste, Meine Touren einblenden, Karte offline speichern, Als neue Planung speichern, GPX teilen, Löschen
 • Nach Änderungen fragt Speichern: diese Planung aktualisieren oder als neue Planung speichern
 • Namen per Sprache: Mikrofon im Namensfenster, Befehle „fertig“, „löschen“, „zurück“, „abbrechen“, „heute“ (Wörter in den Einstellungen änderbar)
@@ -34,7 +39,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • „GPX importieren“: fertige Route (z. B. aus Komoot) als Planung übernehmen
 • Bei einer gefahrenen Tour: drei Punkte → „Als Planung speichern“
 • Rennrad: Sportart mit Rennrad-Symbol oder „Rennrad“ im Namen plant auf Asphalt
-• „Wegen folgen“ aus: gerade Linien, geht auch ohne Netz
+• „Wegen folgen“ aus: gerade Linien, geht auch ohne Netz. Im Menü: „Ganze Route Wegen folgen lassen“ oder „Ganze Route als gerade Linien“
 • Nachfahren zeigt die Planung als Linie, die Aufzeichnung startest du wie immer mit Start
 
 *Nachfahren unterwegs*
@@ -45,14 +50,13 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Abbiegehinweise per Sprache: in den Einstellungen einschalten (Standard aus)
 
 *Statistik*
-• Oben Sportart und Zeitraum (Tag, Woche, Monat, Jahr) wählen
+• Oben Sportart und Zeitraum (Tag, Woche, Monat, Jahr) antippen und wählen, die zuletzt gewählte Sportart bleibt eingestellt
 • Pfeile neben der Überschrift: früherer Zeitraum, gilt für die ganze Seite
-• Touren, Zeit, Distanz und Aufstieg, mit Prozent gegen den Zeitraum davor
-• Diagramm: Zeit, Distanz, Aufstieg oder Gipfel, nach Wochen oder Monaten
-• Seitlich wischen wechselt die Sportart für die ganze Seite (Alle, dann jede Sportart)
+• Touren, aktive Tage, Zeit, Distanz und Aufstieg, mit Prozent gegen den Zeitraum davor, dazu der stärkste Monat (bei kurzen Zeiträumen der stärkste Tag)
+• Diagramm: Zeit, Distanz, Aufstieg oder Gipfel, nach Wochen, Monaten oder Jahren
 • Darunter Gipfel, „Nach Sportart“ und persönliche Rekorde
 • Ganz unten Ziele und der Kalender zum Aufklappen
-• Zeitraum Jahr: „Jahresrückblick“ mit Monaten, Highlights und Gipfeln, auch als Bild zum Teilen, Sportart per Wischen
+• Teilen-Knopf oben rechts: Kacheln, Diagramm, Sportarten, Gipfel und Rekorde als ein Bild teilen
 
 *Gipfel sammeln*
 • Führt eine Tour näher als 50 m an einem Gipfel vorbei, wird er gesammelt
@@ -61,9 +65,10 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Gipfel aus OpenStreetMap für Deutschland, Österreich, Schweiz und Südtirol, sie liegen in der App (kein Internet nötig)
 
 *Touren*
-• Oben deine Summen, auch je Sportart, darunter „Meine Touren“
+• Oben deine Summen, auch je Sportart, darunter deine Touren mit Zeit, Distanz, Aufstieg und Gipfeln (▲)
 • Nach Sammlung filtern, z. B. „Lieblingsrunden“
-• Suchen nach Name oder Ort, nach Sportart filtern (auch seitlich wischen), sortieren (auch nach Sternen)
+• Suchen nach Name oder Ort, „Sportart“ antippen: mehrere Sportarten anhaken (die Auswahl bleibt gespeichert), sortieren (auch nach Sternen und Name A–Z oder Z–A)
+• Beim Scrollen verschwindet „Kartenansicht“, der Pfeil bringt dich nach oben
 • „Kartenansicht“: Zahlen zeigen, wie viele Touren dort starten, braune Punkte sind deine Gipfel. Zahl antippen, dann unten die Tour wählen.
 • Heatmap: alle gefahrenen Wege auf einen Blick
 • „Import“: GPX-Dateien, z. B. aus Komoot

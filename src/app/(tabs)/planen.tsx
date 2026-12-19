@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
+import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Stars } from '@/components/Stars';
 import { OptionSheet } from '@/components/OptionSheet';
 import { RouteThumb } from '@/components/RouteThumb';
@@ -17,7 +18,8 @@ import { radius, useColors } from '@/theme/colors';
 const SORTS = [
   { id: 'neu', label: 'Datum (neueste zuerst)' },
   { id: 'alt', label: 'Datum (älteste zuerst)' },
-  { id: 'name', label: 'Name' },
+  { id: 'name', label: 'Name A–Z' },
+  { id: 'name-za', label: 'Name Z–A' },
   { id: 'distanz', label: 'Distanz' },
   { id: 'aufstieg', label: 'Aufstieg' },
   { id: 'sterne', label: 'Sterne (beste zuerst)' },
@@ -26,6 +28,7 @@ const SORTS = [
 /** Geplante Touren: Liste und „Neue Tour planen“ */
 export default function PlansScreen() {
   const c = useColors();
+  const barSpace = useTabBarSpace();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [sports, setSports] = useState<Sport[]>([]);
   const [sort, setSort] = useState(getSetting('planSort') ?? 'neu');
@@ -35,6 +38,7 @@ export default function PlansScreen() {
       neu: (a, b) => b.created_at - a.created_at,
       alt: (a, b) => a.created_at - b.created_at,
       name: (a, b) => a.name.localeCompare(b.name, 'de'),
+      'name-za': (a, b) => b.name.localeCompare(a.name, 'de'),
       distanz: (a, b) => b.distance - a.distance,
       aufstieg: (a, b) => b.ascent - a.ascent,
       sterne: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.created_at - a.created_at,
@@ -60,7 +64,7 @@ export default function PlansScreen() {
   return (
     <FlatList
       style={{ backgroundColor: c.bg }}
-      contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
+      contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: barSpace + 24 }}
       data={sorted}
       keyExtractor={(p) => String(p.id)}
       ListHeaderComponent={

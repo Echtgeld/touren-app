@@ -11,7 +11,9 @@ export type LngLat = [number, number];
 export type RoutePoint = [number, number, number?];
 /** Meter je Wegart (aus den OpenStreetMap-Angaben, die BRouter mitliefert) */
 export type WayMix = { asphalt: number; schotter: number; pfad: number; unbekannt: number };
-export type RouteResult = { line: RoutePoint[]; distance: number; ascent: number; descent: number; duration: number; routed: boolean; ways?: WayMix | null };
+/** parts: Abschnitte der Linie, die Wegen folgen (routed) oder gerade sind (zum Zeichnen: gerade gestrichelt) */
+export type RoutePart = { line: RoutePoint[]; routed: boolean };
+export type RouteResult = { line: RoutePoint[]; distance: number; ascent: number; descent: number; duration: number; routed: boolean; ways?: WayMix | null; parts?: RoutePart[] };
 
 export const WAY_KINDS: { key: keyof WayMix; label: string; color: string }[] = [
   { key: 'asphalt', label: 'Asphalt', color: '#495057' },
@@ -170,4 +172,56 @@ export function thinLine(line: RoutePoint[], max = 3000): RoutePoint[] {
   for (let i = 0; i < max; i++) out.push(line[Math.floor(i * k)]);
   out.push(line[line.length - 1]);
   return out;
+}
+
+/**
+ * Route mit gemischten Abschnitten: straight[i] = Abschnitt von Punkt i-1 zu Punkt i als gerade Linie
+ * (wie „Off-Grid“ bei Komoot). Aufeinanderfolgende Abschnitte, die Wegen folgen, gehen in einer Anfrage an BRouter.
+ * Klappt BRouter nicht, wird der Abschnitt gerade gezeichnet und `failed` gesetzt.
+ */
+export async function mixedRoute(
+  points: LngLat[],
+  straight: boolean[],
+  profile: string,
+  kind: 'fuss' | 'rad',
+  signal?: AbortSignal,
+): Promise<RouteResult & { failed: boolean }> {
+  const runs: { from: number; to: number; routed: boolean }[] = [];
+  for (let i = 1; i < points.length; i++) {
+    const routed = !straight[i];
+    const last = runs[runs.length - 1];
+    if (last && last.routed === routed) last.to = i;
+    else runs.push({ from: i - 1, to: i, routed });
+  }
+  let failed = false;
+  const results = await Promise.all(
+    runs.map(async (r) => {
+      const pts = points.slice(r.from, r.to + 1);
+      if (!r.routed) return straightRoute(pts, kind);
+      try {
+        return await brouterRoute(pts, profile, kind, signal);
+      } catch (e) {
+        if (signal?.aborted) throw e;
+        failed = true;
+        return straightRoute(pts, kind);
+      }
+    }),
+  );
+  const line: RoutePoint[] = [];
+  const parts: RoutePart[] = [];
+  let distance = 0, ascent = 0, descent = 0;
+  let ways: WayMix | null = null;
+  results.forEach((res, k) => {
+    line.push(...(k === 0 ? res.line : res.line.slice(1)));
+    parts.push({ line: res.line, routed: res.routed });
+    distance += res.distance;
+    ascent += res.ascent;
+    descent += res.descent;
+    if (res.ways) {
+      ways ??= { asphalt: 0, schotter: 0, pfad: 0, unbekannt: 0 };
+      for (const key of Object.keys(res.ways) as (keyof WayMix)[]) ways[key] += res.ways[key];
+    }
+  });
+  const duration = kind === 'rad' ? bikeTime(distance, ascent, profile === 'fastbike' ? 25 : 15) : hikingTime(distance, ascent, descent);
+  return { line, distance, ascent, descent, duration, routed: results.some((r) => r.routed), ways, parts, failed };
 }

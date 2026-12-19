@@ -5,14 +5,15 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
+import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { RouteThumb } from '@/components/RouteThumb';
 import { Segmented } from '@/components/ui';
-import { backfillLines, type Collection, getLastSport, listCollections, listPeakVisits, listSports, listTours, type Sport, type Tour, toursInCollection } from '@/lib/db';
+import { backfillLines, type Collection, getLastSport, getSetting, listCollections, listPeakVisits, listSports, listTours, setSetting, type Sport, type Tour, toursInCollection } from '@/lib/db';
 import { dateTime, duration, km, meters } from '@/lib/format';
 import { Stars } from '@/components/Stars';
-import { SportDots, useSportSwipe } from '@/components/SportSwipe';
+import { SportFilterSheet } from '@/components/SportFilterSheet';
 import { importGpxFiles, importSharedFolder, sharedFolderGpx } from '@/lib/importExport';
 import { fillMissingPlaces } from '@/lib/places';
 import { iconFor } from '@/lib/sports';
@@ -29,6 +30,7 @@ const MAP_MODES = ['Touren', 'Heatmap'] as const;
 export function ToursOverview({ header, onChanged }: { header?: ReactNode; onChanged?: () => void }) {
   const c = useColors();
   const { mapStyle } = useMapType('touren');
+  const barSpace = useTabBarSpace();
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const [showMe, setShowMe] = useState(false);
@@ -39,7 +41,19 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
   const [tours, setTours] = useState<Tour[]>([]);
   const [sports, setSports] = useState<Sport[]>([]);
   const [query, setQuery] = useState('');
-  const [sportFilter, setSportFilter] = useState('alle');
+  // Gewählte Sportarten (leer = alle), die letzte Auswahl bleibt gespeichert
+  const [sportSel, setSportSelState] = useState<string[]>(() => {
+    try {
+      const v = JSON.parse(getSetting('toursSports') ?? '[]');
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+  const setSportSel = useCallback((sel: string[]) => {
+    setSportSelState(sel);
+    setSetting('toursSports', JSON.stringify(sel));
+  }, []);
   const [sort, setSort] = useState(() => getDefault('toursSort'));
   const [sheet, setSheet] = useState<'sport' | 'sort' | 'col' | null>(null);
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -80,26 +94,41 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
     return m;
   }, [sports]);
 
-  // Seitlich wischen in der Liste wechselt die Sportart (wie in der Statistik)
-  const swipeIds = useMemo(() => ['alle', ...sports.filter((sp) => tours.some((t) => t.sport === sp.id)).map((sp) => sp.id)], [sports, tours]);
-  const swipe = useSportSwipe(swipeIds, sportFilter, setSportFilter);
+  // Nur Sportarten, zu denen es Touren gibt; gespeicherte Auswahl ohne Touren zählt nicht
+  const usedSports = useMemo(() => sports.filter((sp) => tours.some((t) => t.sport === sp.id)), [sports, tours]);
+  const activeSel = useMemo(() => {
+    const sel = sportSel.filter((id) => usedSports.some((sp) => sp.id === id));
+    return sel.length === usedSports.length ? [] : sel;
+  }, [sportSel, usedSports]);
 
-  const filtered = useMemo(() => {
+  // Gipfel je Tour (für die Liste)
+  const peaksByTour = useMemo(() => {
+    const m: Record<number, number> = {};
+    for (const v of listPeakVisits()) m[v.tour_id] = (m[v.tour_id] ?? 0) + 1;
+    return m;
+  }, [tours]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const matchesExceptSport = useMemo(() => {
     const q = query.trim().toLowerCase();
     const inCol = colFilter === 'alle' ? null : toursInCollection(Number(colFilter));
-    const list = tours.filter(
-      (t) => (sportFilter === 'alle' || t.sport === sportFilter) && (!inCol || inCol.has(t.id)) && (!q || t.name.toLowerCase().includes(q) || (t.place ?? '').toLowerCase().includes(q)),
-    );
+    return tours.filter((t) => (!inCol || inCol.has(t.id)) && (!q || t.name.toLowerCase().includes(q) || (t.place ?? '').toLowerCase().includes(q)));
+  }, [tours, query, colFilter]);
+  const countFor = useCallback((sel: string[]) => (sel.length === 0 ? matchesExceptSport.length : matchesExceptSport.filter((t) => sel.includes(t.sport)).length), [matchesExceptSport]);
+
+  const filtered = useMemo(() => {
+    const list = activeSel.length === 0 ? [...matchesExceptSport] : matchesExceptSport.filter((t) => activeSel.includes(t.sport));
     const by: Record<string, (a: Tour, b: Tour) => number> = {
       neu: (a, b) => b.started_at - a.started_at,
       alt: (a, b) => a.started_at - b.started_at,
+      name: (a, b) => a.name.localeCompare(b.name, 'de'),
+      'name-za': (a, b) => b.name.localeCompare(a.name, 'de'),
       distanz: (a, b) => b.distance - a.distance,
       dauer: (a, b) => b.moving_time - a.moving_time,
       aufstieg: (a, b) => b.ascent - a.ascent,
       sterne: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.started_at - a.started_at,
     };
-    return list.sort(by[sort]);
-  }, [tours, query, sportFilter, sort, colFilter]);
+    return list.sort(by[sort] ?? by.neu);
+  }, [matchesExceptSport, activeSel, sort]);
 
   const collection = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
@@ -244,31 +273,31 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
     if (Number.isFinite(w)) cameraRef.current?.fitBounds([w, s, ea, n], { padding: { top: 90, bottom: 260, left: 40, right: 40 }, duration: 600 });
   }
 
-  const sportLabel = sportFilter === 'alle' ? 'Sportart' : sportById[sportFilter]?.name ?? 'Sportart';
+  const sportLabel = activeSel.length === 0 ? 'Alle Sportarten' : activeSel.length === 1 ? sportById[activeSel[0]]?.name ?? 'Sportart' : `${activeSel.length} Sportarten`;
   const heat = mapMode === 'Heatmap';
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {view === 'liste' ? (
-        <View style={{ flex: 1 }} {...swipe}>
         <FlatList
           ref={listRef}
           onScroll={(e) => {
-            const s = e.nativeEvent.contentOffset.y > 800;
+            // Beim Scrollen: „Kartenansicht“ ausblenden, nur der Pfeil nach oben bleibt
+            const s = e.nativeEvent.contentOffset.y > 250;
             if (s !== scrolled) setScrolled(s);
           }}
-          scrollEventThrottle={200}
+          scrollEventThrottle={100}
           data={filtered}
           keyExtractor={(t) => String(t.id)}
-          contentContainerStyle={{ padding: 16, paddingBottom: 100, gap: 4 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: barSpace + 84, gap: 4 }}
           initialNumToRender={12}
           windowSize={7}
           ListHeaderComponent={
             <View style={{ gap: 12, marginBottom: 8 }}>
               {header}
-              <Text style={{ fontSize: 15, color: c.muted }}>
-                {filtered.length === tours.length ? `${tours.length} Touren` : `${filtered.length} von ${tours.length} Touren`}
-              </Text>
+              {filtered.length !== tours.length && (
+                <Text style={{ fontSize: 15, color: c.muted }}>{`${filtered.length} von ${tours.length} Touren`}</Text>
+              )}
               <View style={[styles.search, { backgroundColor: c.surface2 }]}>
                 <Search size={20} color={c.muted} />
                 <TextInput
@@ -280,9 +309,8 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                   clearButtonMode="while-editing"
                 />
               </View>
-              <SportDots ids={swipeIds} value={sportFilter} />
               <View style={styles.chips}>
-                <Chip label={sportLabel} active={sportFilter !== 'alle'} onPress={() => setSheet('sport')} />
+                <Chip label={sportLabel} active={activeSel.length > 0} onPress={() => setSheet('sport')} />
                 <Chip label="Sortieren" icon={<ArrowDownUp size={15} color={c.text} />} onPress={() => setSheet('sort')} />
                 <Chip label="Import" icon={<CloudUpload size={15} color={c.text} />} onPress={onImport} />
               </View>
@@ -314,9 +342,13 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                 <View style={{ flex: 1, gap: 3 }}>
                   <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>{item.name}</Text>
                   <Stars value={item.rating} size={12} />
-                  <Text style={{ fontSize: 15, color: c.text }}>
-                    {duration(item.moving_time)} · {km(item.distance)} · ↗ {meters(item.ascent)}
-                  </Text>
+                  {/* eine Zeile, wird bei Platzmangel kleiner statt umzubrechen */}
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Text style={{ flexShrink: 1, fontSize: 15, color: c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                      {duration(item.moving_time)} · {km(item.distance)} · ↗ {meters(item.ascent)}
+                      {peaksByTour[item.id] ? ` · ▲ ${peaksByTour[item.id]}` : ''}
+                    </Text>
+                  </View>
                   <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={2}>
                     {dateTime(item.started_at)}{item.place ? ` · ${item.place}` : ''}
                   </Text>
@@ -325,7 +357,6 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
             );
           }}
         />
-        </View>
       ) : (
         <View style={{ flex: 1 }}>
           <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 186, right: 15 }} onPress={onMapPress as never}>
@@ -414,7 +445,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
           <MapRoundButton icon={Expand} label="Alle Touren zeigen" style={styles.fitBtn} onPress={() => { setPicked([]); showAll(); }} />
           <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={[styles.fitBtn, { top: 124 }]} />
           {!heat && pickedTours.length > 0 && (
-            <View style={styles.carouselWrap}>
+            <View style={[styles.carouselWrap, { bottom: barSpace + 12 }]}>
               <View style={styles.carouselHead}>
                 <Text style={[styles.carouselTitle, { backgroundColor: c.surface, color: c.text }]}>
                   {pickedTours.length === 1 ? '1 Tour' : `${pickedTours.length} Touren`}
@@ -451,9 +482,9 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
         </View>
       )}
 
-      {!(view === 'karte' && !heat && pickedTours.length > 0) && (
+      {!(view === 'karte' && !heat && pickedTours.length > 0) && !(view === 'liste' && scrolled) && (
       <Pressable
-        style={[styles.floating, { backgroundColor: c.accent, bottom: 16 }, shadow]}
+        style={[styles.floating, { backgroundColor: c.accent, bottom: barSpace + 12 }, shadow]}
         onPress={() => {
           setPicked([]);
           setView(view === 'liste' ? 'karte' : 'liste');
@@ -467,22 +498,19 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       {view === 'liste' && scrolled && (
         <Pressable
           accessibilityLabel="nach oben"
-          style={[styles.toTop, { backgroundColor: c.accent }, shadow]}
+          style={[styles.toTop, { backgroundColor: c.accent, bottom: barSpace + 12 }, shadow]}
           onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
         >
           <ArrowUp size={22} color={c.onAccent} />
         </Pressable>
       )}
 
-      <OptionSheet
+      <SportFilterSheet
         visible={sheet === 'sport'}
-        title="Sportart"
-        value={sportFilter}
-        options={[{ id: 'alle', label: 'Alle Sportarten' }, ...sports.map((s) => {
-          const I = iconFor(s.icon);
-          return { id: s.id, label: s.name, icon: <I size={20} color={c.accent} /> };
-        })]}
-        onSelect={setSportFilter}
+        sports={usedSports}
+        value={activeSel}
+        count={countFor}
+        onApply={setSportSel}
         onClose={() => setSheet(null)}
       />
       <OptionSheet
