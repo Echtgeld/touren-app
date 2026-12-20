@@ -93,9 +93,6 @@ export default function PlansScreen() {
             }}
             onClose={() => setSheet(false)}
           />
-          <Text style={{ fontSize: 13, color: c.muted }}>
-            Punkte auf die Karte tippen, die App sucht den Weg dazwischen (Routendienst BRouter). Oder eine GPX-Datei als Planung übernehmen. Danach „Nachfahren“ oder als GPX teilen.
-          </Text>
         </View>
       }
       ListEmptyComponent={<EmptyState icon={Signpost} title="Noch keine Planungen" text="Plane deine nächste Tour und lass sie dir beim Aufzeichnen als Linie anzeigen." />}
