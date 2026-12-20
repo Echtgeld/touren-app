@@ -1,7 +1,7 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker as MapMarker, OfflineManager, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ArrowLeftRight, ChevronDown, ChevronUp, Clock, CloudDownload, Copy, Ellipsis, Eye, EyeOff, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
+import { ArrowLeftRight, ChevronDown, ChevronUp, Clock, CloudDownload, Copy, Ellipsis, Eye, EyeOff, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, TrendingUp, Undo2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -147,9 +147,10 @@ export default function PlanEditor() {
   pointsRef.current = points;
   const [, setHist] = useState(0);
   const [menu, setMenu] = useState(false);
+  const [rateOpen, setRateOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
-  // Höhenprofil und Details: beim Planen zugeklappt (spart Platz), bei gespeicherten Planungen und nach dem Speichern offen
-  const [profileOpen, setProfileOpen] = useState(!!existing);
+  // Höhenprofil und Details: ausgeblendet (spart Platz), Zeit/Distanz/Auf-/Abstieg stehen immer da, Knopf blendet das Diagramm ein
+  const [profileOpen, setProfileOpen] = useState(false);
   // Höhe des Höhenprofils: zuletzt eingestellte Höhe bleibt, sonst 72
   const chartH = Number(getSetting('planChartH')) || 72;
   const [showMine, setShowMine] = useState(getSetting('planShowMine') === '1');
@@ -640,12 +641,6 @@ export default function PlanEditor() {
     setDirty(true);
   }
 
-  function rate(n: number) {
-    const next = rating === n ? null : n;
-    setRating(next);
-    if (planId) setPlanRating(planId, next);
-  }
-
   function planInput(n: string) {
     return {
       name: n,
@@ -673,7 +668,6 @@ export default function PlanEditor() {
       setPlanId(nid);
       setName(n);
       setDirty(false);
-      setProfileOpen(true);
       then?.(nid);
     };
     const askName = (title: string, preset: string) =>
@@ -796,7 +790,7 @@ export default function PlanEditor() {
           logo={false}
           compass
           compassHiddenFacingNorth={false}
-          compassPosition={{ top: route ? 242 : bbox ? 186 : 130, right: 15 }} scaleBar scaleBarPosition={{ top: (route ? 242 : bbox ? 186 : 130) + 52, right: 15 }}
+          compassPosition={{ top: route ? 298 : bbox ? 242 : 186, right: 15 }} scaleBar scaleBarPosition={{ top: (route ? 298 : bbox ? 242 : 186) + 52, right: 15 }}
           onRegionDidChange={(e) => {
             const v = e.nativeEvent;
             setView({ center: v.center as LngLat, zoom: v.zoom, bounds: v.bounds as [number, number, number, number] });
@@ -914,6 +908,14 @@ export default function PlanEditor() {
         {route && (
           <MapRoundButton icon={CloudDownload} label="Karte offline speichern" style={{ position: 'absolute', top: 180, right: 12 }} onPress={saveOffline} />
         )}
+        {/* Sportart als Knopf auf der Karte (spart die Zeile unten) */}
+        <SportPicker
+          sports={sports}
+          value={sport}
+          onChange={(s) => { setSport(s); setDirty(true); }}
+          mapButton
+          style={{ position: 'absolute', top: route ? 236 : bbox ? 180 : 124, right: 12 }}
+        />
         <View style={styles.searchWrap}>
           <View style={[styles.searchBox, { backgroundColor: c.surface }, shadow]}>
             <Search size={18} color={c.muted} />
@@ -1091,17 +1093,9 @@ export default function PlanEditor() {
       </View>
 
       <View style={[styles.panel, { backgroundColor: c.surface, paddingBottom: insets.bottom + 8 }, shadow]}>
-        {!route && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <SportPicker sports={sports} value={sport} onChange={(s) => { setSport(s); setDirty(true); }} chip />
-            <Text style={{ flex: 1, fontSize: 14, color: c.muted }} numberOfLines={1}>{sports.find((x) => x.id === sport)?.name ?? ''}</Text>
-          </View>
-        )}
         {error && <Text style={{ fontSize: 12, color: c.danger }}>{error}</Text>}
         {route && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {/* Sportart als kleiner Knopf direkt bei den Werten */}
-            <SportPicker sports={sports} value={sport} onChange={(s) => { setSport(s); setDirty(true); }} chip />
           <Pressable onPress={() => setProfileOpen((v) => !v)} accessibilityLabel={profileOpen ? 'Höhenprofil zuklappen' : 'Höhenprofil und Details zeigen'} style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
               <ValueGrid
@@ -1115,8 +1109,16 @@ export default function PlanEditor() {
                 ]}
               />
             </View>
-            {profileOpen ? <ChevronDown size={20} color={c.muted} /> : <ChevronUp size={20} color={c.muted} />}
           </Pressable>
+            {/* Knopf: Höhenprofil und Details zusätzlich einblenden */}
+            <Pressable
+              hitSlop={6}
+              onPress={() => setProfileOpen((v) => !v)}
+              accessibilityLabel={profileOpen ? 'Höhenprofil ausblenden' : 'Höhenprofil einblenden'}
+              style={[styles.chartBtn, { backgroundColor: profileOpen ? c.accent : c.surface2 }]}
+            >
+              <TrendingUp size={18} color={profileOpen ? c.onAccent : c.text} />
+            </Pressable>
           </View>
         )}
         {profileOpen && profile.filter((p) => p.y != null).length > 1 && (
@@ -1126,16 +1128,6 @@ export default function PlanEditor() {
           </>
         )}
         {profileOpen && ways && <WayBar ways={ways} />}
-        {profileOpen && route && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-            <Text style={{ flex: 1, fontSize: 13, color: c.muted }}>Bewertung</Text>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Pressable key={n} hitSlop={4} onPress={() => rate(n)} accessibilityLabel={`${n} Sterne`}>
-                <Star size={19} color="#F08C00" fill={rating != null && n <= rating ? '#F08C00' : 'transparent'} />
-              </Pressable>
-            ))}
-          </View>
-        )}
         {profileOpen && route && (
           // Weitere Details wie bei Komoot (aufgeklappt): höchster und tiefster Punkt, Ø-Tempo
           <ValueGrid
@@ -1164,6 +1156,7 @@ export default function PlanEditor() {
         value=""
         options={[
           ...(planId ? [{ id: 'rename', label: 'Umbenennen', icon: <Pencil size={20} color={c.text} /> }] : []),
+          { id: 'rate', label: rating ? `Bewertung: ${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}` : 'Bewerten', icon: <Star size={20} color="#F08C00" fill={rating ? '#F08C00' : 'transparent'} /> },
           { id: 'follow', label: follow ? 'Neue Punkte: Wegen folgen (antippen = gerade Linie)' : 'Neue Punkte: gerade Linie (antippen = Wegen folgen)', icon: <RouteIcon size={20} color={c.text} /> },
           ...(points.length > 1 && straightKeys.size > 0 ? [{ id: 'allFollow', label: 'Ganze Route Wegen folgen lassen', icon: <RouteIcon size={20} color={c.text} /> }] : []),
           ...(points.length > 1 && route?.routed ? [{ id: 'allStraight', label: 'Ganze Route als gerade Linien', icon: <RouteIcon size={20} color={c.text} /> }] : []),
@@ -1177,6 +1170,7 @@ export default function PlanEditor() {
         onSelect={(id) => {
           setTimeout(() => {
             if (id === 'rename') rename();
+            if (id === 'rate') setRateOpen(true);
             if (id === 'follow') setFollow((v) => !v);
             if (id === 'allFollow') setAllStraight(false);
             if (id === 'allStraight') setAllStraight(true);
@@ -1189,6 +1183,19 @@ export default function PlanEditor() {
           }, 350);
         }}
         onClose={() => setMenu(false)}
+      />
+
+      <OptionSheet
+        visible={rateOpen}
+        title="Bewertung"
+        value={rating ? String(rating) : '0'}
+        options={[5, 4, 3, 2, 1].map((n) => ({ id: String(n), label: `${'★'.repeat(n)}${'☆'.repeat(5 - n)}` })).concat([{ id: '0', label: 'Keine Bewertung' }])}
+        onSelect={(id) => {
+          const n = Number(id) || null;
+          setRating(n);
+          if (planId) setPlanRating(planId, n);
+        }}
+        onClose={() => setRateOpen(false)}
       />
 
       <PointList
@@ -1288,6 +1295,7 @@ function partsFeature(route: RouteResult, routed: boolean): GeoJSON.Feature {
 }
 
 const styles = StyleSheet.create({
+  chartBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   pinCard: { position: 'absolute', left: 10, right: 10, bottom: 10, borderRadius: radius.l, padding: 14, gap: 10 },
   radio: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 10, borderRadius: radius.m },
   radioDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },

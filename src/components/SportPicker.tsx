@@ -5,12 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Sport } from '@/lib/db';
 import { iconFor } from '@/lib/sports';
-import { radius, useColors } from '@/theme/colors';
+import { mapShadow, radius, useColors } from '@/theme/colors';
 
-type Props = { sports: Sport[]; value: string | null; onChange: (id: string) => void; compact?: boolean; small?: boolean; /** kleiner Knopf nur mit Symbol (z. B. im Bereich des Höhenprofils) */ chip?: boolean };
+type Props = { sports: Sport[]; value: string | null; onChange: (id: string) => void; compact?: boolean; small?: boolean; /** kleiner Knopf nur mit Symbol (z. B. im Bereich des Höhenprofils) */ chip?: boolean; /** runder Knopf auf der Karte, wie die anderen Kartenknöpfe */ mapButton?: boolean; style?: object };
 
 /** Auswahlfeld wie ein Dropdown: zeigt die gewählte Sportart, Tippen öffnet die Liste. */
-export function SportPicker({ sports, value, onChange, compact, small, chip }: Props) {
+export function SportPicker({ sports, value, onChange, compact, small, chip, mapButton, style }: Props) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
@@ -19,7 +19,11 @@ export function SportPicker({ sports, value, onChange, compact, small, chip }: P
 
   return (
     <>
-      {chip ? (
+      {mapButton ? (
+        <Pressable accessibilityLabel={`Sportart: ${current?.name ?? ''}`} style={[styles.mapBtn, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, mapShadow, style]} onPress={() => setOpen(true)}>
+          <Icon size={22} color={c.accent} strokeWidth={2.4} />
+        </Pressable>
+      ) : chip ? (
         <Pressable accessibilityLabel={`Sportart: ${current?.name ?? ''}`} hitSlop={6} style={[styles.chip, { backgroundColor: c.surface2 }]} onPress={() => setOpen(true)}>
           <Icon size={18} color={c.accent} />
           <ChevronDown size={14} color={c.muted} />
@@ -69,6 +73,7 @@ export function SportPicker({ sports, value, onChange, compact, small, chip }: P
 }
 
 const styles = StyleSheet.create({
+  mapBtn: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6, paddingHorizontal: 8, borderRadius: radius.pill },
   field: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.m, paddingVertical: 10, paddingHorizontal: 14 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },

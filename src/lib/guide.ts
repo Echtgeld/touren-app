@@ -21,7 +21,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Einstellungen → Aufzeichnung (oder Menü → Weitere Einstellungen, auch während der Aufzeichnung): Sprachansage, Akku-Sparmodus, Hinweis bei Stillstand, Akku-Warnung
 
 *Planen*
-• Unten auf „Planen“, dann „Neue Tour planen“. Die Karte startet an deinem Standort, „Mein Standort als Start“ setzt dort Punkt A
+• Unten auf „Planen“, dann „Neue Tour planen“. Die Karte startet an deinem Standort. Der erste getippte Punkt wird das Ziel, Start ist dein Standort (oder „Als Start“ wählen)
 • Suchfeld oben: Orte, Hütten und Gipfel finden. Vor dem Tippen stehen dort „Aktueller Standort“ und die zuletzt gesuchten Orte. Treffer antippen, dann das Fähnchen antippen
 • Ab etwa Zoomstufe 11 stehen Gipfelnamen mit Höhe auf der Karte
 • Auf die Karte tippen setzt erst eine rote Markierung (wie bei Komoot), noch keinen Wegpunkt. Unten wählst du „Ans Ende“ oder „Zwischenstopp“ (kleinster Umweg), ob dieser Abschnitt Wegen folgt, und tippst „Zur Tour hinzufügen“. Woanders tippen verschiebt die Markierung, das Kreuz verwirft sie
@@ -30,11 +30,11 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Punkt (oder knapp daneben) antippen: Verschieben, Entfernen, beim Start „Auch als Ziel“ (Rundtour) oder „Mein Standort als Start“
 • Lange auf einen Punkt drücken: gleich verschieben, dann neue Stelle antippen
 • Unten: Zurück und Vorwärts (jeden Schritt rückgängig machen und wiederholen), Rundtour, Umkehren, Speichern, Nachfahren
-• Sportart und Sterne oben im Bereich unter der Karte
-• Werte antippen: Höhenprofil, Wegarten (Asphalt, Schotter, Pfad), höchster und tiefster Punkt und Ø-Tempo ein- und ausklappen. Die Knöpfe ganz unten bleiben immer sichtbar
+• Sportart: runder Knopf rechts auf der Karte. Bewertung (Sterne): drei Punkte → Bewerten
+• Zeit, Distanz, Auf- und Abstieg stehen immer unten. Diagramm-Knopf daneben (oder Werte antippen): Höhenprofil, Wegarten (Asphalt, Schotter, Pfad), höchster und tiefster Punkt und Ø-Tempo ein- und ausblenden. Die Knöpfe ganz unten bleiben immer sichtbar
 • Höhenprofil antippen oder darüber wischen: die Stelle wird auf der Karte gezeigt
 • Wolken-Knopf rechts auf der Karte: Karte entlang der Route offline speichern
-• Drei Punkte oben rechts: Umbenennen, Wegen folgen an/aus, Wegpunkte als Liste, Meine Touren einblenden, Karte offline speichern, Als neue Planung speichern, GPX teilen, Löschen
+• Drei Punkte oben rechts: Umbenennen, Bewerten, Wegen folgen an/aus, Wegpunkte als Liste, Meine Touren einblenden, Karte offline speichern, Als neue Planung speichern, GPX teilen, Löschen
 • Nach Änderungen fragt Speichern: diese Planung aktualisieren oder als neue Planung speichern
 • Namen per Sprache: Mikrofon im Namensfenster, Befehle „fertig“, „löschen“, „zurück“, „abbrechen“, „heute“ (Wörter in den Einstellungen änderbar)
 • Die Liste der Planungen lässt sich sortieren, auch nach Sternen
