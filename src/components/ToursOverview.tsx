@@ -365,7 +365,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       ) : (
         <View style={{ flex: 1 }}>
           {appActive && (
-          <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 186, right: 15 }} onPress={onMapPress as never}>
+          <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 186, right: 15 }} scaleBar scaleBarPosition={{ top: (186) + 52, right: 15 }} onPress={onMapPress as never}>
             <Camera ref={cameraRef} initialViewState={bbox ? { bounds: bbox, padding: FIT_PADDING } : undefined} />
             {heat ? (
               <GeoJSONSource id="tours" data={collection}>

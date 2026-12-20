@@ -791,7 +791,7 @@ export default function PlanEditor() {
           logo={false}
           compass
           compassHiddenFacingNorth={false}
-          compassPosition={{ top: route ? 242 : bbox ? 186 : 130, right: 15 }}
+          compassPosition={{ top: route ? 242 : bbox ? 186 : 130, right: 15 }} scaleBar scaleBarPosition={{ top: (route ? 242 : bbox ? 186 : 130) + 52, right: 15 }}
           onRegionDidChange={(e) => {
             const v = e.nativeEvent;
             setView({ center: v.center as LngLat, zoom: v.zoom, bounds: v.bounds as [number, number, number, number] });

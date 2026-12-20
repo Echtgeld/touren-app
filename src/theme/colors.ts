@@ -15,6 +15,9 @@ const light = {
   route: '#E8642C',
   /** Linie einer Tour auf Karten und in Vorschauen (blau wie bei Komoot, gleich wie beim Planen) */
   track: '#2F6FDE',
+  /** runde Knöpfe auf Karten: deutlich abgesetzt von der Karte */
+  mapButton: '#FFFFFF',
+  mapButtonBorder: 'rgba(0,0,0,0.12)',
   onAccent: '#FFFFFF',
 };
 
@@ -31,6 +34,8 @@ const dark: typeof light = {
   danger: '#FF6B6B',
   route: '#FF7A3D',
   track: '#2F6FDE',
+  mapButton: '#30353A',
+  mapButtonBorder: 'rgba(255,255,255,0.28)',
   onAccent: '#FFFFFF',
 };
 
@@ -52,4 +57,13 @@ export const shadow = {
 
 /** Farben je Sportart, gedeckte Töne wie bei Komoot (Diagramm, Kalender, „Nach Sportart“) */
 export const SPORT_PALETTE = ['#F1D48A', '#C8C66B', '#9E9C3C', '#A99BE3', '#6E9BF0', '#E585AA', '#7FC8B6', '#E8A26A'];
+/** Schatten der Kartenknöpfe, kräftiger als bei Karten, damit sie sich von der Karte abheben */
+export const mapShadow = {
+  shadowColor: '#000000',
+  shadowOpacity: 0.3,
+  shadowRadius: 6,
+  shadowOffset: { width: 0, height: 2 },
+  elevation: 5,
+};
+
 export const sportColor = (i: number) => SPORT_PALETTE[i % SPORT_PALETTE.length];

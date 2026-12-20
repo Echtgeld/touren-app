@@ -10,13 +10,15 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Das iPhone darf gesperrt in die Tasche, die Aufzeichnung läuft weiter. Dafür beim Standort „Immer“ erlauben.
 • Werte nach links wischen: zweite Seite mit Höhe, Ø-Tempo, tiefster und höchster Punkt
 • Unten stehen immer Bewegungszeit und Gesamtzeit
-• Pause und Weiter jederzeit, „Beenden“ speichert die Tour
+• Pause und Fortsetzen jederzeit, „Beenden“ speichert die Tour
 • Ebenen-Knopf auf der Karte: Kartentyp wechseln, z. B. Satellit oder Topografisch (gilt nur für diese Karte)
 • Kompass auf jeder Karte: zeigt, wo Norden ist. Antippen dreht die Karte wieder nach Norden
-• Pfeil oder Griff am Werte-Bereich: Werte ein- und ausklappen, ganz rechts wischen = kleines Höhenprofil
-• Stecknadel-Knopf: Markierung setzen, z. B. Aussicht oder Einkehr
+• Pfeil am Werte-Bereich: Werte ein- und ausklappen, ganz rechts wischen = kleines Höhenprofil
+• Griff oben am unteren Fenster: Menü aufklappen (Tour verwalten, Ziel oder Zwischenstopp, Markierung, Weitere Einstellungen)
+• Maßstab rechts unter dem Kompass auf jeder Karte
+• Menü → Markierung setzen, z. B. Aussicht oder Einkehr
 • „Auto-Pause“ oben: Du stehst, die Bewegungszeit läuft nicht weiter
-• Einstellungen → Aufzeichnung: Sprachansage, Akku-Sparmodus, Hinweis bei Stillstand, Akku-Warnung
+• Einstellungen → Aufzeichnung (oder Menü → Weitere Einstellungen, auch während der Aufzeichnung): Sprachansage, Akku-Sparmodus, Hinweis bei Stillstand, Akku-Warnung
 
 *Planen*
 • Unten auf „Planen“, dann „Neue Tour planen“. Die Karte startet an deinem Standort, „Mein Standort als Start“ setzt dort Punkt A

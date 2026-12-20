@@ -5,7 +5,7 @@ import { type RefObject, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { radius, shadow, useColors } from '@/theme/colors';
+import { mapShadow, radius, useColors } from '@/theme/colors';
 import { MAP_TYPES, type MapScope, useMapType } from '@/theme/map';
 
 /** Runder Knopf auf der Karte, öffnet die Auswahl des Kartentyps */
@@ -17,8 +17,8 @@ export function MapTypeButton({ style, scope }: { style?: object; scope: MapScop
 
   return (
     <>
-      <Pressable style={[styles.fab, { backgroundColor: c.surface }, shadow, style]} onPress={() => setOpen(true)}>
-        <Layers size={22} color={c.text} />
+      <Pressable style={[styles.fab, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, mapShadow, style]} onPress={() => setOpen(true)}>
+        <Layers size={22} color={c.text} strokeWidth={2.4} />
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)} />
@@ -48,7 +48,7 @@ export function MapTypeButton({ style, scope }: { style?: object; scope: MapScop
 }
 
 const styles = StyleSheet.create({
-  fab: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  fab: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, paddingHorizontal: 16, paddingTop: 8 },
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginBottom: 12 },
@@ -57,11 +57,11 @@ const styles = StyleSheet.create({
 });
 
 /** Runder Knopf in gleicher Größe wie der Kartentyp-Knopf, z. B. „alles zeigen“ */
-export function MapRoundButton({ icon: Icon, onPress, style, label }: { icon: typeof Layers; onPress: () => void; style?: object; label: string }) {
+export function MapRoundButton({ icon: Icon, onPress, style, label, active }: { icon: typeof Layers; onPress: () => void; style?: object; label: string; active?: boolean }) {
   const c = useColors();
   return (
-    <Pressable accessibilityLabel={label} style={[styles.fab, { backgroundColor: c.surface }, shadow, style]} onPress={onPress}>
-      <Icon size={22} color={c.text} />
+    <Pressable accessibilityLabel={label} style={[styles.fab, { backgroundColor: active ? c.accent : c.mapButton, borderColor: active ? c.accent : c.mapButtonBorder }, mapShadow, style]} onPress={onPress}>
+      <Icon size={22} color={active ? c.onAccent : c.text} strokeWidth={2.4} />
     </Pressable>
   );
 }

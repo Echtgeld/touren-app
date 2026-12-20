@@ -1,9 +1,9 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronDown, ChevronUp, Ellipsis, Expand, Flag, LocateFixed, MapPinPlus, Navigation, Pause, Play, Square, X } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Expand, Flag, LocateFixed, MapPinPlus, Navigation, Pause, Play, Route as RouteIcon, Settings, Signpost, Square, Undo2, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GoalSheet } from '@/components/GoalSheet';
@@ -11,6 +11,7 @@ import { MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { OptionSheet } from '@/components/OptionSheet';
 import { ProfileChart } from '@/components/ProfileChart';
+import { RecordingSettings } from '@/components/RecordingSettings';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
@@ -24,7 +25,7 @@ import { autoMatchTour } from '@/lib/mapMatch';
 import type { Place } from '@/lib/placeSearch';
 import { fillMissingPlaces } from '@/lib/places';
 import { ensurePermissions, pauseRecording, restoreRecording, resumeRecording, startRecording, stopRecording } from '@/lib/recorder';
-import { radius, shadow, useColors } from '@/theme/colors';
+import { mapShadow, radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { getDefault } from '@/lib/defaults';
 import { type BackRoute, getBackRoute, getNavState, guideSource, locate, locateFrom, makeGuide, type NavState, resetNav, setBackRoute } from '@/lib/guideNav';
@@ -99,6 +100,10 @@ export default function RecordScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [goalSheet, setGoalSheet] = useState(false);
   const [near, setNear] = useState<LngLat | null>(null);
+  // Menü unter Starten/Pause wie bei Komoot, aufklappbar über den Griff
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [tourMenu, setTourMenu] = useState(false);
+  const [moreSettings, setMoreSettings] = useState(false);
   const cameraRef = useRef<CameraRef>(null);
   const lastView = useRef<{ center: [number, number]; zoom: number } | null>(null);
 
@@ -438,6 +443,15 @@ export default function RecordScreen() {
   }
 
   /** Karte auf die ganze bisher aufgezeichnete Tour, die Vorlage und den Weg zum Start zoomen */
+  /** Zum Start: mit Vorlage deren Anfang, sonst der erste Punkt der laufenden Aufzeichnung */
+  function goBackToStart() {
+    if (guide) return backToStart();
+    const st = getRecordingState();
+    const first = st ? getPoints(st.tourId)[0] : null;
+    if (!first) return Alert.alert('Noch kein Start', 'Warte kurz, bis der erste GPS-Punkt da ist.');
+    routeToGoal([first.lon, first.lat], 'Start der Tour', false);
+  }
+
   function showWholeRoute() {
     const recorded: number[][] = shape?.geometry.type === 'MultiLineString' ? shape.geometry.coordinates.flat() : [];
     const all = [...recorded, ...(guide?.line ?? []), ...(back?.line ?? [])];
@@ -473,7 +487,7 @@ export default function RecordScreen() {
         logo={false}
         compass
         compassHiddenFacingNorth={false}
-        compassPosition={{ top: insets.top + 16 + (1 + (guide || recording ? 1 : 0) + (recording ? 1 : 0) + (hasPermission ? 2 : 0)) * 58, right: 19 }}
+        compassPosition={{ top: insets.top + 16 + (1 + (guide || recording ? 1 : 0) + (hasPermission ? 1 : 0)) * 58, right: 19 }} scaleBar scaleBarPosition={{ top: (insets.top + 16 + (1 + (guide || recording ? 1 : 0) + (hasPermission ? 1 : 0)) * 58) + 52, right: 19 }}
         onLongPress={(e) => {
           const [lon, lat] = e.nativeEvent.lngLat;
           Alert.alert('Hierher navigieren?', 'Der Weg vom Standort zu diesem Punkt wird berechnet und als Vorlage zum Nachfahren angezeigt.', [
@@ -561,26 +575,17 @@ export default function RecordScreen() {
       <View style={[styles.fabs, { top: insets.top + 12 }]}>
         <MapTypeButton scope="aufzeichnen" />
         {(guide || recording) && (
-          <Pressable style={[styles.fab, { backgroundColor: c.surface }, shadow]} onPress={showWholeRoute} accessibilityLabel="Ganze Tour anzeigen">
-            <Expand size={22} color={c.text} />
-          </Pressable>
-        )}
-        {hasPermission && (
-          <Pressable style={[styles.fab, { backgroundColor: c.surface }, shadow]} onPress={openGoalSheet} accessibilityLabel="Ziel eingeben">
-            <Flag size={22} color={c.text} />
-          </Pressable>
-        )}
-        {recording && (
-          <Pressable style={[styles.fab, { backgroundColor: c.surface }, shadow]} onPress={() => setMarkerSheet(true)}>
-            <MapPinPlus size={22} color={c.text} />
+          <Pressable style={[styles.fab, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, mapShadow]} onPress={showWholeRoute} accessibilityLabel="Ganze Tour anzeigen">
+            <Expand size={22} color={c.text} strokeWidth={2.4} />
           </Pressable>
         )}
         {hasPermission && (
           <Pressable
-            style={[styles.fab, { backgroundColor: follow ? c.accent : c.surface }, shadow]}
+            accessibilityLabel="Mein Standort"
+            style={[styles.fab, { backgroundColor: follow ? c.accent : c.mapButton, borderColor: follow ? c.accent : c.mapButtonBorder }, mapShadow]}
             onPress={() => setFollow(true)}
           >
-            <LocateFixed size={22} color={follow ? c.onAccent : c.text} />
+            <LocateFixed size={22} color={follow ? c.onAccent : c.text} strokeWidth={2.4} />
           </Pressable>
         )}
       </View>
@@ -626,8 +631,8 @@ export default function RecordScreen() {
       />
 
       <View style={[styles.sheet, { backgroundColor: c.surface, bottom: barSpace + 6 }, shadow]}>
-        <Pressable hitSlop={12} onPress={() => setCompact((v) => !v)} disabled={!recording} style={{ alignSelf: 'stretch', alignItems: 'center', paddingVertical: 2 }}>
-          <View style={[styles.handle, { backgroundColor: c.line }]} />
+        <Pressable hitSlop={12} onPress={() => setMenuOpen((v) => !v)} accessibilityLabel={menuOpen ? 'Menü zuklappen' : 'Menü aufklappen'} style={{ alignSelf: 'stretch', alignItems: 'center', paddingVertical: 4 }}>
+          <View style={[styles.handle, { backgroundColor: c.muted }]} />
         </Pressable>
         {recording ? (
           <>
@@ -684,13 +689,13 @@ export default function RecordScreen() {
                   {compact ? <ChevronUp size={20} color={c.text} /> : <ChevronDown size={20} color={c.text} />}
                 </Pressable>
               </View>
-              {rec?.paused && <Text style={{ color: c.danger, fontWeight: '700', textAlign: 'center' }}>Pausiert</Text>}
               <View style={styles.buttons}>
+                {/* wie bei Komoot: „Fortsetzen“ zeigt schon, dass pausiert ist */}
                 <Button
                   style={{ flex: 1, paddingVertical: 11 }}
-                  variant="secondary"
+                  variant={rec?.paused ? 'primary' : 'dark'}
                   icon={rec?.paused ? Play : Pause}
-                  title={rec?.paused ? 'Weiter' : 'Pause'}
+                  title={rec?.paused ? 'Fortsetzen' : 'Pause'}
                   onPress={onPauseToggle}
                 />
                 <Button style={{ flex: 1, paddingVertical: 11 }} variant="danger" icon={Square} title="Beenden" onPress={onStop} />
@@ -705,13 +710,76 @@ export default function RecordScreen() {
             <Button style={{ flex: 1 }} icon={Play} title="Starten" onPress={onStart} />
           </View>
         )}
+        {menuOpen && (
+          <View style={[styles.menu, { borderTopColor: c.line }]}>
+            <MenuRow icon={RouteIcon} label="Tour verwalten" onPress={() => setTourMenu(true)} />
+            {hasPermission && <MenuRow icon={Flag} label={guide ? 'Zwischenstopp oder Ziel hinzufügen' : 'Ziel hinzufügen'} onPress={openGoalSheet} />}
+            {recording && <MenuRow icon={MapPinPlus} label="Markierung setzen" onPress={() => setMarkerSheet(true)} />}
+            <MenuRow icon={Settings} label="Weitere Einstellungen" onPress={() => setMoreSettings(true)} />
+          </View>
+        )}
       </View>
+
+      <OptionSheet
+        visible={tourMenu}
+        title="Tour verwalten"
+        value=""
+        options={[
+          { id: 'plan', label: 'Tour planen', icon: <Signpost size={20} color={c.text} /> },
+          { id: 'open', label: 'Gespeicherte Tour öffnen', icon: <RouteIcon size={20} color={c.text} /> },
+          ...(guide || recording ? [{ id: 'start', label: 'Zum Start zurück navigieren', icon: <Undo2 size={20} color={c.text} /> }] : []),
+          ...(guide ? [
+            { id: 'adjust', label: 'Route anpassen', icon: <Navigation size={20} color={c.text} /> },
+            { id: 'recalc', label: 'Ab hier neu berechnen', icon: <Navigation size={20} color={c.text} /> },
+            { id: 'remove', label: 'Vorlage entfernen', icon: <X size={20} color={c.text} /> },
+          ] : []),
+        ]}
+        onSelect={(id) => {
+          if (id === 'plan') router.navigate('/planen');
+          else if (id === 'open') router.navigate('/profil');
+          else if (id === 'start') goBackToStart();
+          else if (id === 'adjust') adjustRoute();
+          else if (id === 'recalc') recalcFromHere();
+          else if (id === 'remove') removeGuide();
+        }}
+        onClose={() => setTourMenu(false)}
+      />
+
+      <Modal visible={moreSettings} transparent animationType="slide" onRequestClose={() => setMoreSettings(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setMoreSettings(false)} />
+        <View style={[styles.settingsSheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + 12 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+            <Text style={{ flex: 1, fontSize: 18, fontWeight: '700', color: c.text }}>Weitere Einstellungen</Text>
+            <Pressable hitSlop={10} onPress={() => setMoreSettings(false)}>
+              <X size={24} color={c.muted} />
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={{ paddingBottom: 8 }}>
+            <RecordingSettings />
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
+  );
+}
+
+function MenuRow({ icon: Icon, label, onPress }: { icon: typeof Play; label: string; onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.menuRow, { opacity: pressed ? 0.6 : 1 }]}>
+      <Icon size={22} color={c.text} />
+      <Text style={{ flex: 1, fontSize: 17, color: c.text }} numberOfLines={1}>{label}</Text>
+      <ChevronRight size={20} color={c.muted} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  menu: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 4 },
+  menuRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 6 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
+  settingsSheet: { maxHeight: '80%', borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, padding: 16 },
   fabs: { position: 'absolute', right: 16, gap: 12 },
   guideChip: {
     position: 'absolute', left: 16, right: 80, gap: 2,
@@ -719,7 +787,7 @@ const styles = StyleSheet.create({
   },
   guideRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   autoPause: { position: 'absolute', left: 16, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
-  fab: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  fab: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   sheet: {
     position: 'absolute',
     left: 8,

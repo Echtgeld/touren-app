@@ -87,7 +87,7 @@ export default function OfflineMaps() {
       </Text>
       <View style={[styles.mapBox, { borderColor: c.line }]}>
         {appActive && (
-        <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 12, right: 15 }}>
+        <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 12, right: 15 }} scaleBar scaleBarPosition={{ top: (12) + 52, right: 15 }}>
           <Camera initialViewState={{ center: [10.45, 51.16], zoom: 5 }} trackUserLocation="default" />
           <UserLocation />
         </Map>

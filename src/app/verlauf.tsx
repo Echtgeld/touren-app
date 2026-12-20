@@ -104,7 +104,7 @@ export default function ProfileView() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {appActive && (
-      <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: insets.top + 178, right: 19 }}>
+      <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: insets.top + 178, right: 19 }} scaleBar scaleBarPosition={{ top: (insets.top + 178) + 52, right: 19 }}>
         {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: insets.top + 70, bottom: 360, left: 40, right: 40 } }} />}
         <RouteLayer shape={shape} />
         {rangeShape && (
