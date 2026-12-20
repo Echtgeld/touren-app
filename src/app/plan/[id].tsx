@@ -838,14 +838,14 @@ export default function PlanEditor() {
           {route && (
             <GeoJSONSource id="plan" data={partsFeature(route, true)}>
               <Layer id="plan-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8 }} />
-              <Layer id="plan-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#2F6FDE', 'line-width': 5 }} />
+              <Layer id="plan-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 5 }} />
             </GeoJSONSource>
           )}
           {route && (
             // Gerade Abschnitte (Wegen folgen aus) gestrichelt
             <GeoJSONSource id="plan-gerade" data={partsFeature(route, false)}>
               <Layer id="plan-gerade-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.8 }} />
-              <Layer id="plan-gerade-line" type="line" layout={{ 'line-cap': 'butt', 'line-join': 'round' }} paint={{ 'line-color': '#2F6FDE', 'line-width': 5, 'line-dasharray': [1.5, 1.2] }} />
+              <Layer id="plan-gerade-line" type="line" layout={{ 'line-cap': 'butt', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 5, 'line-dasharray': [1.5, 1.2] }} />
             </GeoJSONSource>
           )}
           {pin && (
@@ -962,7 +962,7 @@ export default function PlanEditor() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 }}>
                     <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: c.muted }}>Zuletzt gesucht</Text>
                     <Pressable hitSlop={8} onPress={() => { setRecent([]); setSetting('planRecentPlaces', '[]'); }}>
-                      <Text style={{ fontSize: 13, fontWeight: '600', color: c.route }}>Löschen</Text>
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: c.danger }}>Löschen</Text>
                     </Pressable>
                   </View>
                 )}

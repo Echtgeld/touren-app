@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { type GestureResponderEvent, type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
@@ -30,11 +30,13 @@ type Props = {
   onZoom?: (range: [number, number] | null) => void;
   /** Zoomen beendet (Finger losgelassen) */
   onZoomEnd?: () => void;
+  /** Finger vom Diagramm genommen (z. B. um den Cursor nach ein paar Sekunden auszublenden) */
+  onRelease?: () => void;
 };
 
 const PAD = { left: 50, right: 12, top: 12, bottom: 24 };
 
-export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background, bands, xRange, onZoom, onZoomEnd }: Props) {
+export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background, bands, xRange, onZoom, onZoomEnd, onRelease }: Props) {
   const colors = useColors();
   const [w, setW] = useState(0);
   // Zwei-Finger-Zoom: Abstand und Ausschnitt beim Aufsetzen
@@ -178,7 +180,9 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
         move(e);
       }}
       onResponderMove={move}
+      onResponderTerminate={() => onRelease?.()}
       onResponderRelease={(e) => {
+        onRelease?.();
         if (pinch.current) {
           pinch.current = null;
           onZoomEnd?.();
@@ -249,3 +253,30 @@ const styles = StyleSheet.create({
   empty: { fontSize: 14, paddingVertical: 20 },
   unit: { position: 'absolute', top: -4, left: 0, fontSize: 11 },
 });
+
+/**
+ * Cursor im Diagramm, der ein paar Sekunden nach dem Loslassen wieder verschwindet.
+ * Liefert [cursor, setzen, onRelease] – onRelease an ProfileChart weitergeben.
+ */
+export function useFadingCursor<T>(initial: T | null = null, ms = 3000) {
+  const [value, setValue] = useState<T | null>(initial);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  const set = useCallback((v: T | null) => {
+    stop();
+    setValue(v);
+  }, []);
+  const onRelease = useCallback(() => {
+    stop();
+    timer.current = setTimeout(() => setValue(null), ms);
+  }, [ms]);
+  // Beim Öffnen mit vorgewähltem Cursor ebenfalls ausblenden
+  useEffect(() => {
+    if (initial != null) onRelease();
+    return stop;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return [value, set, onRelease] as const;
+}

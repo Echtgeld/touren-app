@@ -294,6 +294,8 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
           contentContainerStyle={{ padding: 16, paddingBottom: barSpace + 84, gap: 4 }}
           initialNumToRender={12}
           windowSize={7}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             <View style={{ gap: 12, marginBottom: 8 }}>
               {header}
@@ -337,8 +339,9 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
               <Pressable style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]} onPress={() => router.push(`/tour/${item.id}`)}>
                 <View>
                   <RouteThumb line={item.line} id={item.id} />
-                  <View style={[styles.badge, { backgroundColor: c.surface }]}>
-                    <Icon size={14} color={c.text} />
+                  {/* Sportart oben links: weißer Kreis mit dunklem Symbol wie bei Komoot */}
+                  <View style={[styles.badge, shadow]}>
+                    <Icon size={15} color="#1B1D1F" strokeWidth={2.2} />
                   </View>
                 </View>
                 <View style={{ flex: 1, gap: 3 }}>
@@ -377,7 +380,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
               <>
                 <GeoJSONSource id="picked" data={pickedLines}>
                   <Layer id="picked-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 7 }} />
-                  <Layer id="picked-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.route, 'line-width': 4 }} />
+                  <Layer id="picked-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 4 }} />
                 </GeoJSONSource>
                 <GeoJSONSource id="picked-ends" data={pickedEnds}>
                   <Layer
@@ -559,7 +562,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', gap: 6 },
   chip: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 9, paddingHorizontal: 8, borderRadius: radius.pill },
   row: { flexDirection: 'row', gap: 14, paddingVertical: 10, alignItems: 'center' },
-  badge: { position: 'absolute', top: 4, left: 4, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 5, left: 5, width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 18, fontWeight: '700' },
   toTop: { position: 'absolute', right: 16, bottom: 16, width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   floating: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22, paddingVertical: 14, borderRadius: radius.pill },

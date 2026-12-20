@@ -353,3 +353,17 @@ export function gradeColors(profile: ProfilePoint[]): (string | null)[] {
     return GRADE_COLORS.find((x) => a >= x.min)?.color ?? null;
   });
 }
+
+/** Auf- und Abstieg eines Abschnitts (grob, ab 3 m Änderung), z. B. für Zoom-Bereich und Zuschneiden */
+export function climbOf(pts: { ele: number | null }[]) {
+  let up = 0;
+  let down = 0;
+  let ref: number | null = null;
+  for (const q of pts) {
+    if (q.ele == null) continue;
+    if (ref == null) ref = q.ele;
+    else if (q.ele - ref >= 3) { up += q.ele - ref; ref = q.ele; }
+    else if (ref - q.ele >= 3) { down += ref - q.ele; ref = q.ele; }
+  }
+  return { up: Math.round(up), down: Math.round(down) };
+}

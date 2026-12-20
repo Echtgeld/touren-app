@@ -2,7 +2,7 @@ import { Camera, type CameraRef, Map, type MapRef, Marker as MapMarker, UserLoca
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mic, Mountain, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, TrendingUp, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
@@ -15,10 +15,10 @@ import { fetchTourWays } from '@/lib/tourWays';
 import { findSameRoute } from '@/lib/sameRoute';
 import type { WayMix } from '@/lib/routing';
 import { ShareCard, shareTourImage } from '@/components/ShareCard';
-import { ProfileChart } from '@/components/ProfileChart';
+import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
-import { Button, Card, ValueGrid } from '@/components/ui';
+import { Button, Card, KEYBOARD_DONE_ID, KeyboardDoneBar, ValueGrid } from '@/components/ui';
 import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, hasMatchedPoints, listCollections, listTours, listMarkers, listSports, listTourPeaks, setMatchedPoints, setSetting, setTourCollections, speedKindOf, updateTourInfo } from '@/lib/db';
 import { autoDem } from '@/lib/dem';
 import { matchTour } from '@/lib/mapMatch';
@@ -56,7 +56,8 @@ export default function TourDetail() {
     };
   }, [tourId]);
   const grades = useMemo(() => gradeColors(profile), [profile]);
-  const [cur, setCur] = useState<{ art: string; i: number } | null>(null);
+  // Cursor verschwindet ein paar Sekunden nach dem Loslassen
+  const [cur, setCur, releaseCur] = useFadingCursor<{ art: string; i: number }>();
   const [edit, setEdit] = useState<{ name: string; notes: string; rating: number | null; sport: string; cols: number[] } | null>(null);
   const [newCol, setNewCol] = useState('');
   const markers = useMemo(() => listMarkers(tourId), [tourId, version]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -297,6 +298,7 @@ export default function TourDetail() {
               bands={grades}
               cursor={cur?.art === 'hoehe' ? cur.i : null}
               onCursor={(i) => setCur({ art: 'hoehe', i })}
+              onRelease={releaseCur}
               label={(i) => `${meters(profile[i].ele)} · ${km(profile[i].d)}`}
             />
             <GradeLegend />
@@ -321,6 +323,7 @@ export default function TourDetail() {
               background={profile.map((p) => p.ele)}
               cursor={cur?.art === 'tempo' ? cur.i : null}
               onCursor={(i) => setCur({ art: 'tempo', i })}
+              onRelease={releaseCur}
               label={(i) => `${kmh(profile[i].speed)} · ${km(profile[i].d)}`}
             />
             <ValueGrid
@@ -466,7 +469,14 @@ export default function TourDetail() {
 
       <Modal visible={edit != null} transparent animationType="slide" onRequestClose={() => setEdit(null)}>
         <Pressable style={styles.backdrop} onPress={() => setEdit(null)} />
-        <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + 16 }]}>
+        {/* Tastatur schiebt das Fenster hoch, „Fertig“ über der Tastatur oder Wischen nach unten schließt sie */}
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ maxHeight: '92%' }}>
+        <ScrollView
+          style={[styles.sheet, { backgroundColor: c.surface, padding: 0, flexGrow: 0 }]}
+          contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 16 }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+        >
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={{ flex: 1, fontSize: 18, fontWeight: '700', color: c.text }}>Tour bearbeiten</Text>
             <Pressable hitSlop={8} onPress={() => setEdit(null)}>
@@ -478,6 +488,8 @@ export default function TourDetail() {
             <TextInput
               value={edit?.name ?? ''}
               onChangeText={(name) => setEdit((e) => (e ? { ...e, name } : e))}
+              returnKeyType="done"
+              inputAccessoryViewID={KEYBOARD_DONE_ID}
               style={[styles.input, { flex: 1, backgroundColor: c.surface2, color: c.text }]}
             />
             <Pressable
@@ -520,6 +532,7 @@ export default function TourDetail() {
               placeholder="+ Neue Sammlung"
               placeholderTextColor={c.muted}
               returnKeyType="done"
+              inputAccessoryViewID={KEYBOARD_DONE_ID}
               onSubmitEditing={() => {
                 const n = newCol.trim();
                 if (!n) return;
@@ -545,10 +558,13 @@ export default function TourDetail() {
             placeholder="Wie war die Tour?"
             placeholderTextColor={c.muted}
             multiline
+            inputAccessoryViewID={KEYBOARD_DONE_ID}
             style={[styles.input, { backgroundColor: c.surface2, color: c.text, minHeight: 90, textAlignVertical: 'top' }]}
           />
           <Button style={{ marginTop: 16 }} icon={Check} title="Speichern" onPress={save} />
-        </View>
+        </ScrollView>
+        </KeyboardAvoidingView>
+        <KeyboardDoneBar />
       </Modal>
       <Modal visible={photo != null} transparent animationType="fade" onRequestClose={() => setPhoto(null)}>
         <Pressable style={styles.photoBg} onPress={() => setPhoto(null)}>

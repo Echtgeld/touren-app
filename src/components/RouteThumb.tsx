@@ -1,7 +1,7 @@
 import { Image, View } from 'react-native';
 import Svg, { Circle, G, Polyline, Text as SvgText } from 'react-native-svg';
 
-import { project, thumbView, useMapThumb } from '@/lib/thumbs';
+import { project, THUMB_CROP, thumbView, useMapThumb } from '@/lib/thumbs';
 import { radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
@@ -35,12 +35,12 @@ export function RouteThumb({ line, size = 72, id }: { line: string | null; size?
   }
   return (
     <View style={{ width: size, height: size, borderRadius: radius.m, backgroundColor: c.accentSoft, overflow: 'hidden' }}>
-      {uri && <Image source={{ uri }} style={{ position: 'absolute', width: size, height: size }} />}
+      {uri && <Image source={{ uri }} style={{ position: 'absolute', top: -THUMB_CROP, width: size, height: size + 2 * THUMB_CROP }} />}
       <Svg width={size} height={size}>
         {path ? (
           <>
             {uri && <Polyline points={path} fill="none" stroke="#fff" strokeWidth={4.5} strokeLinejoin="round" strokeLinecap="round" />}
-            <Polyline points={path} fill="none" stroke={c.route} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+            <Polyline points={path} fill="none" stroke={c.track} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
           </>
         ) : null}
         {end && <Badge x={end[0]} y={end[1]} label="B" color="#E8642C" />}

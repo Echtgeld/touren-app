@@ -24,7 +24,6 @@ import { MAP_TYPES, useMapType } from '@/theme/map';
 
 const ANNOUNCE = ['Aus', 'Jeden km', 'Alle 5 km'] as const;
 const THEMES = ['Automatisch', 'Hell', 'Dunkel'] as const;
-const TOTALS = ['Alle Touren', 'Dieses Jahr'] as const;
 
 type Draft = { id: string | null; name: string; icon: string };
 
@@ -38,7 +37,6 @@ export default function SettingsScreen() {
   const [places, setPlaces] = useState(placeNamesEnabled());
   const [profileName, setProfileName] = useState(getSetting('profileName') ?? '');
   const [avatar, setAvatar] = useState(getSetting('profileAvatar') ?? AVATARS[0]);
-  const [totalsMode, setTotalsMode] = useState(getSetting('profileTotals') ?? 'gesamt');
   const [rs, setRs] = useState(getRecSettings());
   const moveSport = (i: number, dir: -1 | 1) => {
     const ids = sports.map((x) => x.id);
@@ -133,7 +131,7 @@ export default function SettingsScreen() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: barSpace + 24 }}>
+    <ScrollView style={{ backgroundColor: c.bg }} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: barSpace + 24 }}>
       <Section
         lead={<Avatar emoji={avatar} size={44} />}
         title={profileName || 'Mein Profil'}
@@ -178,16 +176,6 @@ export default function SettingsScreen() {
             } catch (e) {
               Alert.alert('Foto konnte nicht übernommen werden', String(e));
             }
-          }}
-        />
-        <Text style={[styles.label, { color: c.text }]}>Summen oben bei Touren</Text>
-        <Segmented
-          options={TOTALS}
-          value={totalsMode === 'jahr' ? 'Dieses Jahr' : 'Alle Touren'}
-          onChange={(v) => {
-            const m = v === 'Dieses Jahr' ? 'jahr' : 'gesamt';
-            setTotalsMode(m);
-            setSetting('profileTotals', m);
           }}
         />
       </Section>

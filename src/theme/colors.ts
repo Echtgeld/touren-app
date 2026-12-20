@@ -13,6 +13,8 @@ const light = {
   accentText: '#2D6B37',
   danger: '#D64545',
   route: '#E8642C',
+  /** Linie einer Tour auf Karten und in Vorschauen (blau wie bei Komoot, gleich wie beim Planen) */
+  track: '#2F6FDE',
   onAccent: '#FFFFFF',
 };
 
@@ -28,6 +30,7 @@ const dark: typeof light = {
   accentText: '#8FD49A',
   danger: '#FF6B6B',
   route: '#FF7A3D',
+  track: '#2F6FDE',
   onAccent: '#FFFFFF',
 };
 

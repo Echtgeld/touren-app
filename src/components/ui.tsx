@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { InputAccessoryView, Keyboard, Platform, Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { radius, shadow, useColors } from '@/theme/colors';
 
@@ -123,3 +123,24 @@ const styles = StyleSheet.create({
   tile: { flexGrow: 1, borderRadius: radius.card, borderWidth: 1, padding: 14, gap: 4 },
   tileNum: { fontWeight: '800', letterSpacing: -0.4 },
 });
+
+/** Kennung für die Leiste „Fertig“ über der Tastatur (inputAccessoryViewID an TextInput) */
+export const KEYBOARD_DONE_ID = 'tastatur-fertig';
+
+/**
+ * Leiste über der Tastatur mit „Fertig“, damit sich die Tastatur immer schließen lässt
+ * (auch bei mehrzeiligen Feldern wie der Notiz). Einmal je Seite bzw. Fenster einbauen.
+ */
+export function KeyboardDoneBar() {
+  const c = useColors();
+  if (Platform.OS !== 'ios') return null;
+  return (
+    <InputAccessoryView nativeID={KEYBOARD_DONE_ID}>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16, paddingVertical: 8, backgroundColor: c.surface2, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}>
+        <Pressable hitSlop={10} onPress={() => Keyboard.dismiss()}>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: c.accent }}>Fertig</Text>
+        </Pressable>
+      </View>
+    </InputAccessoryView>
+  );
+}

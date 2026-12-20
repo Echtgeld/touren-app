@@ -9,7 +9,12 @@ import { useEffect, useState } from 'react';
  */
 
 const TILE = 512; // MapLibre rechnet mit 512er Kacheln
-const VERSION = 'v1';
+const VERSION = 'v2';
+/**
+ * iOS schreibt den Kartenhinweis (z. B. „Bilder © Esri …“ beim Satellitenbild) unten ins Bild.
+ * Das Bild wird deshalb oben und unten um diesen Rand höher erzeugt und beim Anzeigen abgeschnitten.
+ */
+export const THUMB_CROP = 28;
 
 export type ThumbView = { cx: number; cy: number; zoom: number; size: number };
 
@@ -82,7 +87,7 @@ function request(key: string, v: ThumbView, style: string | object, cb: (uri: st
         zoom: v.zoom,
         mapStyle: style as string,
         width: v.size,
-        height: v.size,
+        height: v.size + 2 * THUMB_CROP,
         output: 'file',
         logo: false,
       });

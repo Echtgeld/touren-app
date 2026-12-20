@@ -7,7 +7,7 @@ export function RouteLayer({ shape }: { shape: GeoJSON.Feature }) {
   return (
     <GeoJSONSource id="route" data={shape}>
       <Layer id="route-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8 }} />
-      <Layer id="route-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.route, 'line-width': 5 }} />
+      <Layer id="route-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 5 }} />
     </GeoJSONSource>
   );
 }

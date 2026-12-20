@@ -53,7 +53,8 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
 }
 
 const BAR_HEIGHT = 64;
-const bottomGap = (inset: number) => Math.max(inset - 6, 8);
+// etwas tiefer, näher am unteren Rand (Home-Balken bleibt frei)
+const bottomGap = (inset: number) => Math.max(inset - 14, 6);
 
 /** Platz, den die schwebende Leiste unten belegt (für Abstände und Knöpfe darüber) */
 export function useTabBarSpace() {

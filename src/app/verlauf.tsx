@@ -1,19 +1,19 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ZoomOut } from 'lucide-react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Expand, ZoomOut } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LocateButton, MapTypeButton } from '@/components/MapTypeButton';
+import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { GradeLegend } from '@/components/GradeLegend';
-import { ProfileChart } from '@/components/ProfileChart';
+import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { ValueGrid } from '@/components/ui';
 import { getPoints, getTour, speedKindOf } from '@/lib/db';
 import { clock, duration, km, kmh, meters, kmExact } from '@/lib/format';
-import { bounds, buildProfile, gradeColors, gradeAt, toLineString } from '@/lib/geo';
+import { bounds, buildProfile, climbOf, gradeColors, gradeAt, toLineString } from '@/lib/geo';
 import { PROFILE_KINDS } from '@/lib/profiles';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
@@ -34,7 +34,8 @@ export default function ProfileView() {
   const profile = useMemo(() => buildProfile(points, speedKindOf(tour?.sport)), [points, tour?.sport]);
   const grades = useMemo(() => gradeColors(profile), [profile]);
   const [kindIdx, setKindIdx] = useState(Math.max(0, PROFILE_KINDS.findIndex((k) => k.id === params.art)));
-  const [cursor, setCursor] = useState<number | null>(params.i != null ? Number(params.i) : null);
+  // Cursor verschwindet ein paar Sekunden nach dem Loslassen
+  const [cursor, setCursor, releaseCursor] = useFadingCursor<number>(params.i != null ? Number(params.i) : null);
   const [pick, setPick] = useState(false);
   // Gezoomter Bereich im Diagramm (Meter von–bis), wird auf der Karte farbig markiert
   const [range, setRange] = useState<[number, number] | null>(null);
@@ -103,7 +104,7 @@ export default function ProfileView() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {appActive && (
-      <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: insets.top + 122, right: 19 }}>
+      <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: insets.top + 178, right: 19 }}>
         {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: insets.top + 70, bottom: 360, left: 40, right: 40 } }} />}
         <RouteLayer shape={shape} />
         {rangeShape && (
@@ -121,13 +122,23 @@ export default function ProfileView() {
       </Map>
       )}
 
-      <Pressable onPress={() => router.back()} style={[styles.round, { top: insets.top + 8, left: 16, backgroundColor: c.surface }, shadow]}>
-        <ArrowLeft size={22} color={c.text} />
-      </Pressable>
+      {/* Wischen vom Rand zurück ausschalten, sonst bewegt sich beim Ziehen im Diagramm die ganze Seite */}
+      <Stack.Screen options={{ gestureEnabled: false }} />
+      <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} style={{ position: 'absolute', top: insets.top + 8, left: 16 }} />
       <MapTypeButton scope="verlauf" style={{ position: 'absolute', top: insets.top + 8, right: 16 }} />
-      <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={{ position: 'absolute', top: insets.top + 64, right: 16 }} />
+      <MapRoundButton
+        icon={Expand}
+        label="Ganze Tour zeigen"
+        onPress={() => {
+          setRange(null);
+          if (bbox) cameraRef.current?.fitBounds(bbox, { padding: PADDING, duration: 500 });
+        }}
+        style={{ position: 'absolute', top: insets.top + 64, right: 16 }}
+      />
+      <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={{ position: 'absolute', top: insets.top + 120, right: 16 }} />
 
-      <View style={[styles.panel, { backgroundColor: c.surface, paddingBottom: insets.bottom + 12 }, shadow]}>
+      {/* schwebendes Fenster wie bei Komoot */}
+      <View style={[styles.panel, { backgroundColor: c.surface, bottom: insets.bottom + 8 }, shadow]}>
         <View style={styles.head}>
           <Pressable onPress={() => setPick(true)} style={[styles.select, { backgroundColor: c.surface2 }]}>
             <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>{kind.label}</Text>
@@ -157,6 +168,7 @@ export default function ProfileView() {
           bands={kind.id === 'hoehe' ? grades : undefined}
           cursor={cursor}
           onCursor={setCursor}
+          onRelease={releaseCursor}
           xRange={range}
           onZoom={setRange}
           onZoomEnd={fitRange}
@@ -202,18 +214,10 @@ export default function ProfileView() {
 /** Farbe des gezoomten Bereichs auf der Karte */
 const ZOOM_COLOR = '#7048E8';
 
-/** Auf- und Abstieg im gezoomten Bereich (grob, ab 3 m Änderung) */
+/** Auf- und Abstieg im gezoomten Bereich */
 function rangeClimb(pts: { ele: number | null }[]) {
-  let up = 0;
-  let down = 0;
-  let ref: number | null = null;
-  for (const q of pts) {
-    if (q.ele == null) continue;
-    if (ref == null) ref = q.ele;
-    else if (q.ele - ref >= 3) { up += q.ele - ref; ref = q.ele; }
-    else if (ref - q.ele >= 3) { down += ref - q.ele; ref = q.ele; }
-  }
-  return up || down ? `, ↗ ${Math.round(up)} m ↘ ${Math.round(down)} m` : '';
+  const { up, down } = climbOf(pts);
+  return up || down ? `, ↗ ${up} m ↘ ${down} m` : '';
 }
 
 function fmtGrade(g: number | null) {
@@ -221,8 +225,7 @@ function fmtGrade(g: number | null) {
 }
 
 const styles = StyleSheet.create({
-  round: { position: 'absolute', width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  panel: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, padding: 16, gap: 14 },
+  panel: { position: 'absolute', left: 12, right: 12, borderRadius: radius.l, padding: 14, gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   select: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill },
   reset: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill },
