@@ -7,10 +7,10 @@ import type { Sport } from '@/lib/db';
 import { iconFor } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
 
-type Props = { sports: Sport[]; value: string | null; onChange: (id: string) => void; compact?: boolean; small?: boolean };
+type Props = { sports: Sport[]; value: string | null; onChange: (id: string) => void; compact?: boolean; small?: boolean; /** kleiner Knopf nur mit Symbol (z. B. im Bereich des Höhenprofils) */ chip?: boolean };
 
 /** Auswahlfeld wie ein Dropdown: zeigt die gewählte Sportart, Tippen öffnet die Liste. */
-export function SportPicker({ sports, value, onChange, compact, small }: Props) {
+export function SportPicker({ sports, value, onChange, compact, small, chip }: Props) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
@@ -19,6 +19,12 @@ export function SportPicker({ sports, value, onChange, compact, small }: Props) 
 
   return (
     <>
+      {chip ? (
+        <Pressable accessibilityLabel={`Sportart: ${current?.name ?? ''}`} hitSlop={6} style={[styles.chip, { backgroundColor: c.surface2 }]} onPress={() => setOpen(true)}>
+          <Icon size={18} color={c.accent} />
+          <ChevronDown size={14} color={c.muted} />
+        </Pressable>
+      ) : (
       <Pressable style={[styles.field, { backgroundColor: c.surface2 }, compact && { paddingVertical: 14, borderRadius: 14 }, small && { paddingVertical: 6, paddingHorizontal: 10, gap: 8, borderRadius: radius.m }]} onPress={() => setOpen(true)}>
         <Icon size={small ? 18 : 22} color={c.accent} />
         <View style={{ flex: 1 }}>
@@ -27,6 +33,7 @@ export function SportPicker({ sports, value, onChange, compact, small }: Props) 
         </View>
         <ChevronDown size={small ? 18 : 22} color={c.muted} />
       </Pressable>
+      )}
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)} />
@@ -62,6 +69,7 @@ export function SportPicker({ sports, value, onChange, compact, small }: Props) 
 }
 
 const styles = StyleSheet.create({
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6, paddingHorizontal: 8, borderRadius: radius.pill },
   field: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.m, paddingVertical: 10, paddingHorizontal: 14 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, paddingHorizontal: 16, paddingTop: 8 },

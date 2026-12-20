@@ -125,7 +125,7 @@ export default function PlanEditor() {
   straightRef.current = straightKeys;
   const [follow, setFollow] = useState(existing ? existing.routed === 1 : getDefault('planFollow') !== 'aus');
   // Getippte Stelle: erst eine Markierung, Wegpunkt wird sie erst mit „Hinzufügen“
-  const [pin, setPin] = useState<{ p: LngLat; at: number | null; title: string; follow: boolean; away: number | null } | null>(null);
+  const [pin, setPin] = useState<{ p: LngLat; at: number | null; title: string; follow: boolean; away: number | null; me?: LngLat | null } | null>(null);
   const [pinMode, setPinMode] = useState<'ende' | 'zwischen'>(() => (getSetting('planPinMode') === 'zwischen' ? 'zwischen' : 'ende'));
   const [recent, setRecent] = useState<Place[]>(recentPlaces);
   const [route, setRoute] = useState<RouteResult | null>(null);
@@ -148,7 +148,8 @@ export default function PlanEditor() {
   const [, setHist] = useState(0);
   const [menu, setMenu] = useState(false);
   const [listOpen, setListOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(getSetting('planProfileOpen') !== '0');
+  // Höhenprofil und Details: beim Planen zugeklappt (spart Platz), bei gespeicherten Planungen und nach dem Speichern offen
+  const [profileOpen, setProfileOpen] = useState(!!existing);
   // Höhe des Höhenprofils: zuletzt eingestellte Höhe bleibt, sonst 72
   const chartH = Number(getSetting('planChartH')) || 72;
   const [showMine, setShowMine] = useState(getSetting('planShowMine') === '1');
@@ -255,19 +256,22 @@ export default function PlanEditor() {
 
   /** Markierung an der getippten Stelle zeigen (noch kein Wegpunkt) */
   function openPin(p: LngLat, at: number | null, title?: string) {
-    setPin({ p, at, title: title ?? (points.length === 0 ? 'Start' : points.length === 1 ? 'Ziel' : 'Wegpunkt'), follow, away: null });
-    // Entfernung vom Standort, wie bei Komoot
+    setPin({ p, at, title: title ?? (points.length <= 1 ? 'Ziel' : 'Wegpunkt'), follow, away: null });
+    // Entfernung vom Standort, wie bei Komoot; der Standort dient beim ersten Punkt als Start
     currentPosition().then((me) => {
-      if (me) setPin((x) => (x && x.p === p ? { ...x, away: flatDist(me, p) } : x));
+      if (me) setPin((x) => (x && x.p === p ? { ...x, away: flatDist(me, p), me } : x));
     });
   }
 
   /** Markierung als Wegpunkt übernehmen: ans Ende oder als Zwischenstopp */
-  function addPin() {
+  function addPin(asStart = false) {
     if (!pin) return;
-    const { p, at } = pin;
+    const { p, at, me } = pin;
     const straightNew = !pin.follow;
-    if (points.length < 2 || pinMode === 'ende') {
+    if (points.length === 0 && !asStart && me && flatDist(me, p) > 30) {
+      // Erster Punkt: wie bei Komoot ist der Standort der Start, der Punkt das Ziel – der Weg erscheint sofort
+      change(() => [me, p], straightNew);
+    } else if (points.length < 2 || pinMode === 'ende') {
       // Rundtour: „Ans Ende“ heißt vor das Ziel (das auf dem Start liegt)
       change((list) => (loop ? [...list.slice(0, -1), p, list[list.length - 1]] : [...list, p]), straightNew);
     } else {
@@ -669,6 +673,7 @@ export default function PlanEditor() {
       setPlanId(nid);
       setName(n);
       setDirty(false);
+      setProfileOpen(true);
       then?.(nid);
     };
     const askName = (title: string, preset: string) =>
@@ -1014,7 +1019,7 @@ export default function PlanEditor() {
           )}
           {points.length === 0 && !searchOpen && !target && !pin && (
             <>
-              <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Tippe auf die Karte, um Start und Ziel zu setzen</Text>
+              <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Tippe auf die Karte, um das Ziel zu setzen. Start ist dein Standort</Text>
               <Pressable onPress={startHere} style={[styles.hintRow, { backgroundColor: c.accent, alignSelf: 'flex-start' }, shadow]}>
                 <LocateFixed size={18} color={c.onAccent} />
                 <Text style={{ fontSize: 14, fontWeight: '700', color: c.onAccent }}>Mein Standort als Start</Text>
@@ -1058,16 +1063,21 @@ export default function PlanEditor() {
               </View>
             )}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              {points.length === 0 && pin.me && (
+                <Pressable onPress={() => addPin(true)} style={[styles.hintRow, { backgroundColor: c.surface2 }]}>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }}>Als Start</Text>
+                </Pressable>
+              )}
               {points.length > 0 && (
                 <>
                   <Switch value={pin.follow} onValueChange={(v) => setPin((x) => (x ? { ...x, follow: v } : x))} trackColor={{ true: c.accent, false: c.line }} />
                   <Text style={{ flex: 1, fontSize: 14, color: c.text }} numberOfLines={2}>{pin.follow ? 'Wegen folgen' : 'Gerade Linie'}</Text>
                 </>
               )}
-              <Pressable onPress={addPin} style={[styles.hintRow, { backgroundColor: c.accent, marginLeft: points.length > 0 ? 0 : 'auto' }]}>
+              <Pressable onPress={() => addPin()} style={[styles.hintRow, { backgroundColor: c.accent, marginLeft: points.length > 0 ? 0 : 'auto' }]}>
                 <Plus size={18} color={c.onAccent} />
                 <Text style={{ fontSize: 15, fontWeight: '700', color: c.onAccent }}>
-                  {points.length === 0 ? 'Als Start setzen' : points.length === 1 ? 'Als Ziel setzen' : 'Zur Tour hinzufügen'}
+                  {points.length === 0 ? (pin.me ? 'Als Ziel ab Standort' : 'Als Start setzen') : points.length === 1 ? 'Als Ziel setzen' : 'Zur Tour hinzufügen'}
                 </Text>
               </Pressable>
             </View>
@@ -1081,21 +1091,18 @@ export default function PlanEditor() {
       </View>
 
       <View style={[styles.panel, { backgroundColor: c.surface, paddingBottom: insets.bottom + 8 }, shadow]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <SportPicker sports={sports} value={sport} onChange={(s) => { setSport(s); setDirty(true); }} small />
+        {!route && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <SportPicker sports={sports} value={sport} onChange={(s) => { setSport(s); setDirty(true); }} chip />
+            <Text style={{ flex: 1, fontSize: 14, color: c.muted }} numberOfLines={1}>{sports.find((x) => x.id === sport)?.name ?? ''}</Text>
           </View>
-          <View style={{ flexDirection: 'row', gap: 2 }}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Pressable key={n} hitSlop={4} onPress={() => rate(n)} accessibilityLabel={`${n} Sterne`}>
-                <Star size={19} color="#F08C00" fill={rating != null && n <= rating ? '#F08C00' : 'transparent'} />
-              </Pressable>
-            ))}
-          </View>
-        </View>
+        )}
         {error && <Text style={{ fontSize: 12, color: c.danger }}>{error}</Text>}
         {route && (
-          <Pressable onPress={() => setProfileOpen((v) => { setSetting('planProfileOpen', v ? '0' : '1'); return !v; })} style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {/* Sportart als kleiner Knopf direkt bei den Werten */}
+            <SportPicker sports={sports} value={sport} onChange={(s) => { setSport(s); setDirty(true); }} chip />
+          <Pressable onPress={() => setProfileOpen((v) => !v)} accessibilityLabel={profileOpen ? 'Höhenprofil zuklappen' : 'Höhenprofil und Details zeigen'} style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
               <ValueGrid
                 small
@@ -1110,6 +1117,7 @@ export default function PlanEditor() {
             </View>
             {profileOpen ? <ChevronDown size={20} color={c.muted} /> : <ChevronUp size={20} color={c.muted} />}
           </Pressable>
+          </View>
         )}
         {profileOpen && profile.filter((p) => p.y != null).length > 1 && (
           <>
@@ -1118,6 +1126,16 @@ export default function PlanEditor() {
           </>
         )}
         {profileOpen && ways && <WayBar ways={ways} />}
+        {profileOpen && route && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            <Text style={{ flex: 1, fontSize: 13, color: c.muted }}>Bewertung</Text>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <Pressable key={n} hitSlop={4} onPress={() => rate(n)} accessibilityLabel={`${n} Sterne`}>
+                <Star size={19} color="#F08C00" fill={rating != null && n <= rating ? '#F08C00' : 'transparent'} />
+              </Pressable>
+            ))}
+          </View>
+        )}
         {profileOpen && route && (
           // Weitere Details wie bei Komoot (aufgeklappt): höchster und tiefster Punkt, Ø-Tempo
           <ValueGrid
