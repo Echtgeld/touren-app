@@ -174,3 +174,12 @@ Code: `src/lib/sameRoute.ts` (Einteilung), `src/lib/routeCompare.ts` (Abweichung
 - **Vorbild** ist die Fahrt, deren Weg die anderen am ehesten folgen, nicht die neueste. Sonst wäre nach einem Umweg der übliche Weg die Abweichung.
 - **Anderer Weg** auf der Karte: mehr als 30 m neben dem Vorbild und mindestens 100 m lang. Kürzeres ist meist GPS-Schwankung.
 - **Vorsprung:** 400 Stellen der älteren Fahrt werden der nächstgelegenen Stelle der neueren zugeordnet, nur vorwärts und nahe der erwarteten Distanz. Verglichen wird die Bewegungszeit, am Ende steht deshalb genau der Unterschied der Bewegungszeiten.
+
+## Gipfel in deiner Nähe
+
+Code: `src/app/gipfelkarte.tsx`, `src/lib/peakMap.ts`.
+
+- **Fehlt** ist jeder benannte Gipfel der eingebauten Liste, den noch keine Tour erreicht hat (näher als 50 m, alle Sportarten und Jahre).
+- **Ausdünnen:** Unter Zoomstufe 13 steht je Feld von etwa 46 Bildschirmpunkten nur der höchste Gipfel. Die Felder hängen an der Erde, damit beim Verschieben keine Gipfel verschwinden. Die Zahlen und die Liste zählen trotzdem alle im Ausschnitt.
+- **Liste:** höchstens 60 Gipfel. Distanz ist Luftlinie vom Standort, ohne Standort von der Kartenmitte.
+- **Tour dorthin:** Planen öffnet sich mit dem Gipfel als Ziel (`ziel=lon,lat`). Ohne Standort oder mit „Anderer Start“ fragt das Fenster zuerst nach dem Start.

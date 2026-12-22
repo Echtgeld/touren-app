@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowDownUp, CloudUpload, Plus, Signpost } from 'lucide-react-native';
+import { ArrowDownUp, CloudUpload, Mountain, Plus, Signpost } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -56,6 +56,7 @@ export default function PlansScreen() {
       ListHeaderComponent={
         <View style={{ gap: 12, marginBottom: 4 }}>
           <Button icon={Plus} title="Neue Tour planen" onPress={() => router.push('/plan/neu')} />
+          <Button icon={Mountain} title="Gipfel in deiner Nähe" variant="secondary" onPress={() => router.push('/gipfelkarte')} />
           <ChipRow count={2}>
             <Chip label="Sortieren" icon={<ArrowDownUp size={15} color={c.text} />} onPress={() => setSheet('sort')} />
             <Chip wide label="GPX importieren" icon={<CloudUpload size={15} color={c.text} />} onPress={() => setSheet('import')} />

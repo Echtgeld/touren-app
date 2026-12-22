@@ -97,6 +97,13 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • „Verschiedene Gipfel“ zählt jeden Gipfel einmal, „Gipfelbesuche gesamt“ jeden Besuch
 • Enthalten sind Deutschland, Österreich, die Schweiz und Südtirol, auch ohne Internet
 
+*Gipfel in deiner Nähe*
+• Planen → „Gipfel in deiner Nähe“, auch über Statistik → Gipfel
+• Weißer Kreis mit orangem Rand: Der Gipfel fehlt dir noch. Brauner Kreis mit Berg: schon erreicht. Oben wählst du, welche zu sehen sind
+• Weit herausgezoomt erscheinen nur die höchsten Gipfel. Näher heranzoomen zeigt alle
+• „Als Liste zeigen“: Gipfel im Ausschnitt nach Distanz oder Höhe. Verschiebst du die Karte, ändert sich auch die Liste
+• Gipfel antippen, dann „Tour hierher planen“: Die App sucht den Weg von deinem Standort. Mit „Anderer Start“ beginnt die Tour woanders, z. B. an einem Parkplatz
+
 *Namen per Sprache*
 • Beim Namen auf das Mikrofon tippen und sprechen
 • Befehle: „fertig“, „löschen“, „zurück“, „abbrechen“ und „heute“ (setzt das Datum ein). Die Wörter kannst du in den Einstellungen ändern

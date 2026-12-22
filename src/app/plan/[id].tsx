@@ -1,5 +1,4 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, OfflineManager, UserLocation } from '@maplibre/maplibre-react-native';
-import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, ArrowLeftRight, ChevronDown, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, TrendingUp, Undo2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -30,6 +29,7 @@ import { SwipeSheet } from '@/components/SwipeSheet';
 import { NameDialog } from '@/components/NameDialog';
 import { getDefault } from '@/lib/defaults';
 import { IS_WEB, NO_LOCATION, usePcLayout } from '@/lib/platform';
+import { currentPosition, startCenter } from '@/lib/position';
 import { useAppActive } from '@/lib/useAppActive';
 
 const FALLBACK: LngLat = [10.3, 47.55];
@@ -121,24 +121,6 @@ function recentPlaces(): Place[] {
   }
 }
 
-/** Aktueller Standort: zuerst der zuletzt bekannte, sonst kurz neu bestimmen (höchstens 5 s) */
-async function currentPosition(): Promise<LngLat | null> {
-  try {
-    let perm = await Location.getForegroundPermissionsAsync();
-    if (!perm.granted && perm.canAskAgain) perm = await Location.requestForegroundPermissionsAsync();
-    if (!perm.granted) return null;
-    const last = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000 });
-    if (last) return [last.coords.longitude, last.coords.latitude];
-    const now = await Promise.race([
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-      new Promise<null>((r) => setTimeout(() => r(null), 5000)),
-    ]);
-    return now ? [now.coords.longitude, now.coords.latitude] : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Tour planen: Punkte auf die Karte tippen, die App sucht den Weg dazwischen */
 export default function PlanEditor() {
   const pc = usePcLayout();
@@ -150,7 +132,7 @@ export default function PlanEditor() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { mapStyle } = useMapType('planen');
-  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
+  const { id, from, ziel, zielName } = useLocalSearchParams<{ id: string; from?: string; ziel?: string; zielName?: string }>();
   // aus dem Aufzeichnen-Bildschirm geöffnet („Route anpassen“): Speichern führt zurück
   const fromRecording = from === 'aufzeichnen';
   const existing = useMemo(() => (id && id !== 'neu' ? getPlan(Number(id)) : null), [id]);
@@ -174,6 +156,11 @@ export default function PlanEditor() {
   // me: Standort, undefined = wird noch bestimmt, null = nicht verfügbar. show: Weg dorthin ganz zeigen (nach einer Suche)
   const [pin, setPin] = useState<Pin | null>(null);
   const [pinMode, setPinMode] = useState<PinMode>('ende');
+  // Vorgegebenes Ziel, z. B. aus „Gipfel in deiner Nähe“ (ziel=lon,lat). Der Start ist der Standort oder wird danach gewählt.
+  const [goal, setGoal] = useState<{ p: LngLat; title: string } | null>(() => {
+    const [lon, lat] = (ziel ?? '').split(',').map(Number);
+    return id === 'neu' && lon && lat ? { p: [lon, lat], title: zielName || 'Ziel' } : null;
+  });
   // Weg zur roten Markierung, schon bevor sie Teil der Tour ist
   const [preview, setPreview] = useState<(RouteResult & { failed: boolean }) | null>(null);
   // Zuletzt bestimmter Standort, damit die Markierung nicht jedes Mal darauf wartet
@@ -221,16 +208,32 @@ export default function PlanEditor() {
   // Startansicht: vorhandene Planung, sonst aktueller Standort, sonst Start der letzten Tour
   useEffect(() => {
     if (existing) return;
-    (async () => {
-      // Am PC nicht auf die Standortfrage des Browsers warten
-      const me = locateMe();
-      const pos = await (IS_WEB ? Promise.race([me, new Promise<null>((r) => setTimeout(() => r(null), 2500))]) : me);
-      if (pos) return setCenter(pos);
-      const t = listTours()[0];
-      const first = t?.line ? (JSON.parse(t.line)[0] as LngLat) : null;
-      setCenter(first ?? FALLBACK);
-    })();
+    if (goal) {
+      setCenter(goal.p);
+      openPin(goal.p, null, goal.title, true);
+      return;
+    }
+    startCenter(locateMe()).then(setCenter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing]);
+
+  // Ziel vorgegeben, aber noch kein Start: Das Fenster unten fragt danach
+  const needStart = !!goal && !pin && points.length === 0;
+  useEffect(() => {
+    if (goal && pin?.p === goal.p && pin.me === null && points.length === 0) setPin(null);
+  }, [goal, pin, points.length]);
+
+  // Nach der Wahl des Starts den ganzen Weg zeigen, sobald er gefunden ist
+  const fitNext = useRef(false);
+
+  /** Start zum vorgegebenen Ziel setzen und beides zeigen */
+  function setStart(p: LngLat) {
+    if (!goal) return;
+    change(() => [p, goal.p]);
+    fitNext.current = true;
+    const box = boxOf([p, goal.p]);
+    if (box) cameraRef.current?.fitBounds(fitBox(box, mapSize, fit), { padding: fit, duration: 700 });
+  }
 
   const sp = getSport(sport);
   const kind = brouterProfile(sp?.icon, sp?.name);
@@ -252,10 +255,12 @@ export default function PlanEditor() {
   /** Suchtreffer gewählt: Karte dorthin und gleich die rote Markierung setzen */
   function pick(p: Place) {
     setSearchOpen(false);
-    openPin([p.lon, p.lat], null, p.name, true);
+    if (needStart) setStart([p.lon, p.lat]);
+    else openPin([p.lon, p.lat], null, p.name, true);
     const next = [p, ...recent.filter((x) => x.key !== p.key)].slice(0, 6);
     setRecent(next);
     setSetting('planRecentPlaces', JSON.stringify(next));
+    if (needStart) return;
     if (p.bbox && (p.bbox[2] - p.bbox[0] > 0.01 || p.bbox[3] - p.bbox[1] > 0.01)) {
       cameraRef.current?.fitBounds(fitBox(p.bbox, mapSize, fit), { padding: fit, duration: 800 });
     } else {
@@ -276,6 +281,7 @@ export default function PlanEditor() {
   }
 
   function closePin() {
+    setGoal(null);
     setPin(null);
     setPreview(null);
   }
@@ -321,6 +327,7 @@ export default function PlanEditor() {
   async function startHere() {
     const pos = await locateMe();
     if (!pos) return Alert.alert('Standort nicht verfügbar', NO_LOCATION);
+    if (needStart) return setStart(pos);
     change((list) => [pos, ...list]);
     if (points.length === 0) cameraRef.current?.flyTo({ center: pos, zoom: Math.max(view?.zoom ?? 14, 14), duration: 600 });
   }
@@ -363,6 +370,9 @@ export default function PlanEditor() {
         const r = await mixedRoute(points, straight, kind.profile, kind.kind, ctrl.signal);
         setRoute(r);
         setError(r.failed ? NO_WAY : null);
+        const box = fitNext.current && boxOf(r.line);
+        if (box) cameraRef.current?.fitBounds(fitBox(box, mapSize, fit), { padding: fit, duration: 700 });
+        fitNext.current = false;
       } catch (e) {
         if (ctrl.signal.aborted) return;
         setRoute(straightRoute(points, kind.kind));
@@ -503,7 +513,9 @@ export default function PlanEditor() {
       }
       // Noch kein Wegpunkt: erst eine Markierung, dann „Ans Ende“ oder „Zwischenstopp“ (wie bei Komoot).
       // Auf der Linie getippt: Zwischenstopp genau dort.
+      if (needStart) return setStart(p);
       const at = insertIndex(raw, mpp * 22);
+      setGoal(null);
       openPin(p, at);
     }, 250);
   }
@@ -807,7 +819,9 @@ export default function PlanEditor() {
   // Teile des unteren Fensters (am PC der Seitenleiste)
   const intro = (
     <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '600', color: c.text }}>
-      {points.length === 0
+      {needStart
+        ? `Wo beginnt die Tour zu „${goal.title}“? Tippe auf die Karte oder suche einen Ort.`
+        : points.length === 0
         ? 'Tippe auf die Karte oder suche nach einem Ort, um mit der Planung zu beginnen.'
         : 'Tippe auf die Karte oder suche nach einem Ort, um das Ziel zu setzen.'}
     </Text>
@@ -965,6 +979,11 @@ export default function PlanEditor() {
               <MapPin size={36} color="#E03131" fill="#E03131" strokeWidth={1.5} />
             </MapMarker>
           )}
+          {needStart && (
+            <MapMarker id="ziel" lngLat={goal.p} anchor="bottom">
+              <MapPin size={36} color="#E03131" fill="#E03131" strokeWidth={1.5} />
+            </MapMarker>
+          )}
           {points.map((p, i) =>
             loop && i === points.length - 1 ? null : (
             <MapMarker key={`${i}-${p[0]}-${p[1]}`} id={`wp${i}`} lngLat={p} onPress={() => pointMenu(i)}>
@@ -1042,8 +1061,8 @@ export default function PlanEditor() {
             )}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               {points.length === 0 && !pinIsStart && (
-                <Pressable onPress={() => addPin(true)} style={[styles.hintRow, { backgroundColor: c.surface2 }]}>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }}>Als Start</Text>
+                <Pressable onPress={() => (goal ? (setPin(null), setPreview(null)) : addPin(true))} style={[styles.hintRow, { backgroundColor: c.surface2 }]}>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }}>{goal ? 'Anderer Start' : 'Als Start'}</Text>
                 </Pressable>
               )}
               {points.length > 0 && (
