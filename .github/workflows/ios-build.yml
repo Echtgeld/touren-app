@@ -12,7 +12,12 @@ concurrency:
 
 jobs:
   build-ios:
-    runs-on: macos-15
+    # GitHub hat oft keinen Mac-Rechner frei. Deshalb auf drei Rechnertypen gleichzeitig anfragen, einer genügt.
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -81,7 +86,7 @@ jobs:
 
       - uses: actions/upload-artifact@v5
         with:
-          name: Summit-iPhone-App
+          name: Summit-iPhone-App-${{ matrix.mac }}
           path: Summit.ipa
           retention-days: 30
 
@@ -89,6 +94,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v5
         with:
-          name: xcodebuild-log
+          name: xcodebuild-log-${{ matrix.mac }}
           path: xcodebuild.log
           retention-days: 7
