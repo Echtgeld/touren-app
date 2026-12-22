@@ -27,7 +27,7 @@ Object.assign(Appearance, {
 /* ---------- Hinweisfenster ---------- */
 
 const VARS: Record<Scheme, string> = {
-  light: '--flaeche:#fff;--flaeche2:#f1efe8;--text:#1b1a16;--linie:#e5e2d9;--rot:#d64545;--akzent:#6a7114;--auf-akzent:#fff',
+  light: '--flaeche:#fff;--flaeche2:#e9e6dc;--text:#1b1a16;--linie:#e5e2d9;--rot:#d64545;--akzent:#6a7114;--auf-akzent:#fff',
   dark: '--flaeche:#32312f;--flaeche2:#454442;--text:#eeede9;--linie:#4a4947;--rot:#ff8a75;--akzent:#c1c054;--auf-akzent:#1b1a16',
 };
 

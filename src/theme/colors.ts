@@ -5,7 +5,7 @@ import { useColorScheme } from 'react-native';
 const light = {
   bg: '#F4F2EC',
   surface: '#FFFFFF',
-  surface2: '#F1EFE8',
+  surface2: '#E9E6DC',
   text: '#1B1A16',
   muted: '#6D6A63',
   line: '#E5E2D9',
