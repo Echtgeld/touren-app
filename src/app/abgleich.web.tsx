@@ -44,6 +44,7 @@ export default function SyncScreen() {
           <Text style={[styles.text, { color: c.text }]}>1. PC und iPhone müssen im selben WLAN sein.</Text>
           <Text style={[styles.text, { color: c.text }]}>2. Öffne am iPhone Einstellungen → Mit PC abgleichen.</Text>
           <Text style={[styles.text, { color: c.text }]}>3. Gib hier die Adresse und den Code vom iPhone ein.</Text>
+          <Text style={{ fontSize: 13, color: c.muted, lineHeight: 19 }}>Fragt der Browser, ob die Seite auf Geräte im lokalen Netzwerk zugreifen darf, erlaube es.</Text>
         </Card>
         <Card style={{ gap: 12 }}>
           <View style={{ gap: 6 }}>

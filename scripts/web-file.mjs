@@ -18,7 +18,8 @@ function script(src) {
   if (src.includes('/_expo/')) {
     for (const [name, data] of assets) js = js.split(name).join(data);
     // Adresse der Seite über den Ersatz aus index.html lesen (siehe dort)
-    js = js.replace(/\bwindow\.location\b/g, 'window.summitLocation').replace(/\bwindow\?\.location\b/g, 'window.summitLocation');
+    js = js.replace(/\bwindow\.location\b/g, 'window.summitLocation').replace(/\bwindow\?\.location\b/g, 'window.summitLocation')
+      .replace(/\{\s*location(?::([\w$]+))?\s*\}\s*=\s*window\b/g, (_, name) => `{summitLocation:${name ?? 'location'}}=window`);
   }
   return safe(js);
 }

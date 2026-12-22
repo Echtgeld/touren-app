@@ -1,0 +1,22 @@
+# Summit am PC
+
+Die Seite ist dieselbe App, übersetzt mit react-native-web. Es gibt keinen zweiten Code für die Seiten.
+
+## Aufbau
+
+- `metro.config.js` ersetzt im Web die iPhone-Module durch gleichnamige Module in `src/web/shims` (Karte: MapLibre GL JS, Datenbank: sql.js, Dateien, Teilen, Bild einer Ansicht).
+- Dateien mit der Endung `.web.ts(x)` gelten nur am PC.
+- Die Datenbank liegt im Speicher und wird im Browser (IndexedDB) gesichert. Wer die Browserdaten löscht, löscht auch die Touren am PC. Es darf nur ein Fenster offen sein.
+- `src/components/AppShell.web.tsx`: Seitenleiste (PC-Ansicht) oder Handy-Rahmen.
+- `scripts/web-file.mjs` packt den Bau in eine Datei. Auf `file://` darf eine Seite ihre Adresse nicht ändern, deshalb liest der Router sie aus `window.summitLocation` (siehe `public/index.html`). Nach einem Update von expo-router prüfen, ob „Zurück“ im Browser noch geht.
+
+## Nur am iPhone
+
+Aufzeichnen, Nachfahren, Offline-Karten, Fotos, Spracheingabe. „Teilen“ lädt am PC eine Datei herunter.
+
+## Abgleich über WLAN
+
+- Das iPhone öffnet auf der Seite „Mit PC abgleichen“ einen kleinen Server (Port 8765, `src/lib/syncServer.ts`). Er läuft nur, solange die Seite offen ist, und nicht während einer Aufzeichnung.
+- Der PC meldet sich mit einem sechsstelligen Code an. Nach 10 falschen Versuchen gibt es einen neuen Code. Die Übertragung im WLAN ist nicht verschlüsselt.
+- Jede Tour, Planung, Sammlung und Sportart hat eine feste Kennung (`uid`) und eine Änderungszeit (`changed_at`), Gelöschtes steht in `deleted`. Übertragen wird nur, was sich geändert hat (`src/lib/syncDb.ts`).
+- Bei doppelten Änderungen gewinnt die neuere. Dafür müssen die Uhren beider Geräte stimmen.
