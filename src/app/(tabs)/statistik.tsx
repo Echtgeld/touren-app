@@ -433,8 +433,8 @@ export default function StatsScreen() {
             {!routes
               ? 'Touren werden verglichen …'
               : routes.length === 0
-                ? 'Noch keine Strecke mehrfach gefahren. Sobald du eine Strecke zum zweiten Mal fährst, erscheint sie hier.'
-                : 'Mehrfach gefahren, aus allen Jahren. Antippen zeigt Entwicklung, Karte und Vergleich.'}
+                ? 'Noch keine Strecke mehrfach gemacht. Beim zweiten Mal erscheint sie hier.'
+                : 'Strecken, die du mindestens zweimal gemacht hast, aus allen Jahren. Antippen zeigt Entwicklung, Karte und Vergleich.'}
           </Text>
           {routes?.slice(0, 3).map((g, i) => <RouteRow key={g.base.id} group={g} first={i === 0} />)}
           {routes != null && routes.length > 3 && (

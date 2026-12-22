@@ -66,6 +66,11 @@ export function deviations(track: Track, ref: Track): { lines: Coord[][]; length
   return { lines, length };
 }
 
+/** Beide Fahrten nehmen denselben Weg, auch wenn der von der üblichen Strecke abweicht */
+export function sameWay(a: Track, b: Track) {
+  return deviations(a, b).length === 0 && deviations(b, a).length === 0;
+}
+
 /** Eine Stelle der Strecke bei beiden Fahrten. x = Distanz der ersten Fahrt. */
 export type Sample = {
   x: number;
@@ -77,11 +82,14 @@ export type Sample = {
 };
 
 const SAMPLES = 400;
+/** Weiter auseinander (m) fahren beide auf verschiedenen Wegen, dort gibt es keine gemeinsame Stelle */
+const APART = 20;
 
 /**
  * Beide Fahrten Stelle für Stelle zuordnen. Gesucht wird jeweils die Stelle von b, die am nächsten
- * liegt, aber nur vorwärts und in der Nähe der erwarteten Distanz. So stimmt der Vergleich auch nach einem
- * Umweg wieder, und bei Wegen, die hin und zurück gleich sind, wird die Richtung nicht verwechselt.
+ * liegt, aber nur vorwärts und in der Nähe der erwarteten Distanz. So wird bei Wegen, die hin und zurück
+ * gleich sind, die Richtung nicht verwechselt. Auf verschiedenen Wegen wird zwischen Trennung und
+ * Wiedersehen gleichmäßig verteilt, sonst spränge der Zeitabstand am Ende eines Umwegs.
  */
 export function align(a: ProfilePoint[], b: ProfilePoint[]): Sample[] {
   if (a.length < 2 || b.length < 2) return [];
@@ -91,43 +99,59 @@ export function align(a: ProfilePoint[], b: ProfilePoint[]): Sample[] {
   const lb = b[b.length - 1].d;
   if (la <= 0 || lb <= 0) return [];
   const window = Math.max(300, 0.12 * lb);
-  const out: Sample[] = [];
+  // 1. Zu jeder Stelle von a die Distanz auf b suchen
+  const match: { d: number; off: number }[] = [];
+  const xs = Array.from({ length: SAMPLES + 1 }, (_, k) => (la * k) / SAMPLES);
   let i = 0;
-  let j = 0; // Linienstück von b
-  let at = 0; // Distanz von b
   let lo = 0;
-  for (let k = 0; k <= SAMPLES; k++) {
-    const x = (la * k) / SAMPLES;
+  for (const [k, x] of xs.entries()) {
+    if (k === 0 || k === SAMPLES) {
+      match.push({ d: k ? lb : 0, off: 0 });
+      continue;
+    }
     while (i < a.length - 2 && a[i + 1].d < x) i++;
     const f = part(a[i].d, a[i + 1].d, x);
-    const ta = a[i].mt + (a[i + 1].mt - a[i].mt) * f;
-    const nearest = f < 0.5 ? a[i] : a[i + 1];
-    if (k === SAMPLES) {
-      out.push({ x, a: nearest, b: b[b.length - 1], ta, tb: b[b.length - 1].mt });
-      break;
-    }
     const px = pa.xy[2 * i] + (pa.xy[2 * i + 2] - pa.xy[2 * i]) * f;
     const py = pa.xy[2 * i + 1] + (pa.xy[2 * i + 3] - pa.xy[2 * i + 1]) * f;
-    const expected = k ? at + lb / SAMPLES : 0;
-    if (k) {
-      while (lo < b.length - 2 && b[lo + 1].d < at) lo++;
-      let best = Infinity;
-      let bestAt = at;
-      for (let s = lo; s < b.length - 1 && b[s].d <= expected + window; s++) {
-        const [dx, dy] = [pb.xy[2 * s + 2] - pb.xy[2 * s], pb.xy[2 * s + 3] - pb.xy[2 * s + 1]];
-        const len = dx * dx + dy * dy;
-        const g = len > 0 ? Math.max(0, Math.min(1, ((px - pb.xy[2 * s]) * dx + (py - pb.xy[2 * s + 1]) * dy) / len)) : 0;
-        const d = Math.max(at, b[s].d + (b[s + 1].d - b[s].d) * g);
-        const off = Math.hypot(px - pb.xy[2 * s] - dx * g, py - pb.xy[2 * s + 1] - dy * g) * pb.scale;
-        const cost = off + 0.05 * Math.abs(d - expected);
-        if (cost < best) [best, bestAt, j] = [cost, d, s];
-      }
-      at = bestAt;
+    const at = match[k - 1].d;
+    const expected = at + lb / SAMPLES;
+    while (lo < b.length - 2 && b[lo + 1].d < at) lo++;
+    let best = Infinity;
+    let hit = { d: at, off: Infinity };
+    for (let s = lo; s < b.length - 1 && b[s].d <= expected + window; s++) {
+      const [dx, dy] = [pb.xy[2 * s + 2] - pb.xy[2 * s], pb.xy[2 * s + 3] - pb.xy[2 * s + 1]];
+      const len = dx * dx + dy * dy;
+      const g = len > 0 ? Math.max(0, Math.min(1, ((px - pb.xy[2 * s]) * dx + (py - pb.xy[2 * s + 1]) * dy) / len)) : 0;
+      const d = Math.max(at, b[s].d + (b[s + 1].d - b[s].d) * g);
+      const off = Math.hypot(px - pb.xy[2 * s] - dx * g, py - pb.xy[2 * s + 1] - dy * g) * pb.scale;
+      const cost = off + 0.05 * Math.abs(d - expected);
+      if (cost < best) [best, hit] = [cost, { d, off }];
     }
-    const g = part(b[j].d, b[j + 1].d, at);
-    out.push({ x, a: nearest, b: g < 0.5 ? b[j] : b[j + 1], ta, tb: b[j].mt + (b[j + 1].mt - b[j].mt) * g });
+    match.push(hit);
   }
-  return out;
+
+  // 2. Getrennte Wege gleichmäßig verteilen
+  for (let k = 1, from = 0; k <= SAMPLES; k++) {
+    if (match[k].off > APART) continue;
+    for (let m = from + 1; m < k; m++) match[m].d = match[from].d + ((match[k].d - match[from].d) * (m - from)) / (k - from);
+    from = k;
+  }
+
+  // 3. Zeiten und Werte an den Stellen ablesen
+  const reader = (pts: ProfilePoint[]) => {
+    let n = 0;
+    return (d: number) => {
+      while (n < pts.length - 2 && pts[n + 1].d < d) n++;
+      const f = part(pts[n].d, pts[n + 1].d, d);
+      return { p: f < 0.5 ? pts[n] : pts[n + 1], t: pts[n].mt + (pts[n + 1].mt - pts[n].mt) * f };
+    };
+  };
+  const [readA, readB] = [reader(a), reader(b)];
+  return xs.map((x, k) => {
+    const [ra, rb] = [readA(x), readB(match[k].d)];
+    // am Ende die volle Bewegungszeit, auch wenn nach dem letzten Meter noch Punkte kommen
+    return k === SAMPLES ? { x, a: ra.p, b: rb.p, ta: a[a.length - 1].mt, tb: b[b.length - 1].mt } : { x, a: ra.p, b: rb.p, ta: ra.t, tb: rb.t };
+  });
 }
 
 function part(from: number, to: number, x: number) {

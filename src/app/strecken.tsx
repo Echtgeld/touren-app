@@ -31,7 +31,7 @@ export default function RoutesScreen() {
             </Text>
           ) : null
         }
-        ListEmptyComponent={<Text style={{ fontSize: 15, color: c.muted, paddingVertical: 10 }}>{groups ? 'Noch keine Strecke mehrfach gefahren.' : 'Touren werden verglichen …'}</Text>}
+        ListEmptyComponent={<Text style={{ fontSize: 15, color: c.muted, paddingVertical: 10 }}>{groups ? 'Noch keine Strecke mehrfach gemacht.' : 'Touren werden verglichen …'}</Text>}
         renderItem={({ item, index }) => <RouteRow group={item} first={index === 0} />}
       />
     </>

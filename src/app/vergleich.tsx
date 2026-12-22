@@ -206,6 +206,6 @@ function Gain({ label, where, value }: { label: string; where: string; value: st
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38 },
-  label: { flex: 1.1, fontSize: 13 },
-  cell: { flex: 1.2, fontSize: 14, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  label: { flex: 1.25, fontSize: 13 },
+  cell: { flex: 1.15, fontSize: 14, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

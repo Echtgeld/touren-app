@@ -12,17 +12,17 @@ import { Button, Card, SectionTitle, Segmented, ValueGrid } from '@/components/u
 import { getSport, listTours, type Tour } from '@/lib/db';
 import { dateLong, duration, km, kmh, time, timeDiff } from '@/lib/format';
 import { usePcLayout } from '@/lib/platform';
-import { deviations, loadTrack } from '@/lib/routeCompare';
+import { deviations, loadTrack, sameWay } from '@/lib/routeCompare';
 import { fastest, routeName, routeOf } from '@/lib/sameRoute';
 import { FLOAT_GAP, shadow, useColors } from '@/theme/colors';
 
 const METRICS = ['Zeit', 'Ø-Tempo'] as const;
 /** Farben abweichender Wege, auch bei Farbsehschwäche untereinander und vom Blau der Strecke zu unterscheiden */
 const OFF_COLORS = ['#E8642C', '#8A1C7C', '#12A594'];
-/** Fahrten mit abweichendem Weg, für die keine eigene Farbe übrig ist */
+/** Andere Wege, für die keine eigene Farbe übrig ist */
 const OFF_REST = '#5F6368';
 
-type Shape = { lines: number[][][]; off: number[][][]; length: number };
+type Shape = { lines: number[][][]; off: number[][][]; length: number; /** 0 = üblicher Weg, sonst Nummer des anderen Wegs. Gleiche Umwege haben dieselbe Nummer */ way: number };
 
 /** Eine Strecke mit allen Fahrten: Karte mit allen Spuren, Entwicklung und Auswahl für den Vergleich */
 export default function RouteScreen() {
@@ -49,11 +49,17 @@ export default function RouteScreen() {
       if (!alive) return;
       const ref = loadTrack(group.base);
       const out = new Map<number, Shape>();
+      const ways: ReturnType<typeof loadTrack>[] = [];
       let shownAt = Date.now();
       for (const t of group.runs) {
         const track = loadTrack(t);
         const d = t.id === group.base.id ? { lines: [], length: 0 } : deviations(track, ref);
-        out.set(t.id, { lines: track.lines, off: d.lines, length: d.length });
+        let way = 0;
+        if (d.length > 0) {
+          way = ways.findIndex((w) => sameWay(w, track)) + 1;
+          if (!way) way = ways.push(track);
+        }
+        out.set(t.id, { lines: track.lines, off: d.lines, length: d.length, way });
         if (Date.now() - shownAt > 400) {
           setShapes(new Map(out));
           shownAt = Date.now();
@@ -68,11 +74,13 @@ export default function RouteScreen() {
     };
   }, [group]);
 
-  // Farbe je Fahrt: Blau auf der üblichen Strecke, eine eigene nur bei abweichendem Weg
+  // Farbe je Weg: Blau ist der übliche, jeder andere Weg hat seine eigene
   const colors = useMemo(() => {
     const m = new Map<number, string>();
-    let k = 0;
-    for (const t of group?.runs ?? []) m.set(t.id, shapes.get(t.id)?.length ? (OFF_COLORS[k++] ?? OFF_REST) : c.track);
+    for (const t of group?.runs ?? []) {
+      const way = shapes.get(t.id)?.way ?? 0;
+      m.set(t.id, way ? (OFF_COLORS[way - 1] ?? OFF_REST) : c.track);
+    }
     return m;
   }, [group, shapes, c.track]);
   const offCount = [...shapes.values()].filter((s) => s.length > 0).length;
@@ -112,6 +120,9 @@ export default function RouteScreen() {
   const bestIdx = byAge.reduce((a, t, i) => (a < 0 || (isTime ? valueOf(t) < valueOf(byAge[a]) : valueOf(t) > valueOf(byAge[a])) ? i : a), -1);
   const shortDate = (t: number) => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
   const places = [...new Set(runs.map((t) => t.place).filter(Boolean))];
+  // Uhrzeit nur, wenn es am selben Tag mehrere Fahrten gab, sonst wird die Zeile zu lang
+  const days = runs.map((t) => new Date(t.started_at).toDateString());
+  const twice = new Set(days.filter((d, i) => days.indexOf(d) !== i));
   const pickedRuns = runs.filter((t) => picked.includes(t.id));
 
   return (
@@ -136,7 +147,7 @@ export default function RouteScreen() {
                     ? 'Wege werden verglichen …'
                     : offCount === 0
                       ? 'Alle Fahrten folgen demselben Weg (blau).'
-                      : `Blau: gemeinsamer Weg. Farbig: Stücke, auf denen ${offCount === 1 ? 'eine Fahrt' : `${offCount} Fahrten`} anders verlief${offCount === 1 ? '' : 'en'}.`}
+                      : `Blau: üblicher Weg. Farbig: Hier ${offCount === 1 ? 'verlief eine Fahrt' : `verliefen ${offCount} Fahrten`} anders.`}
                 </Text>
               )}
             </View>
@@ -157,7 +168,7 @@ export default function RouteScreen() {
                     { label: 'Bestzeit', value: duration(best.moving_time) },
                     { label: 'Durchschnitt', value: duration(timed.reduce((a, t) => a + t.moving_time, 0) / timed.length) },
                     { label: 'Zuletzt', value: duration(timed[0].moving_time) },
-                    { label: 'Zuletzt gegenüber der ersten', value: timeDiff(timed[0].moving_time - byAge[0].moving_time) },
+                    { label: 'Seit der ersten Fahrt', value: timeDiff(timed[0].moving_time - byAge[0].moving_time) },
                   ]}
                 />
               </Card>
@@ -181,9 +192,9 @@ export default function RouteScreen() {
                       <CheckBox on={on} />
                       <View style={{ width: 6, height: 34, borderRadius: 3, backgroundColor: colors.get(t.id) }} />
                       <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={{ fontSize: 15, fontWeight: on ? '700' : '500', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{dateLong(t.started_at)} · {time(t.started_at)}</Text>
+                        <Text style={{ fontSize: 15, fontWeight: on ? '700' : '500', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{dateLong(t.started_at)}{twice.has(new Date(t.started_at).toDateString()) ? ` · ${time(t.started_at)}` : ''}</Text>
                         <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
-                          {kmh(t.avg_speed)} · {off > 0 ? `${km(off)} anderer Weg` : km(t.distance)}
+                          {kmh(t.avg_speed)} · {off > 0 ? `${km(off)} anders` : km(t.distance)}
                         </Text>
                       </View>
                       <View style={{ alignItems: 'flex-end', gap: 2 }}>
