@@ -1,0 +1,99 @@
+import { Check, X } from 'lucide-react-native';
+import type { ReactNode } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { radius, useColors } from '@/theme/colors';
+
+/**
+ * Fenster, das von unten hereinfährt. Alle Auswahl- und Eingabefenster der App nutzen es,
+ * damit Überschrift, Schriftgrößen und Schließen (X oben rechts oder neben das Fenster tippen) überall gleich sind.
+ */
+export function BottomSheet({ visible, title, onClose, children, footer, extra }: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** bleibt unter dem scrollbaren Inhalt stehen, z. B. Knöpfe */
+  footer?: ReactNode;
+  /** außerhalb des Fensters, z. B. die Leiste „Fertig“ über der Tastatur */
+  extra?: ReactNode;
+}) {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Fenster schließen" />
+      {/* Die Tastatur schiebt das Fenster hoch */}
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.wrap}>
+        <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + 12 }]}>
+          <View style={[styles.handle, { backgroundColor: c.line }]} />
+          <View style={styles.head}>
+            <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>{title}</Text>
+            <Pressable hitSlop={12} onPress={onClose} accessibilityRole="button" accessibilityLabel="Schließen">
+              <X size={24} color={c.text} />
+            </Pressable>
+          </View>
+          <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+            {children}
+          </ScrollView>
+          {footer}
+        </View>
+      </KeyboardAvoidingView>
+      {extra}
+    </Modal>
+  );
+}
+
+/** Zeile in einem Auswahlfenster: Symbol, Text und rechts ein Haken oder ein eigenes Element */
+export function SheetRow({ icon, label, selected, right, onPress }: {
+  icon?: ReactNode; label: string; selected?: boolean; right?: ReactNode; onPress?: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable style={[styles.row, { borderBottomColor: c.line }]} onPress={onPress} disabled={!onPress}>
+      {icon}
+      <Text style={{ flex: 1, fontSize: 17, color: c.text, fontWeight: selected ? '700' : '400' }}>{label}</Text>
+      {right ?? (selected && <Check size={22} color={c.accent} />)}
+    </Pressable>
+  );
+}
+
+/** Kästchen rechts in einer Zeile, wenn mehrere Einträge gewählt werden können */
+export function CheckBox({ on }: { on: boolean }) {
+  const c = useColors();
+  return (
+    <View style={[styles.box, { borderColor: on ? c.accent : c.line, backgroundColor: on ? c.accentSoft : 'transparent' }]}>
+      {on && <Check size={16} color={c.accentText} strokeWidth={3} />}
+    </View>
+  );
+}
+
+/** Knopfreihe unter der Liste (footer) */
+export function SheetFooter({ children }: { children: ReactNode }) {
+  return <View style={styles.foot}>{children}</View>;
+}
+
+export function SheetButton({ title, primary, disabled, onPress }: { title: string; primary?: boolean; disabled?: boolean; onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable style={[styles.btn, { backgroundColor: primary ? c.accent : c.surface2, opacity: disabled ? 0.4 : 1 }]} onPress={onPress} disabled={disabled} accessibilityRole="button">
+      <Text style={[styles.btnText, { color: primary ? c.onAccent : c.text }]} numberOfLines={2}>{title}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
+  wrap: { maxHeight: '88%' },
+  sheet: { flexShrink: 1, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, paddingHorizontal: 20, paddingTop: 8 },
+  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginBottom: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
+  title: { flex: 1, fontSize: 22, fontWeight: '800' },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 50, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  box: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  foot: { flexDirection: 'row', gap: 10, paddingTop: 12 },
+  btn: { flex: 1, minHeight: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  btnText: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
+});

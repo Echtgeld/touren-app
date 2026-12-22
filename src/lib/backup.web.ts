@@ -21,6 +21,12 @@ export function daysSinceBackup(): number | null {
   return v ? Math.floor((Date.now() - v) / 86_400_000) : null;
 }
 
+/** Seite neu laden, damit wiederhergestellte Einstellungen überall gelten */
+export async function restartApp() {
+  await saveNow();
+  window.location.reload();
+}
+
 /**
  * Sicherung vom iPhone laden. Ist hier noch nichts gespeichert, wird sie ganz übernommen
  * (mit Sammlungen und Einstellungen), sonst fragt die Seite nach.

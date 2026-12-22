@@ -1,18 +1,20 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ArrowDownRight, ArrowUpRight, Expand, MoveHorizontal, Scissors, Timer, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
-import { Alert, type GestureResponderEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, type GestureResponderEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { ProfileChart } from '@/components/ProfileChart';
+import { TrimFlag } from '@/components/TrimFlag';
 import { getPoints, getTour, speedKindOf, trimTour } from '@/lib/db';
 import { clock, kmExact, meters, time } from '@/lib/format';
 import { bounds, buildProfile, climbOf } from '@/lib/geo';
+import { fitBox } from '@/lib/mapFit';
 import { useAppActive } from '@/lib/useAppActive';
-import { radius, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, floatPanel, MAP_BUTTON, mapShadow, radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
 /** Abstände des Diagramms (wie in ProfileChart), damit Regler und Kurve übereinander liegen */
@@ -40,7 +42,10 @@ export default function TrimScreen() {
   const [to, setTo] = useState(Math.max(0, profile.length - 1));
   const [w, setW] = useState(0);
   const dragging = useRef<'from' | 'to' | null>(null);
-  const PADDING = { top: insets.top + 80, bottom: 380, left: 50, right: 70 };
+  const win = useWindowDimensions();
+  // Höhe des schwebenden Fensters, bis zur ersten Messung ungefähr
+  const [panelH, setPanelH] = useState(260);
+  const PADDING = { top: insets.top + 110, bottom: FLOAT_GAP + panelH + 24, left: 60, right: 80 };
 
   const lines = useMemo(() => {
     const coords = (a: number, b: number) => profile.slice(a, b + 1).map((p) => [p.lon, p.lat]);
@@ -85,7 +90,7 @@ export default function TrimScreen() {
   }
 
   function showAll() {
-    if (bbox) cameraRef.current?.fitBounds(bbox, { padding: PADDING, duration: 500 });
+    if (bbox) cameraRef.current?.fitBounds(fitBox(bbox, win, PADDING), { padding: PADDING, duration: 500 });
   }
 
   function onSave() {
@@ -113,8 +118,18 @@ export default function TrimScreen() {
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
       {appActive && (
-        <AppMap style={StyleSheet.absoluteFill} mapStyle={mapStyle} controlsTop={insets.top + 186} controlsRight={19}>
-          {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: PADDING }} />}
+        <AppMap
+          style={StyleSheet.absoluteFill}
+          mapStyle={mapStyle}
+          cameraRef={cameraRef}
+          controlsTop={insets.top + 8 + MAP_BUTTON + 8}
+          controlsBottom={FLOAT_GAP + panelH + 8}
+          controls={[
+            <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={showAll} />,
+            <MapTypeButton key="typ" scope="tour" />,
+          ]}
+        >
+          {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: fitBox(bbox, win, PADDING), padding: PADDING }} />}
           <GeoJSONSource id="cutA" data={lines.cutA}>
             <Layer id="cutA-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': CUT_COLOR, 'line-width': 4 }} />
           </GeoJSONSource>
@@ -126,34 +141,36 @@ export default function TrimScreen() {
             <Layer id="keep-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 5 }} />
           </GeoJSONSource>
           <GeoJSONSource id="trim-ends" data={ends}>
-            <Layer id="trim-ends-dot" type="circle" paint={{ 'circle-radius': 8, 'circle-color': c.track, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 }} />
+            <Layer id="trim-ends-dot" type="circle" paint={{ 'circle-radius': 6, 'circle-color': c.track, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 }} />
           </GeoJSONSource>
+          {/* Die Fahnen zeigen voneinander weg, damit sie sich nicht verdecken */}
+          <TrimFlag id="fahne-anfang" lngLat={[a.lon, a.lat]} side={a.lon <= b.lon ? 'links' : 'rechts'} />
+          <TrimFlag id="fahne-ende" lngLat={[b.lon, b.lat]} side={a.lon <= b.lon ? 'rechts' : 'links'} />
         </AppMap>
       )}
 
       {/* oben: Bestätigen und Schließen */}
-      <View style={[styles.top, { top: insets.top + 8 }]}>
-        <Pressable onPress={onSave} disabled={!changed} style={[styles.confirm, { backgroundColor: c.accent, opacity: changed ? 1 : 0.55 }, shadow]}>
-          <Scissors size={20} color={c.onAccent} />
-          <Text style={{ fontSize: 17, fontWeight: '700', color: c.onAccent }}>Zuschneiden bestätigen</Text>
+      <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
+        {/* Blau wie die Linie, die übrig bleibt: Grün geht auf Satellitenbildern unter */}
+        <Pressable onPress={onSave} disabled={!changed} style={[styles.confirm, changed ? { backgroundColor: c.track, borderColor: '#FFFFFF' } : { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, mapShadow]}>
+          <Scissors size={18} color={changed ? '#FFFFFF' : c.muted} />
+          <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: '700', color: changed ? '#FFFFFF' : c.muted }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
+            Zuschneiden bestätigen
+          </Text>
         </Pressable>
-        <MapRoundButton icon={X} label="Abbrechen" onPress={() => router.back()} />
       </View>
-
-      {/* rechts: ganze Tour zeigen, Kartentyp */}
-      <MapRoundButton icon={Expand} label="Ganze Tour zeigen" onPress={showAll} style={{ position: 'absolute', top: insets.top + 72, right: 16 }} />
-      <MapTypeButton scope="tour" style={{ position: 'absolute', top: insets.top + 128, right: 16 }} />
+      <MapRoundButton icon={X} label="Abbrechen" onPress={() => router.back()} style={{ position: 'absolute', top: insets.top + 8, right: FLOAT_GAP }} />
 
       {/* schwebendes Fenster */}
-      <View style={[styles.panel, { backgroundColor: c.surface, bottom: insets.bottom + 8 }, shadow]}>
+      <View style={[styles.panel, { backgroundColor: c.surface }, shadow]} onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))}>
         <View style={styles.stats}>
           <Stat icon={MoveHorizontal} value={kmExact(b.d - a.d)} />
           <Stat icon={Timer} value={clock((b.t - a.t) / 1000)} />
           <Stat icon={ArrowUpRight} value={meters(climb.up)} />
           <Stat icon={ArrowDownRight} value={meters(climb.down)} />
         </View>
-        <Text style={{ fontSize: 13, color: c.muted, textAlign: 'center' }}>
-          {time(a.t)} – {time(b.t)} Uhr · Griffe ziehen, um Anfang und Ende festzulegen
+        <Text style={{ fontSize: 13, color: c.muted, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
+          {time(a.t)} – {time(b.t)} Uhr · zum Kürzen die Griffe ziehen
         </Text>
 
         <View
@@ -216,9 +233,10 @@ function Handle({ x, color }: { x: number; color: string }) {
 }
 
 const styles = StyleSheet.create({
-  top: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  confirm: { flex: 1, height: 50, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  panel: { position: 'absolute', left: 12, right: 12, borderRadius: radius.l, padding: 14, gap: 8 },
+  // seitlich gleich viel Platz wie für den X-Knopf, damit der Knopf in der Bildschirmmitte steht
+  top: { position: 'absolute', left: FLOAT_GAP + MAP_BUTTON + 8, right: FLOAT_GAP + MAP_BUTTON + 8, alignItems: 'center' },
+  confirm: { maxWidth: '100%', height: MAP_BUTTON, borderRadius: radius.pill, borderWidth: 1.5, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  panel: { ...floatPanel, padding: 14, gap: 8 },
   stats: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   track: { position: 'absolute', height: 4, borderRadius: 2 },
   handle: { position: 'absolute', width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#ffffff' },

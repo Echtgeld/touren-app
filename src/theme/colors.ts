@@ -45,7 +45,19 @@ export function useColors(): Colors {
   return useColorScheme() === 'dark' ? dark : light;
 }
 
+export const useDark = () => useColorScheme() === 'dark';
+
 export const radius = { s: 9, m: 12, card: 16, l: 22, pill: 999 };
+
+/** Abstand aller schwebenden Fenster und Knöpfe zum Bildschirmrand, seitlich und unten gleich */
+export const FLOAT_GAP = 12;
+/** Durchmesser der runden Knöpfe auf Karten */
+export const MAP_BUTTON = 40;
+/** Schwebendes Fenster am unteren Bildschirmrand, unten runder, passend zu den Ecken des iPhones */
+export const floatPanel = {
+  position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, bottom: FLOAT_GAP,
+  borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, borderBottomLeftRadius: 34, borderBottomRightRadius: 34,
+} as const;
 
 export const shadow = {
   shadowColor: '#101828',
@@ -55,8 +67,6 @@ export const shadow = {
   elevation: 2,
 };
 
-/** Farben je Sportart, gedeckte Töne wie bei Komoot (Diagramm, Kalender, „Nach Sportart“) */
-export const SPORT_PALETTE = ['#F1D48A', '#C8C66B', '#9E9C3C', '#A99BE3', '#6E9BF0', '#E585AA', '#7FC8B6', '#E8A26A'];
 /** Schatten der Kartenknöpfe, kräftiger als bei Karten, damit sie sich von der Karte abheben */
 export const mapShadow = {
   shadowColor: '#000000',
@@ -66,4 +76,27 @@ export const mapShadow = {
   elevation: 5,
 };
 
-export const sportColor = (i: number) => SPORT_PALETTE[i % SPORT_PALETTE.length];
+/** Farben je Sportart (nach Symbol) wie in der Statistik von Komoot, aus einem Screenshot abgelesen */
+const KOMOOT_SPORT: Record<string, string> = {
+  mtb: '#F2D586',
+  hike: '#BFC265',
+  alpine: '#9D9D3D',
+  run: '#A69DE5',
+  road: '#779BF4',
+  bike: '#E07F9F',
+};
+/** für weitere Sportarten, wenn es bei Komoot keine Farbe gibt oder sie schon vergeben ist */
+const MORE_SPORT = ['#7FC8B6', '#E8A26A', '#7DB7DE', '#C99A7A', '#D58AD0', '#8FBF7F'];
+
+/** Farbe je Sportart für Diagramm, Kalender und „Nach Sportart“, jede Farbe möglichst nur einmal */
+export function sportColors(sports: { id: string; icon: string }[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  const used = new Set<string>();
+  let k = 0;
+  for (const s of sports) {
+    const own = KOMOOT_SPORT[s.icon];
+    out[s.id] = own && !used.has(own) ? own : MORE_SPORT[k++ % MORE_SPORT.length];
+    used.add(out[s.id]);
+  }
+  return out;
+}

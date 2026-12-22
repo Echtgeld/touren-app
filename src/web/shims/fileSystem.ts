@@ -98,6 +98,27 @@ export class Directory {
     this.path = join(parts);
   }
   create(_options?: object) {}
+  /** Ordnerauswahl des Browsers. Dateien aus Unterordnern bleiben weg, wie am iPhone. */
+  static pickDirectoryAsync(): Promise<Directory> {
+    return new Promise((resolve, reject) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.webkitdirectory = true;
+      input.style.display = 'none';
+      document.body.appendChild(input);
+      input.onchange = () => {
+        input.remove();
+        const dir = new Directory(`temp/${++count}`);
+        for (const f of Array.from(input.files ?? [])) if (f.webkitRelativePath.split('/').length === 2) put(join([dir, f.name]), f);
+        resolve(dir);
+      };
+      input.addEventListener('cancel', () => {
+        input.remove();
+        reject(new Error('cancelled'));
+      });
+      input.click();
+    });
+  }
   list(): (File | Directory)[] {
     return [...files.keys()].filter((p) => p.startsWith(`${this.path}/`)).map((p) => new File(p));
   }

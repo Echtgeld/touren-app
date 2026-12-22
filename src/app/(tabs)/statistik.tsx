@@ -1,21 +1,22 @@
 import * as Sharing from 'expo-sharing';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Mountain, Share2, Target, Trophy } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight, Mountain, Share2, Target, Trophy } from 'lucide-react-native';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { Card, SectionTitle } from '@/components/ui';
+import { Chip, ChipRow } from '@/components/Chip';
 import { OptionSheet } from '@/components/OptionSheet';
-import { defaultsVersion, getDefault } from '@/lib/defaults';
+import { ALL_SPORTS, sportOptions } from '@/components/SportSymbol';
+import { defaultsVersion, getDefault, STATS_METRICS } from '@/lib/defaults';
 import { Section } from '@/components/Section';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { type Bar, BarChart } from '@/components/BarChart';
 import { getSetting, setSetting, listPeakVisits, listSports, listTours, type PeakVisitRow, type Sport, type Tour } from '@/lib/db';
 import { PAGE } from '@/lib/platform';
 import { summarizePeaks } from '@/lib/peakStats';
-import { iconFor } from '@/lib/sports';
-import { radius, sportColor } from '@/theme/colors';
+import { radius, sportColors } from '@/theme/colors';
 import { dateLong, duration, km, kmh, meters } from '@/lib/format';
 import { useColors } from '@/theme/colors';
 
@@ -24,8 +25,7 @@ type Period = (typeof PERIODS)[number];
 const PERIOD_LABEL: Record<Period, string> = { Alle: 'Alle Touren', Jahr: 'Jahr', Monat: 'Monat', Woche: 'Woche', Tag: 'Tag' };
 const CHART_MODES = ['Wochen', 'Monate', 'Jahre'] as const;
 type ChartMode = (typeof CHART_MODES)[number];
-const METRICS = ['Zeit', 'Distanz', 'Aufstieg', 'Gipfel'] as const;
-type Metric = (typeof METRICS)[number];
+type Metric = (typeof STATS_METRICS)[number]['id'];
 type Range = { from: number; to: number; label: string; prev: string };
 
 const DAY = 86_400_000;
@@ -106,8 +106,9 @@ function records(tours: Tour[]): Record_[] {
   if (climb && climb.ascent > 0) out.push({ label: 'Größter Aufstieg', tour: climb, value: meters(climb.ascent) });
   const high = best((t) => t.max_ele ?? -Infinity);
   if (high?.max_ele != null) out.push({ label: 'Höchster Punkt', tour: high, value: meters(high.max_ele) });
+  // erst ab 1 km, sonst gewinnt ein kurzes Stück
   const fast = best((t) => t.avg_speed, tours.filter((t) => t.distance >= 1000));
-  if (fast) out.push({ label: 'Höchstes Ø-Tempo (ab 1 km)', tour: fast, value: kmh(fast.avg_speed) });
+  if (fast) out.push({ label: 'Höchstes Ø-Tempo', tour: fast, value: kmh(fast.avg_speed) });
   return out;
 }
 
@@ -118,7 +119,7 @@ function startSport() {
 }
 
 const asPeriod = (v: string): Period => ((PERIODS as readonly string[]).includes(v) ? (v as Period) : 'Jahr');
-const asMetric = (v: string): Metric => ((METRICS as readonly string[]).includes(v) ? (v as Metric) : 'Zeit');
+const asMetric = (v: string): Metric => (STATS_METRICS.find((m) => m.id === v)?.id ?? 'Zeit');
 const asMode = (v: string): ChartMode => ((CHART_MODES as readonly string[]).includes(v) ? (v as ChartMode) : 'Monate');
 
 export default function StatsScreen() {
@@ -177,8 +178,7 @@ export default function StatsScreen() {
   const periodVisits = useMemo(() => visits.filter((v) => inRange(v.started_at, range)), [visits, range]);
 
   const colorOf = useMemo(() => {
-    const m: Record<string, string> = {};
-    sports.forEach((sp, i) => (m[sp.id] = sportColor(i)));
+    const m = sportColors(sports);
     return (id: string) => m[id] ?? '#9A9A9A';
   }, [sports]);
   const sportName = (id: string) => sports.find((sp) => sp.id === id)?.name ?? 'Tour';
@@ -209,7 +209,7 @@ export default function StatsScreen() {
       if (metric === 'Gipfel') {
         for (const v of visits) if (inRange(v.started_at, b)) per[v.sport] = (per[v.sport] ?? 0) + 1;
       } else {
-        const f = metric === 'Zeit' ? (t: Tour) => t.moving_time / 3600 : metric === 'Distanz' ? (t: Tour) => t.distance / 1000 : (t: Tour) => t.ascent;
+        const f = metric === 'Touren' ? () => 1 : metric === 'Zeit' ? (t: Tour) => t.moving_time / 3600 : metric === 'Distanz' ? (t: Tour) => t.distance / 1000 : (t: Tour) => t.ascent;
         for (const t of tours) if (inRange(t.started_at, b)) per[t.sport] = (per[t.sport] ?? 0) + f(t);
       }
       // gleiche Reihenfolge wie die Sportarten, damit die Farben im Stapel immer gleich liegen
@@ -335,12 +335,10 @@ export default function StatsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: barSpace + 24 }, PAGE]}>
-      <View style={{ gap: 8 }}>
-        <View style={styles.dropRow}>
-          <Drop label={filterLabel} active={filter !== 'alle'} onPress={() => setSheet('sport')} grow />
-          <Drop label={PERIOD_LABEL[period]} onPress={() => setSheet('period')} />
-        </View>
-      </View>
+      <ChipRow count={2}>
+        <Chip wide label={filterLabel} active={filter !== 'alle'} onPress={() => setSheet('sport')} />
+        <Chip label={PERIOD_LABEL[period]} onPress={() => setSheet('period')} />
+      </ChipRow>
 
       <View ref={shotRef} collapsable={false} style={{ gap: 14, backgroundColor: c.bg, paddingVertical: shooting ? 12 : 0, paddingHorizontal: shooting ? 4 : 0 }}>
       {shooting && (
@@ -386,10 +384,10 @@ export default function StatsScreen() {
       </View>
 
       <Card style={{ gap: 10 }}>
-        <View style={styles.dropRow}>
-          <Drop label={metric} small onPress={() => setSheet('metric')} />
-          <Drop label={chartMode} small onPress={() => setSheet('mode')} />
-        </View>
+        <ChipRow count={2}>
+          <Chip label={chartMode} onPress={() => setSheet('mode')} />
+          <Chip label={metric} onPress={() => setSheet('metric')} />
+        </ChipRow>
         <BarChart bars={bars} unit="" axis={false} valueLabel={barLabel} selected={sel} onSelect={setSel} />
         {chartSports.length > 1 && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 }}>
@@ -536,12 +534,9 @@ export default function StatsScreen() {
 
       <OptionSheet
         visible={sheet === 'sport'}
-        title="Sportart"
+        title="Sportarten"
         value={filter}
-        options={[{ id: 'alle', label: 'Alle Sportarten' }, ...usedSports.map((sp) => {
-          const Icon = iconFor(sp.icon);
-          return { id: sp.id, label: sp.name, icon: <Icon size={20} color={colorOf(sp.id)} /> };
-        })]}
+        options={[ALL_SPORTS, ...sportOptions(usedSports)]}
         onSelect={(id) => setFilter(id)}
         onClose={() => setSheet(null)}
       />
@@ -558,22 +553,10 @@ export default function StatsScreen() {
         }}
         onClose={() => setSheet(null)}
       />
-      <OptionSheet visible={sheet === 'metric'} title="Diagramm zeigt" value={metric} options={METRICS.map((m) => ({ id: m, label: m }))} onSelect={(id) => setMetric(id as Metric)} onClose={() => setSheet(null)} />
+      <OptionSheet visible={sheet === 'metric'} title="Diagramm zeigt" value={metric} options={STATS_METRICS} onSelect={(id) => setMetric(id as Metric)} onClose={() => setSheet(null)} />
       <OptionSheet visible={sheet === 'mode'} title="Einteilung" value={chartMode} options={modes.map((m) => ({ id: m, label: m }))} onSelect={(id) => setChartMode(id as ChartMode)} onClose={() => setSheet(null)} />
     </ScrollView>
   );
-
-  function Drop({ label, onPress, active, grow, small }: { label: string; onPress: () => void; active?: boolean; grow?: boolean; small?: boolean }) {
-    return (
-      <Pressable
-        onPress={onPress}
-        style={[styles.drop, small && { paddingHorizontal: 12, paddingVertical: 7 }, grow && { flex: 1 }, { backgroundColor: active ? c.accentSoft : c.surface2 }]}
-      >
-        <Text style={{ flexShrink: 1, fontSize: small ? 14 : 15, fontWeight: '600', color: active ? c.accentText : c.text }} numberOfLines={1}>{label}</Text>
-        <ChevronDown size={16} color={active ? c.accentText : c.muted} />
-      </Pressable>
-    );
-  }
 
   function GoalBar({ label, value, goal, mark }: { label: string; value: number; goal: number; mark?: number }) {
     const pct = Math.min(1, value / goal);
@@ -604,8 +587,6 @@ export default function StatsScreen() {
 
 const styles = StyleSheet.create({
   review: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.card },
-  dropRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  drop: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill },
   arrow: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
   reset: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

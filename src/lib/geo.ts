@@ -20,6 +20,7 @@ export type TourStats = {
   avgSpeed: number; // m/s, bezogen auf Bewegungszeit
   maxSpeed: number; // m/s
   currentSpeed: number | null; // m/s
+  farthest: number; // m, größte Entfernung vom Startpunkt (Luftlinie)
 };
 
 /** Punkt für Profile: x = zurückgelegte Distanz in m */
@@ -141,6 +142,7 @@ export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: num
   let ascent = 0;
   let descent = 0;
   let maxSpeed = 0;
+  let farthest = 0;
   let minEle: number | null = null;
   let maxEle: number | null = null;
   let refEle: number | null = null;
@@ -160,6 +162,7 @@ export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: num
       }
     }
     if (i === 0) continue;
+    farthest = Math.max(farthest, haversine(points[0].lat, points[0].lon, points[i].lat, points[i].lon));
     const a = points[i - 1];
     const b = points[i];
     if (a.seg !== b.seg) continue; // keine Verbindung über eine Pause hinweg
@@ -188,7 +191,16 @@ export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: num
     avgSpeed: movingTime > 0 ? distance / movingTime : 0,
     maxSpeed,
     currentSpeed: last?.speed != null && last.speed >= 0 ? last.speed : null,
+    farthest,
   };
+}
+
+/**
+ * Ob das Ø-Tempo beim Aufzeichnen schon etwas aussagt. Kurz nach dem Start springt das GPS um einige
+ * Meter, das ergibt bei wenigen Sekunden Bewegungszeit ein viel zu hohes Tempo.
+ */
+export function avgSpeedReady(s: TourStats) {
+  return s.distance >= 100 && s.movingTime >= 60 && s.farthest >= 50;
 }
 
 /**

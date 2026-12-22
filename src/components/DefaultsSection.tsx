@@ -1,8 +1,9 @@
-import { ChevronRight, SlidersHorizontal } from 'lucide-react-native';
+import { ChevronRight, History, SlidersHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { OptionSheet, type Option } from '@/components/OptionSheet';
+import { ALL_SPORTS, sportOptions } from '@/components/SportSymbol';
 import { Section } from '@/components/Section';
 import type { Sport } from '@/lib/db';
 import {
@@ -25,8 +26,8 @@ export function DefaultsSection({ sports }: { sports: Sport[] }) {
   const [, setTick] = useState(0);
   const [open, setOpen] = useState<DefaultKey | null>(null);
 
-  const allSports: Option[] = [{ id: 'zuletzt', label: 'Zuletzt gewählte' }, { id: 'alle', label: 'Alle Sportarten' }, ...sports.map((s) => ({ id: s.id, label: s.name }))];
-  const lastOrSport: Option[] = [{ id: 'zuletzt', label: 'Zuletzt benutzte' }, ...sports.map((s) => ({ id: s.id, label: s.name }))];
+  const allSports: Option[] = [{ id: 'zuletzt', label: 'Zuletzt gewählte', icon: <History size={22} color={c.text} /> }, ALL_SPORTS, ...sportOptions(sports)];
+  const lastOrSport: Option[] = [{ id: 'zuletzt', label: 'Zuletzt benutzte', icon: <History size={22} color={c.text} /> }, ...sportOptions(sports)];
 
   const groups: { title: string; rows: { key: DefaultKey; label: string; options: Option[] }[] }[] = [
     {
@@ -34,8 +35,8 @@ export function DefaultsSection({ sports }: { sports: Sport[] }) {
       rows: [
         { key: 'statsSport', label: 'Sportart', options: allSports },
         { key: 'statsPeriod', label: 'Zeitraum', options: STATS_PERIODS },
-        { key: 'statsMetric', label: 'Diagramm zeigt', options: STATS_METRICS },
         { key: 'statsMode', label: 'Einteilung', options: STATS_MODES },
+        { key: 'statsMetric', label: 'Diagramm zeigt', options: STATS_METRICS },
       ],
     },
     {
@@ -61,7 +62,7 @@ export function DefaultsSection({ sports }: { sports: Sport[] }) {
   return (
     <Section icon={SlidersHorizontal} title="Voreinstellungen" hint={IS_WEB ? 'Womit Statistik, Touren und Planen starten.' : 'Womit Statistik, Touren, Aufzeichnen und Planen starten.'}>
       <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
-        Auf der Seite selbst kannst du jederzeit umstellen. Das gilt dann bis zur nächsten Änderung hier. Kartentyp und „Summen oben“ stehen bei Karten und bei deinem Profil.
+        Auf der Seite selbst kannst du jederzeit umstellen. Das gilt dann bis zur nächsten Änderung hier. Den Kartentyp stellst du unter „Karten“ ein.
       </Text>
       {groups.map((g) => (
         <View key={g.title} style={{ gap: 2 }}>

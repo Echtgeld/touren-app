@@ -1,25 +1,27 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ArchiveRestore, BookOpen, ChevronDown, ChevronUp, Boxes, Check, Download, Dumbbell, FolderHeart, ImagePlus, Route, Send, SunMoon, Target, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Trash, X } from 'lucide-react-native';
+import { ArchiveRestore, BookOpen, ChevronDown, ChevronUp, Boxes, Check, Download, Dumbbell, FolderHeart, ImagePlus, Route, Send, SunMoon, Target, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Trash } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Avatar, AVATARS } from '@/components/Avatar';
 import { DefaultsSection } from '@/components/DefaultsSection';
+import { GuideText } from '@/components/GuideText';
 import { VoiceSection } from '@/components/VoiceSection';
 import { RecordingSettings } from '@/components/RecordingSettings';
 import { Section } from '@/components/Section';
 import { Button, Segmented } from '@/components/ui';
-import { daysSinceBackup, exportBackup, importBackup } from '@/lib/backup';
+import { daysSinceBackup, exportBackup, importBackup, restartApp } from '@/lib/backup';
 import { pickAvatarPhoto } from '@/lib/avatarPhoto';
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/theme/appearance';
-import { addSport, type Collection, deleteCollection, getSetting, hideSport, listCollections, listSports, renameCollection, reorderSports, setSetting, type Sport, updateSport } from '@/lib/db';
+import { addSport, type Collection, deleteCollection, getRecordingState, getSetting, hideSport, listCollections, listSports, renameCollection, reorderSports, setSetting, type Sport, updateSport } from '@/lib/db';
 import { GUIDE, SERVICES } from '@/lib/guide';
-import { APP_BUILD_DATE, APP_VERSION } from '@/lib/version';
+import { VERSION_TEXT } from '@/lib/version';
 import { placeNamesEnabled, setPlaceNamesEnabled } from '@/lib/places';
 import { IS_WEB, PAGE } from '@/lib/platform';
-import { iconFor, SPORT_ICONS } from '@/lib/sports';
+import { BottomSheet } from '@/components/BottomSheet';
+import { SportSymbol } from '@/components/SportSymbol';
+import { SPORT_ICONS } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
 import { MAP_TYPES, useMapType } from '@/theme/map';
 
@@ -30,7 +32,6 @@ type Draft = { id: string | null; name: string; icon: string };
 export default function SettingsScreen() {
   const c = useColors();
   const barSpace = useTabBarSpace();
-  const insets = useSafeAreaInsets();
   const { mapType, setMapType } = useMapType();
   const [sports, setSports] = useState<Sport[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -69,9 +70,19 @@ export default function SettingsScreen() {
   }
 
   async function onRestore() {
+    // Danach startet die App neu, das würde die Aufzeichnung unterbrechen. Am PC wird nie aufgezeichnet,
+    // eine Sicherung vom iPhone kann den Vermerk aber mitbringen.
+    if (!IS_WEB && getRecordingState()) return Alert.alert('Gerade nicht möglich', 'Beende zuerst die laufende Aufzeichnung.');
     try {
       const r = await importBackup();
-      if (r) Alert.alert('Wiederhergestellt', `${r.imported} Touren übernommen${r.skipped ? `, ${r.skipped} waren schon vorhanden` : ''}.`);
+      if (!r) return;
+      const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+      const text = [
+        `Übernommen: ${n(r.imported, 'Tour', 'Touren')}, ${n(r.plans, 'Planung', 'Planungen')}, ${n(r.collections, 'Sammlung', 'Sammlungen')}.`,
+        r.skipped ? `Schon vorhanden: ${n(r.skipped, 'Tour', 'Touren')}.` : '',
+        r.settings ? 'Auch Einstellungen wurden übernommen. Summit startet dafür jetzt neu.' : '',
+      ];
+      Alert.alert('Wiederhergestellt', text.filter(Boolean).join('\n'), [{ text: 'OK', onPress: () => { if (r.settings) restartApp(); } }]);
       reload();
     } catch (e) {
       Alert.alert('Wiederherstellen fehlgeschlagen', `Die Datei ist keine Touren-Sicherung. (${String(e)})`);
@@ -164,12 +175,9 @@ export default function SettingsScreen() {
 
       <Section icon={Dumbbell} title="Sportarten" count={sports.length} hint="Sportarten anlegen, umbenennen, sortieren oder entfernen. Die Reihenfolge gilt für die Auswahl beim Aufzeichnen.">
         {sports.map((s, i) => {
-          const Icon = iconFor(s.icon);
           return (
             <View key={s.id} style={[styles.row, { borderBottomColor: c.line }]}>
-              <View style={[styles.iconCircle, { backgroundColor: c.accentSoft }]}>
-                <Icon size={20} color={c.accent} />
-              </View>
+              <SportSymbol icon={s.icon} />
               <Text style={{ flex: 1, fontSize: 16, color: c.text }}>{s.name}</Text>
               <Pressable hitSlop={6} style={styles.iconBtn} disabled={i === 0} onPress={() => moveSport(i, -1)} accessibilityLabel="nach oben">
                 <ChevronUp size={20} color={i === 0 ? c.line : c.muted} />
@@ -313,8 +321,8 @@ export default function SettingsScreen() {
       >
         <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
           {IS_WEB
-            ? 'Speichert alle Touren in einer Datei. Eine Sicherung vom iPhone kannst du hier laden, und umgekehrt.'
-            : 'Speichert alle Touren in einer Datei, z. B. in „Dateien“, auf dem PC oder per AirDrop. Damit kannst du alles auf ein neues iPhone übernehmen.'}
+            ? 'Speichert alles in einer Datei: Touren, Planungen, Sammlungen und Einstellungen. Eine Sicherung vom iPhone kannst du hier laden, und umgekehrt.'
+            : 'Speichert alles in einer Datei: Touren, Planungen, Sammlungen und Einstellungen. Lege sie z. B. in „Dateien“, auf dem PC oder per AirDrop ab. Damit kannst du alles auf ein neues iPhone übernehmen.'}
         </Text>
         <Button
           variant="secondary"
@@ -332,19 +340,7 @@ export default function SettingsScreen() {
 
       <Section icon={BookOpen} title="Anleitung" hint="Alle Funktionen kurz erklärt, auch zum Weiterschicken.">
         <Button variant="secondary" icon={Send} title="Anleitung teilen (z. B. WhatsApp)" onPress={() => Share.share({ message: GUIDE })} />
-        <View style={{ gap: 4 }}>
-          {GUIDE.split('\n').map((line, i) => (
-            <Text key={i} style={{ fontSize: 15, color: c.text, lineHeight: 21 }}>
-              {line.split(/(\*[^*]+\*)/).map((part, k) =>
-                part.length > 2 && part.startsWith('*') && part.endsWith('*') ? (
-                  <Text key={k} style={{ fontWeight: '700' }}>{part.slice(1, -1)}</Text>
-                ) : (
-                  part
-                ),
-              )}
-            </Text>
-          ))}
-        </View>
+        <GuideText />
       </Section>
 
       <Section icon={Boxes} title="Verwendete Apps und Dienste" count={SERVICES.length} hint="Was die App nutzt und welche Daten dabei fließen.">
@@ -369,63 +365,46 @@ export default function SettingsScreen() {
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4 }}>
         <Info size={14} color={c.muted} />
-        <Text style={{ fontSize: 13, color: c.muted }}>
-          Version {APP_VERSION}{APP_BUILD_DATE ? ` · ${APP_BUILD_DATE}` : ''}
-        </Text>
+        <Text style={{ fontSize: 13, color: c.muted }}>{VERSION_TEXT}</Text>
       </View>
 
-      <Modal visible={draft != null} transparent animationType="slide" onRequestClose={() => setDraft(null)}>
-        <Pressable style={styles.backdrop} onPress={() => setDraft(null)} />
-        <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + 16 }]}>
-          <View style={styles.sheetHead}>
-            <Text style={{ fontSize: 18, fontWeight: '700', color: c.text, flex: 1 }}>
-              {draft?.id ? 'Sportart bearbeiten' : 'Neue Sportart'}
-            </Text>
-            <Pressable hitSlop={8} onPress={() => setDraft(null)}>
-              <X size={24} color={c.muted} />
-            </Pressable>
-          </View>
-          <Text style={[styles.label, { color: c.text }]}>Name</Text>
-          <TextInput
-            value={draft?.name ?? ''}
-            onChangeText={(name) => setDraft((d) => (d ? { ...d, name } : d))}
-            placeholder="z. B. Gravel"
-            placeholderTextColor={c.muted}
-            autoFocus
-            style={[styles.input, { backgroundColor: c.surface2, color: c.text }]}
-          />
-          <Text style={[styles.label, { color: c.text }]}>Symbol</Text>
-          <View style={styles.iconGrid}>
-            {Object.entries(SPORT_ICONS).map(([key, Icon]) => {
-              const on = draft?.icon === key;
-              return (
-                <Pressable
-                  key={key}
-                  onPress={() => setDraft((d) => (d ? { ...d, icon: key } : d))}
-                  style={[styles.iconPick, { backgroundColor: on ? c.accent : c.surface2 }]}
-                >
-                  <Icon size={24} color={on ? c.onAccent : c.text} />
-                </Pressable>
-              );
-            })}
-          </View>
-          <Button style={{ marginTop: 16 }} icon={Check} title="Speichern" onPress={save} />
+      <BottomSheet visible={draft != null} title={draft?.id ? 'Sportart bearbeiten' : 'Neue Sportart'} onClose={() => setDraft(null)}>
+        <Text style={[styles.label, { color: c.text }]}>Name</Text>
+        <TextInput
+          value={draft?.name ?? ''}
+          onChangeText={(name) => setDraft((d) => (d ? { ...d, name } : d))}
+          placeholder="z. B. Gravel"
+          placeholderTextColor={c.muted}
+          autoFocus
+          style={[styles.input, { backgroundColor: c.surface2, color: c.text }]}
+        />
+        <Text style={[styles.label, { color: c.text }]}>Symbol</Text>
+        <View style={styles.iconGrid}>
+          {Object.keys(SPORT_ICONS).map((key) => {
+            const on = draft?.icon === key;
+            return (
+              <Pressable
+                key={key}
+                onPress={() => setDraft((d) => (d ? { ...d, icon: key } : d))}
+                style={[styles.iconPick, { backgroundColor: on ? c.accent : c.surface2 }]}
+              >
+                <SportSymbol icon={key} size={24} color={on ? c.onAccent : undefined} />
+              </Pressable>
+            );
+          })}
         </View>
-      </Modal>
+        <Button style={{ marginTop: 16 }} icon={Check} title="Speichern" onPress={save} />
+      </BottomSheet>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  iconCircle: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   iconBtn: { padding: 6 },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, padding: 16 },
-  sheetHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   label: { fontSize: 15, fontWeight: '600', marginTop: 14, marginBottom: 6 },
   input: { borderRadius: radius.m, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
   iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
