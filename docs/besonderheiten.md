@@ -192,10 +192,10 @@ Geprüft an den GPX-Dateien vom Dezember 2026. Die Zeit jeder Tour wurde nur aus
 | Tour | wirklich | Durchschnitt | persönlich |
 |---|---|---|---|
 | 05.12., 12,7 km, 326 Hm | 159 | 247 | 193 |
-| 05.12., 13,8 km, 328 Hm (gleiche Tour, Komoot) | 152 | 259 | 209 |
+| 05.12., 13,8 km, 328 Hm (gleiche Tour, zweite Datei) | 152 | 259 | 209 |
 | 12.12., 6,1 km, flach | 66 | 91 | 62 |
-| 12.12., 5,5 km, flach (gleiche Tour) | 71 | 99 | 66 |
+| 12.12., 5,5 km, flach (gleiche Tour, zweite Datei) | 71 | 99 | 66 |
 | 18.12., 3,2 km, 34 Hm | 29 | 54 | 38 |
-| 18.12., 3,3 km, 46 Hm (gleiche Tour, Komoot) | 29 | 59 | 40 |
+| 18.12., 3,3 km, 46 Hm (gleiche Tour, zweite Datei) | 29 | 59 | 40 |
 
 Das sind nur drei verschiedene Touren. Die bergige war dabei die einzige mit Höhenmetern, bergauf und bergab galt dort also der angepasste Durchschnitt.
