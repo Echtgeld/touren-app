@@ -8,11 +8,13 @@ import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 
 import { AppShell } from '@/components/AppShell';
-import { backfillPeaks, recomputeStatsIfNeeded } from '@/lib/db';
+import { backfillPeaks, fixMountainIcons, recomputeStatsIfNeeded } from '@/lib/db';
 import { applyThemeMode } from '@/theme/appearance';
 import { useColors } from '@/theme/colors';
 
 applyThemeMode();
+// vor dem ersten Zeichnen, damit gleich das richtige Symbol zu sehen ist
+fixMountainIcons();
 
 // Hinweise (Stillstand, Akku) auch anzeigen, wenn die App gerade offen ist
 Notifications.setNotificationHandler({

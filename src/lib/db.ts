@@ -298,6 +298,21 @@ export function speedKindOf(sportId: string | null | undefined): SpeedKind {
 }
 
 /**
+ * Das Symbol 'mtb' war früher ein Berg und wurde deshalb auch für Bergsteigen und Ähnliches gewählt. Seit es ein
+ * Fahrrad zeigt, bekommen diese Sportarten das Berg-Symbol. Sie zählen dann auch bei Tempo und Wegen als zu Fuß.
+ */
+export function fixMountainIcons() {
+  const wrong = db
+    .getAllSync<Sport>("SELECT * FROM sports WHERE icon = 'mtb' AND id <> 'mtb'")
+    .filter((s) => /berg|alpin|hochtour|kletter|gipfel|wander/i.test(s.name) && !/rad|bike|mtb/i.test(s.name));
+  for (const s of wrong) {
+    updateSport(s.id, s.name, 'alpine');
+    const tours = db.getAllSync<{ id: number; ended_at: number }>('SELECT id, ended_at FROM tours WHERE sport = ? AND ended_at IS NOT NULL', s.id);
+    for (const t of tours) finishTour(t.id, t.ended_at);
+  }
+}
+
+/**
  * expo-location liefert bei der Hintergrund-Aufzeichnung auf dem iPhone die Höhe über dem
  * GPS-Ellipsoid (ellipsoidalAltitude) statt über dem Meeresspiegel. Im Allgäu liegt das rund 47 m
  * zu hoch. Ältere Aufzeichnungen (und solche aus älteren Sicherungen) werden hier einmal umgerechnet.
@@ -466,6 +481,7 @@ export function checkpoint() {
 export function mergeBackup(path: string): RestoreResult {
   const result = restoreFrom(db, path);
   backfillLines();
+  fixMountainIcons();
   fixGeoidHeights(); // Touren aus älteren Sicherungen
   if (result.imported > 0) setSetting('peaksVersion', '');
   backfillPeaks();
@@ -478,7 +494,11 @@ export const syncStand = () => getStand(db);
 /** Änderungen für die andere Seite in die leere Datei `path` schreiben */
 export const syncWrite = (path: string, other: Stand) => writeDelta(db, path, other);
 /** Änderungen der anderen Seite einlesen */
-export const syncApply = (path: string) => applyDelta(db, path);
+export const syncApply = (path: string) => {
+  const result = applyDelta(db, path);
+  fixMountainIcons();
+  return result;
+};
 
 /* ---------- Tour zuschneiden ---------- */
 
