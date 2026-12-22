@@ -2,12 +2,13 @@ import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, ty
 import { router, useFocusEffect } from 'expo-router';
 import { ArrowDownUp, ArrowUp, Expand, Mountain, CloudUpload, List, Map as MapIcon, Search, X } from 'lucide-react-native';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { AppMap } from '@/components/AppMap';
 import { EmptyState } from '@/components/EmptyState';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { IS_WEB, usePcLayout } from '@/lib/platform';
+import { GpxImportSheet } from '@/components/GpxImportSheet';
 import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { RouteThumb } from '@/components/RouteThumb';
@@ -16,7 +17,6 @@ import { backfillLines, type Collection, getLastSport, getSetting, listCollectio
 import { dateTime, duration, km, meters } from '@/lib/format';
 import { Stars } from '@/components/Stars';
 import { SportFilterSheet } from '@/components/SportFilterSheet';
-import { importGpxFiles, importSharedFolder, sharedFolderGpx } from '@/lib/importExport';
 import { fillMissingPlaces } from '@/lib/places';
 import { Chip, ChipRow } from '@/components/Chip';
 import { SportSymbol } from '@/components/SportSymbol';
@@ -64,7 +64,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
     setSetting('toursSports', JSON.stringify(sel));
   }, []);
   const [sort, setSort] = useState(() => getDefault('toursSort'));
-  const [sheet, setSheet] = useState<'sport' | 'sort' | 'col' | null>(null);
+  const [sheet, setSheet] = useState<'sport' | 'sort' | 'col' | 'import' | null>(null);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [colFilter, setColFilter] = useState('alle');
   const [view, setView] = useState<'liste' | 'karte'>(() => (getDefault('toursView') === 'karte' ? 'karte' : 'liste'));
@@ -87,7 +87,6 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       setMapMode(getDefault('toursMapMode') === 'Heatmap' ? 'Heatmap' : 'Touren');
     }, []),
   );
-  const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
 
   const reload = useCallback(() => {
     setTours(listTours());
@@ -226,37 +225,6 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
     return () => clearTimeout(t);
   }, [showMap, showAll, picked.length]);
 
-  function onImport() {
-    const count = sharedFolderGpx().length;
-    if (count === 0) return runImport(false);
-    Alert.alert('Touren importieren', `Im Touren-Ordner liegen ${count} GPX-Dateien vom PC.`, [
-      { text: `${count} vom PC übernehmen`, onPress: () => runImport(true) },
-      { text: 'Dateien auswählen …', onPress: () => runImport(false) },
-      { text: 'Abbrechen', style: 'cancel' },
-    ]);
-  }
-
-  async function runImport(fromShared: boolean) {
-    const fallback = getLastSport() ?? sports[0]?.id ?? 'wandern';
-    const progress = (done: number, total: number) => setImporting({ done, total });
-    try {
-      const res = fromShared ? await importSharedFolder(fallback, progress) : await importGpxFiles(fallback, progress);
-      setImporting(null);
-      if (!res) return;
-      reload();
-      fillMissingPlaces(reload);
-      Alert.alert(
-        'Import abgeschlossen',
-        `${res.imported} Touren übernommen` +
-          (res.skipped ? `, ${res.skipped} waren schon vorhanden` : '') +
-          (res.failed ? `, ${res.failed} Dateien konnten nicht gelesen werden` : '') + '.',
-      );
-    } catch (e) {
-      setImporting(null);
-      Alert.alert('Import fehlgeschlagen', String(e));
-    }
-  }
-
   async function onMapPress(e: { nativeEvent: { point: [number, number] } }) {
     if (mapMode !== 'Touren') return;
     const [x, y] = e.nativeEvent.point;
@@ -332,7 +300,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
               <ChipRow count={3}>
                 <Chip wide label={sportLabel} active={activeSel.length > 0} onPress={() => setSheet('sport')} />
                 <Chip label="Sortieren" icon={<ArrowDownUp size={15} color={c.text} />} onPress={() => setSheet('sort')} />
-                <Chip label="Import" icon={<CloudUpload size={15} color={c.text} />} onPress={onImport} />
+                <Chip label="Import" icon={<CloudUpload size={15} color={c.text} />} onPress={() => setSheet('import')} />
               </ChipRow>
               {collections.length > 0 && (
                 <ChipRow count={1}>
@@ -556,16 +524,16 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       />
       <OptionSheet visible={sheet === 'sort'} title="Sortieren nach" value={sort} options={SORTS} onSelect={setSort} onClose={() => setSheet(null)} />
 
-      <Modal visible={importing != null} transparent animationType="fade">
-        <View style={styles.overlay}>
-          <View style={[styles.progress, { backgroundColor: c.surface }]}>
-            <ActivityIndicator color={c.accent} />
-            <Text style={{ color: c.text, fontSize: 16 }}>
-              Importiere {importing?.done ?? 0} von {importing?.total ?? 0} …
-            </Text>
-          </View>
-        </View>
-      </Modal>
+      <GpxImportSheet
+        visible={sheet === 'import'}
+        kind="touren"
+        fallbackSport={getLastSport() ?? sports[0]?.id ?? 'wandern'}
+        onClose={() => setSheet(null)}
+        onDone={() => {
+          reload();
+          fillMissingPlaces(reload);
+        }}
+      />
     </View>
   );
 }
@@ -584,6 +552,4 @@ const styles = StyleSheet.create({
   carouselTitle: { fontSize: 15, fontWeight: '700', paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, overflow: 'hidden' },
   closeBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   card: { width: 300, flexDirection: 'row', gap: 12, padding: 10, borderRadius: radius.card, alignItems: 'center' },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
-  progress: { flexDirection: 'row', gap: 12, alignItems: 'center', padding: 20, borderRadius: radius.card },
 });

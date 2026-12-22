@@ -44,7 +44,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Runder Knopf mit Sportart-Symbol: Sportart ändern. „Rennrad“ plant auf Asphalt
 • Näher heranzoomen: Gipfel erscheinen mit Name und Höhe
 • Drei Punkte: Umbenennen, Bewerten, Wegpunkte als Liste, Meine Touren einblenden, GPX teilen, Löschen
-• „GPX importieren“ in der Liste: fertige Route übernehmen, z. B. aus Komoot
+• „GPX importieren“ in der Liste: fertige Routen übernehmen, z. B. aus Komoot. Einzelne Dateien oder alle Dateien eines Ordners auf einmal
 
 *Nachfahren*
 • In einer Planung oder bei den drei Punkten einer Tour „Nachfahren“ tippen, danach „Starten“
@@ -62,7 +62,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • ▲ in der Liste: Anzahl der Gipfel auf dieser Tour
 • „Kartenansicht“: Die Zahlen zeigen, wie viele Touren dort starten. Zahl antippen, dann unten die Tour wählen
 • „Heatmap“ in der Kartenansicht: alle gefahrenen Wege auf einen Blick
-• „Import“: GPX-Dateien laden. Schon vorhandene Touren überspringt die App
+• „Import“: einzelne GPX-Dateien oder alle Dateien eines Ordners auf einmal laden. Schon vorhandene Touren überspringt die App
 
 *Eine Tour ansehen*
 • Ins Diagramm tippen: Wert an dieser Stelle. Überschrift antippen: große Karte mit Diagramm
@@ -104,7 +104,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 1. iPhone per Kabel an den PC anschließen und iTunes öffnen
 2. Oben links auf das iPhone-Symbol, dann links auf „Dateifreigabe“ und „Summit“
 3. GPX-Dateien in das rechte Feld ziehen
-4. In der App: Touren → Import → „vom PC übernehmen“
+4. In der App: Touren → Import → „Vom PC übertragene Dateien“
 
 *Summit am PC*
 • „Summit-PC.html“ doppelt anklicken. Sie öffnet sich im Browser, am besten in Chrome oder Edge

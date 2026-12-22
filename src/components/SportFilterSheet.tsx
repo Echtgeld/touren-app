@@ -1,11 +1,10 @@
-import { Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Switch } from 'react-native';
 
-import { BottomSheet, SheetRow } from '@/components/BottomSheet';
+import { BottomSheet, CheckBox, SheetButton, SheetFooter, SheetRow } from '@/components/BottomSheet';
 import { ALL_SPORTS, sportOptions } from '@/components/SportSymbol';
 import type { Sport } from '@/lib/db';
-import { radius, useColors } from '@/theme/colors';
+import { useColors } from '@/theme/colors';
 
 /**
  * Sportarten-Filter wie bei Komoot: „Alle Sportarten“ als Schalter, darunter jede Sportart zum Anhaken.
@@ -44,20 +43,17 @@ export function SportFilterSheet({ visible, sports, value, count, onApply, onClo
       title="Sportarten"
       onClose={onClose}
       footer={
-        <View style={styles.foot}>
-          <Pressable style={[styles.btn, { backgroundColor: c.surface2 }]} onPress={() => setSel([])}>
-            <Text style={[styles.btnText, { color: c.text }]} numberOfLines={2}>Filter zurücksetzen</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.btn, { backgroundColor: c.accent }]}
+        <SheetFooter>
+          <SheetButton title="Filter zurücksetzen" onPress={() => setSel([])} />
+          <SheetButton
+            primary
+            title={n === 1 ? '1 Tour anzeigen' : `${n} Touren anzeigen`}
             onPress={() => {
               onApply(sel);
               onClose();
             }}
-          >
-            <Text style={[styles.btnText, { color: c.onAccent }]} numberOfLines={2}>{n === 1 ? '1 Tour anzeigen' : `${n} Touren anzeigen`}</Text>
-          </Pressable>
-        </View>
+          />
+        </SheetFooter>
       }
     >
       <SheetRow
@@ -79,21 +75,10 @@ export function SportFilterSheet({ visible, sports, value, count, onApply, onClo
             icon={s.icon}
             label={s.label}
             onPress={() => toggle(s.id)}
-            right={
-              <View style={[styles.box, { borderColor: on ? c.accent : c.line, backgroundColor: on ? c.accentSoft : 'transparent' }]}>
-                {on && <Check size={16} color={c.accentText} strokeWidth={3} />}
-              </View>
-            }
+            right={<CheckBox on={on} />}
           />
         );
       })}
     </BottomSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  box: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  foot: { flexDirection: 'row', gap: 10, paddingTop: 12 },
-  btn: { flex: 1, minHeight: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  btnText: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
-});

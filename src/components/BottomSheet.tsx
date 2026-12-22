@@ -59,6 +59,30 @@ export function SheetRow({ icon, label, selected, right, onPress }: {
   );
 }
 
+/** Kästchen rechts in einer Zeile, wenn mehrere Einträge gewählt werden können */
+export function CheckBox({ on }: { on: boolean }) {
+  const c = useColors();
+  return (
+    <View style={[styles.box, { borderColor: on ? c.accent : c.line, backgroundColor: on ? c.accentSoft : 'transparent' }]}>
+      {on && <Check size={16} color={c.accentText} strokeWidth={3} />}
+    </View>
+  );
+}
+
+/** Knopfreihe unter der Liste (footer) */
+export function SheetFooter({ children }: { children: ReactNode }) {
+  return <View style={styles.foot}>{children}</View>;
+}
+
+export function SheetButton({ title, primary, disabled, onPress }: { title: string; primary?: boolean; disabled?: boolean; onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable style={[styles.btn, { backgroundColor: primary ? c.accent : c.surface2, opacity: disabled ? 0.4 : 1 }]} onPress={onPress} disabled={disabled} accessibilityRole="button">
+      <Text style={[styles.btnText, { color: primary ? c.onAccent : c.text }]} numberOfLines={2}>{title}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   wrap: { maxHeight: '88%' },
@@ -68,4 +92,8 @@ const styles = StyleSheet.create({
   title: { flex: 1, fontSize: 22, fontWeight: '800' },
   scroll: { flexGrow: 0, flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 50, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  box: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  foot: { flexDirection: 'row', gap: 10, paddingTop: 12 },
+  btn: { flex: 1, minHeight: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  btnText: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
 });
