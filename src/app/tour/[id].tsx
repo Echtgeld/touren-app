@@ -14,7 +14,7 @@ import { GradeLegend } from '@/components/GradeLegend';
 import { NameDialog } from '@/components/NameDialog';
 import { WayBar } from '@/components/WayBar';
 import { fetchTourWays } from '@/lib/tourWays';
-import { findSameRoute } from '@/lib/sameRoute';
+import { fastest, routeOf } from '@/lib/sameRoute';
 import type { WayMix } from '@/lib/routing';
 import { ShareCard, shareTourImage } from '@/components/ShareCard';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
@@ -95,13 +95,10 @@ export default function TourDetail() {
     }
   }, [tour]);
 
-  // „Diese Strecke“: alle Fahrten auf derselben Strecke
-  const sameRuns = useMemo(() => (tour?.ended_at ? findSameRoute(tour, listTours()) : []), [tour]);
-  const fastestId = useMemo(() => {
-    let best: { id: number; t: number } | null = null;
-    for (const r of sameRuns) if (r.tour.moving_time > 0 && (!best || r.tour.moving_time < best.t)) best = { id: r.tour.id, t: r.tour.moving_time };
-    return best?.id ?? null;
-  }, [sameRuns]);
+  // „Diese Strecke“: alle Fahrten auf derselben Strecke, danach die in Gegenrichtung
+  const route = useMemo(() => (tour?.ended_at ? routeOf(tour.id, listTours()) : null), [tour]);
+  const sameRuns = route ? [...route.runs.map((t) => ({ tour: t, reversed: false })), ...route.opposite.map((t) => ({ tour: t, reversed: true }))] : [];
+  const fastestId = route && route.runs.length > 1 ? fastest(route.runs)?.id : null;
 
   if (!tour) {
     return (
@@ -405,11 +402,12 @@ export default function TourDetail() {
 
           {sameRuns.length > 1 && (
             <Card style={{ gap: 4 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <Pressable onPress={() => router.push(`/strecke/${tour.id}`)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4, opacity: pressed ? 0.6 : 1 })}>
                 <Repeat size={20} color={c.accent} />
                 <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }}>Diese Strecke</Text>
-                <Text style={{ color: c.muted }}>{sameRuns.length}× gefahren</Text>
-              </View>
+                <Text style={{ color: c.muted }}>Vergleichen</Text>
+                <ChevronRight size={22} color={c.muted} />
+              </Pressable>
               {sameRuns.map((r) => {
                 const self = r.tour.id === tour.id;
                 const fast = r.tour.id === fastestId;
@@ -439,7 +437,7 @@ export default function TourDetail() {
                 );
               })}
               <Text style={{ color: c.muted, fontSize: 13, lineHeight: 18, marginTop: 4 }}>
-                Gleiche Sportart, Start und Ziel je unter 300 m entfernt, Distanz ± 10 % und mindestens 90 % der Strecke höchstens 50 m daneben. Zeit = Bewegungszeit.
+                Gleiche Sportart, Start und Ziel je unter 300 m entfernt, Distanz ± 10 % und mindestens 90 % der Strecke höchstens 50 m daneben. Zeit = Bewegungszeit. Die schnellste gilt nur für die gleiche Richtung.
               </Text>
             </Card>
           )}

@@ -14,6 +14,8 @@ Die Seite ist dieselbe App, übersetzt mit react-native-web. Es gibt keinen zwei
 
 `scripts/web-vendor.mjs` schreibt vor jedem Bau Datum und Uhrzeit nach `src/buildInfo.web.ts` (nicht in Git). Angezeigt wird die Version unten in der Seitenleiste und ganz unten in den Einstellungen.
 
+Der Dateiname trägt dieselbe Version (`scripts/web-file.mjs`). In Chrome und Edge teilen sich alle Dateien auf `file://` einen Speicher, die Touren bleiben also auch unter neuem Namen da (mit Chromium geprüft). Firefox trennt den Speicher je Datei, dort muss man über eine Sicherung umziehen.
+
 ## Karten
 
 Alle Karten laufen über `src/components/AppMap.tsx` (Kompass und eigener Maßstab, überall gleich). Plus und Minus gibt es nur in der PC-Ansicht. Die Quellenangabe steht am PC 5 Sekunden als Text da und klappt dann zum i-Knopf ein. Der i-Knopf muss bleiben: OpenStreetMap und Esri verlangen, dass die Quelle auffindbar ist.

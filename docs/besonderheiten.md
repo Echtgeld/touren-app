@@ -163,3 +163,14 @@ Sollte expo-location künftig auch im Hintergrund die Höhe über dem Meer liefe
 - **Höhenmeter:** Höhe über ±5 Punkte gemittelt, gezählt wird erst ab 4 m Änderung (filtert GPS-Rauschen).
 - **Steigung im Höhenprofil:** über ±40 m gemittelt, Farben ab 8 %, 12 % und 18 % wie bei Komoot.
 - **Spur an Wege anpassen:** Nach dem Beenden geht die Spur an den Valhalla-Dienst der FOSSGIS (OpenStreetMap). Passen weniger als die Hälfte der Punkte, bleibt der Abschnitt wie aufgezeichnet. Eingefügte Wegpunkte bekommen eine Zeit, die zwischen den Nachbarpunkten interpoliert ist. Die Original-Spur bleibt gespeichert.
+
+## Gleiche Strecken (Meine Strecken)
+
+Code: `src/lib/sameRoute.ts` (Einteilung), `src/lib/routeCompare.ts` (Abweichungen und Zeitabstand), `src/lib/path.ts`.
+
+- **Gleich** heißt: gleiche Sportart, Start und Ziel je höchstens 300 m entfernt, Distanz ± 10 %, 90 % der Punkte höchstens 50 m neben der anderen Linie, in beide Richtungen geprüft.
+- **Richtung:** Hin und zurück sind getrennte Strecken. Bei Rundtouren entscheidet der Vergleich an neun Stellen. Geht es auf demselben Weg hin und zurück, gibt es keine Gegenrichtung.
+- **Einteilung:** Jede Tour wird nur mit einem Vorbild je Strecke verglichen. Das verhindert Ketten (5 km passt zu 5,4 km, das zu 5,9 km …) und ist schnell: 600 Touren in etwa 0,4 s ohne JIT, vorher 31 s mit jedem Paar.
+- **Vorbild** ist die Fahrt, deren Weg die anderen am ehesten folgen, nicht die neueste. Sonst wäre nach einem Umweg der übliche Weg die Abweichung.
+- **Anderer Weg** auf der Karte: mehr als 30 m neben dem Vorbild und mindestens 100 m lang. Kürzeres ist meist GPS-Schwankung.
+- **Vorsprung:** 400 Stellen der älteren Fahrt werden der nächstgelegenen Stelle der neueren zugeordnet, nur vorwärts und nahe der erwarteten Distanz. Verglichen wird die Bewegungszeit, am Ende steht deshalb genau der Unterschied der Bewegungszeiten.

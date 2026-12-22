@@ -1,6 +1,6 @@
 import * as Sharing from 'expo-sharing';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
-import { CalendarDays, ChevronLeft, ChevronRight, Mountain, Share2, Target, Trophy } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight, Mountain, Repeat, Share2, Target, Trophy } from 'lucide-react-native';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
@@ -16,6 +16,8 @@ import { type Bar, BarChart } from '@/components/BarChart';
 import { getSetting, setSetting, listPeakVisits, listSports, listTours, type PeakVisitRow, type Sport, type Tour } from '@/lib/db';
 import { PAGE } from '@/lib/platform';
 import { summarizePeaks } from '@/lib/peakStats';
+import { RouteRow } from '@/components/RouteRow';
+import { useRepeatedRoutes } from '@/lib/useRoutes';
 import { radius, sportColors } from '@/theme/colors';
 import { dateLong, duration, km, kmh, meters } from '@/lib/format';
 import { useColors } from '@/theme/colors';
@@ -289,6 +291,10 @@ export default function StatsScreen() {
     [tours, range],
   );
 
+  // Meine Strecken: immer über alle Jahre, sonst wäre keine Entwicklung zu sehen
+  const allRoutes = useRepeatedRoutes(allTours);
+  const routes = useMemo(() => allRoutes?.filter((g) => filter === 'alle' || g.base.sport === filter) ?? null, [allRoutes, filter]);
+
   const calendar = useMemo(() => {
     const y = month.getFullYear();
     const m = month.getMonth();
@@ -417,6 +423,27 @@ export default function StatsScreen() {
               </View>
             </View>
           ))}
+        </Card>
+      )}
+
+      {allTours.length > 0 && !shooting && (
+        <Card style={{ gap: 4 }}>
+          <SectionTitle icon={Repeat}>Meine Strecken</SectionTitle>
+          <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
+            {!routes
+              ? 'Touren werden verglichen …'
+              : routes.length === 0
+                ? 'Noch keine Strecke mehrfach gefahren. Sobald du eine Strecke zum zweiten Mal fährst, erscheint sie hier.'
+                : 'Mehrfach gefahren, aus allen Jahren. Antippen zeigt Entwicklung, Karte und Vergleich.'}
+          </Text>
+          {routes?.slice(0, 3).map((g, i) => <RouteRow key={g.base.id} group={g} first={i === 0} />)}
+          {routes != null && routes.length > 3 && (
+            <Pressable onPress={() => router.push({ pathname: '/strecken', params: { sport: filter } })} style={[styles.linkRow, { borderTopColor: c.line }]}>
+              <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: c.text }}>Alle Strecken</Text>
+              <Text style={{ fontSize: 15, color: c.muted }}>{routes.length}</Text>
+              <ChevronRight size={20} color={c.muted} />
+            </Pressable>
+          )}
         </Card>
       )}
 

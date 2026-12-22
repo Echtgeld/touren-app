@@ -13,6 +13,12 @@ export function duration(seconds: number) {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')} h` : `${m}:${String(sec).padStart(2, '0')} min`;
 }
 
+/** Zeitunterschied mit Vorzeichen: „+2:10 min“, „−0:45 min“ */
+export function timeDiff(seconds: number) {
+  const s = Math.round(seconds);
+  return `${s > 0 ? '+' : s < 0 ? '−' : '±'}${duration(Math.abs(s))}`;
+}
+
 export const dateLong = (ms: number) =>
   new Date(ms).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
 

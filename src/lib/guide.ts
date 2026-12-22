@@ -68,7 +68,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Ins Diagramm tippen: Wert an dieser Stelle. Überschrift antippen: große Karte mit Diagramm
 • Große Karte: im Diagramm mit zwei Fingern zoomen. Der Bereich wird auf der Karte lila. „Ganze Tour“ zoomt zurück
 • Zurück geht es hier nur mit dem Pfeil oben links, nicht durch Wischen
-• „Diese Strecke“: alle Fahrten auf derselben Strecke, die schnellste ist markiert
+• „Diese Strecke“: alle Fahrten auf derselben Strecke, die schnellste ist markiert. Überschrift antippen: alle auf einer Karte ansehen und vergleichen
 • „Wegarten ermitteln“: Anteil an Asphalt, Schotter und Pfad
 • „Fotos suchen“: deine Fotos von unterwegs, auch auf der Karte
 • Drei Punkte → Bearbeiten: Name, Sportart, Sammlungen, Sterne und Notiz. Neue Sammlungen legst du hier an
@@ -82,8 +82,15 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Die Prozentzahl vergleicht mit dem Zeitraum davor
 • Diagramm: Touren, Zeit, Distanz, Aufstieg oder Gipfel, nach Wochen, Monaten oder Jahren
 • Balken antippen: Die Kacheln darüber zeigen nur diese Zeit. „Ganzer Zeitraum“ führt zurück
-• Weiter unten: Sportarten, Gipfel, Rekorde, Ziele und Kalender
+• Weiter unten: Sportarten, Meine Strecken, Gipfel, Rekorde, Ziele und Kalender
 • Teilen-Knopf oben rechts: Statistik als Bild verschicken
+
+*Gleiche Touren vergleichen*
+• Statistik → „Meine Strecken“ listet alle Strecken, die du mindestens zweimal gemacht hast. Der Pfeil zeigt, ob du zuletzt schneller oder langsamer warst
+• Strecke antippen: Karte mit allen Fahrten, Entwicklung von Zeit und Ø-Tempo, Abstand zur Bestzeit
+• Karte: Blau ist der gemeinsame Weg. Farbige Stücke zeigen, wo eine Fahrt anders verlief
+• Fahrt antippen: Sie wird auf der Karte hervorgehoben. Zwei anhaken und „Diese zwei vergleichen“ tippen: Tempo übereinander und wo du Zeit gewonnen oder verloren hast
+• Hin- und Rückrichtung zählen als zwei Strecken. „In Gegenrichtung“ wechselt dazwischen
 
 *Gipfel sammeln*
 • Kommst du näher als 50 m an einem Gipfel vorbei, sammelt ihn die App von selbst
@@ -107,12 +114,13 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 4. In der App: Touren → Import → „Vom PC übertragene Dateien“
 
 *Summit am PC*
-• „Summit-PC.html“ doppelt anklicken. Sie öffnet sich im Browser, am besten in Chrome oder Edge
+• Die Datei „Summit-PC“ doppelt anklicken. Datum und Uhrzeit im Namen sind die Version. Sie öffnet sich im Browser, am besten in Chrome oder Edge
 • Nimm immer denselben Browser und öffne Summit nur in einem Fenster
 • Das Menü steht links, darunter die Version. Am PC ist sie ein Datum mit Uhrzeit, am iPhone eine Nummer wie 00.00.50
 • „Handy-Ansicht“ unten links zeigt Summit wie am iPhone. Zurück geht es mit „PC-Ansicht“ oben rechts
 • Teilen lädt am PC eine Datei herunter
-• Neue Version: alte Datei durch die neue ersetzen, gleicher Ordner und gleicher Name. Deine Touren bleiben erhalten
+• Neue Version: altes Fenster schließen, die neue Datei öffnen und die alte löschen. In Chrome und Edge bleiben deine Touren erhalten
+• In Firefox gehören die Touren zum Dateinamen. Dort vorher in der alten Datei eine Sicherung erstellen und sie in der neuen wiederherstellen
 • Nur am iPhone: Aufzeichnen, Nachfahren, Offline-Karten, Fotos und Spracheingabe
 
 *PC und iPhone abgleichen*
