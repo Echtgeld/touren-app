@@ -48,7 +48,7 @@ export const STATS_PERIODS = [
   { id: 'Woche', label: 'Woche' },
   { id: 'Tag', label: 'Tag' },
 ];
-export const STATS_METRICS = ['Zeit', 'Distanz', 'Aufstieg', 'Gipfel'].map((x) => ({ id: x, label: x }));
+export const STATS_METRICS = (['Touren', 'Zeit', 'Distanz', 'Aufstieg', 'Gipfel'] as const).map((x) => ({ id: x, label: x }));
 export const STATS_MODES = ['Wochen', 'Monate', 'Jahre'].map((x) => ({ id: x, label: x }));
 export const TOUR_SORTS = [
   { id: 'name', label: 'Name (A–Z)' },

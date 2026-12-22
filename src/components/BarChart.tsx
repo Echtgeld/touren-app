@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { type LayoutChangeEvent, Pressable, Text, View } from 'react-native';
-import Svg, { G, Line, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
-import { useColors } from '@/theme/colors';
+import { useDark, useColors } from '@/theme/colors';
 
 export type Bar = { label: string; parts: { color: string; value: number }[]; strong?: boolean };
 
 /**
  * Gestapelte Balken, z. B. Zeit pro Monat nach Sportart.
+ * Wie bei Komoot leuchtet nur der laufende Zeitraum (`strong`), die anderen Balken sind gedämpft.
  * Mit `onSelect` lässt sich ein Balken antippen: er wird hervorgehoben, die anderen blasser.
  */
 export function BarChart({ bars, unit, height = 180, valueLabel, axis = true, selected = null, onSelect }: {
@@ -20,7 +21,10 @@ export function BarChart({ bars, unit, height = 180, valueLabel, axis = true, se
   onSelect?: (i: number | null) => void;
 }) {
   const c = useColors();
+  const dark = useDark();
   const [w, setW] = useState(0);
+  // hervorgehoben: der angetippte Balken, sonst der laufende Zeitraum; gibt es keinen, alle
+  const focus = selected ?? bars.findIndex((b) => b.strong);
   const max = Math.max(1, ...bars.map((b) => b.parts.reduce((a, p) => a + p.value, 0)));
   const top = axis ? niceMax(max) : max;
   const PAD = { left: axis ? 34 : 0, bottom: 24, top: valueLabel ? 20 : 8 };
@@ -45,14 +49,20 @@ export function BarChart({ bars, unit, height = 180, valueLabel, axis = true, se
           {bars.map((b, i) => {
             let y = PAD.top + ih;
             const x = PAD.left + i * bw + bw * 0.14;
-            const dim = selected != null && selected !== i;
+            const dim = focus >= 0 && focus !== i;
             const on = selected === i;
             return (
-              <G key={i} opacity={dim ? 0.35 : 1}>
+              <G key={i}>
                 {b.parts.map((p, k) => {
                   const h = (p.value / top) * ih;
                   y -= h;
-                  return h > 0 ? <Rect key={k} x={x} y={y} width={bw * 0.72} height={h} rx={3} fill={p.color} /> : null;
+                  if (h <= 0) return null;
+                  const bar = { fill: p.color, opacity: dim ? (dark ? 0.38 : 0.55) : 1 };
+                  // nur der oberste Abschnitt ist oben abgerundet
+                  if (k < b.parts.length - 1) return <Rect key={k} x={x} y={y} width={bw * 0.72} height={h} {...bar} />;
+                  const r = Math.min(4, h);
+                  const bwi = bw * 0.72;
+                  return <Path key={k} d={`M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + bwi - r}Q${x + bwi} ${y} ${x + bwi} ${y + r}V${y + h}Z`} {...bar} />;
                 })}
                 {valueLabel && y < PAD.top + ih && (
                   <SvgText x={x + bw * 0.36} y={y - 5} fontSize={10} fontWeight={on ? 'bold' : 'normal'} fill={on ? c.text : c.muted} textAnchor="middle">

@@ -13,7 +13,7 @@ import { getLastSport, getSetting, listPlans, listSports, type Plan, type Sport,
 import { duration, km, meters } from '@/lib/format';
 import { importGpxAsPlans } from '@/lib/importExport';
 import { IS_WEB, PAGE } from '@/lib/platform';
-import { iconFor } from '@/lib/sports';
+import { SportSymbol } from '@/components/SportSymbol';
 import { radius, useColors } from '@/theme/colors';
 
 const SORTS = [
@@ -99,7 +99,6 @@ export default function PlansScreen() {
       ListEmptyComponent={<EmptyState icon={Signpost} title="Noch keine Planungen" text={IS_WEB ? 'Plane hier deine nächste Tour. Nach dem Abgleich kannst du sie am iPhone nachfahren.' : 'Plane deine nächste Tour und lass sie dir beim Aufzeichnen als Linie anzeigen.'} />}
       renderItem={({ item }) => {
         const sp = sports.find((s) => s.id === item.sport);
-        const Icon = iconFor(sp?.icon);
         const line = JSON.stringify((JSON.parse(item.line) as number[][]).filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 300)) === 0).map((p) => [p[0], p[1]]));
         return (
           <Pressable onPress={() => router.push(`/plan/${item.id}`)} style={styles.row}>
@@ -110,7 +109,7 @@ export default function PlansScreen() {
                 {duration(item.duration)} · {km(item.distance)} · ↗ {item.routed ? meters(item.ascent) : '–'}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Icon size={14} color={c.muted} />
+                <SportSymbol icon={sp?.icon} size={14} />
                 <Text style={{ fontSize: 13, color: c.muted }}>
                   {sp?.name ?? 'Tour'} · {item.source === 'gpx' ? 'GPX' : item.source === 'tour' ? 'aus Tour' : 'geplant'}
                 </Text>

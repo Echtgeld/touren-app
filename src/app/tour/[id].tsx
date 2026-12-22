@@ -2,7 +2,7 @@ import { Camera, type CameraRef, type MapRef, Marker as MapMarker, UserLocation 
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mic, Mountain, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, TrendingUp, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
@@ -29,7 +29,8 @@ import { useTourPhotos } from '@/lib/photos';
 import { dateLong, duration, km, kmh, meters, time, kmExact } from '@/lib/format';
 import { bounds, buildProfile, gradeColors, toLineString } from '@/lib/geo';
 import { planFromTour, shareTourGpx } from '@/lib/importExport';
-import { iconFor } from '@/lib/sports';
+import { BottomSheet } from '@/components/BottomSheet';
+import { SportSymbol } from '@/components/SportSymbol';
 import { IS_WEB, usePcLayout } from '@/lib/platform';
 import { radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
@@ -109,7 +110,6 @@ export default function TourDetail() {
   }
 
   const sport = getSport(tour.sport);
-  const SportIcon = iconFor(sport?.icon);
 
   function onDelete() {
     Alert.alert('Tour löschen?', 'Das kann nicht rückgängig gemacht werden.', [
@@ -253,7 +253,7 @@ export default function TourDetail() {
           <View style={{ gap: 4 }}>
             <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }}>{tour.name}</Text>
             <View style={styles.metaRow}>
-              <SportIcon size={18} color={c.accent} />
+              <SportSymbol icon={sport?.icon} size={18} />
               <Text style={[styles.meta, { color: c.muted }]}>
                 {sport?.name ?? 'Tour'} · {dateLong(tour.started_at)} · {time(tour.started_at)}–{time(tour.ended_at ?? tour.started_at)}
               </Text>
@@ -506,111 +506,95 @@ export default function TourDetail() {
       {!pc && mapButtons}
       </View>
 
-      <Modal visible={edit != null} transparent animationType="slide" onRequestClose={() => setEdit(null)}>
-        <Pressable style={styles.backdrop} onPress={() => setEdit(null)} />
-        {/* Tastatur schiebt das Fenster hoch, „Fertig“ über der Tastatur oder Wischen nach unten schließt sie */}
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ maxHeight: '92%' }}>
-        <ScrollView
-          style={[styles.sheet, { backgroundColor: c.surface, padding: 0, flexGrow: 0 }]}
-          contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 16 }}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={{ flex: 1, fontSize: 18, fontWeight: '700', color: c.text }}>Tour bearbeiten</Text>
-            <Pressable hitSlop={8} onPress={() => setEdit(null)}>
-              <X size={24} color={c.muted} />
-            </Pressable>
-          </View>
-          <Text style={[styles.label, { color: c.text }]}>Name</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <TextInput
-              value={edit?.name ?? ''}
-              onChangeText={(name) => setEdit((e) => (e ? { ...e, name } : e))}
-              returnKeyType="done"
-              inputAccessoryViewID={KEYBOARD_DONE_ID}
-              style={[styles.input, { flex: 1, backgroundColor: c.surface2, color: c.text }]}
-            />
-            {!IS_WEB && (
-            <Pressable
-              accessibilityLabel="Name per Sprache"
-              onPress={() => setVoice(true)}
-              style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Mic size={20} color={c.onAccent} />
-            </Pressable>
-            )}
-          </View>
-          <NameDialog
-            visible={voice}
-            title="Tourname"
-            initial={edit?.name ?? ''}
-            onCancel={() => setVoice(false)}
-            onDone={(name) => {
-              setVoice(false);
-              if (name) setEdit((e) => (e ? { ...e, name } : e));
-            }}
-          />
-          <Text style={[styles.label, { color: c.text }]}>Sportart</Text>
-          <SportPicker sports={listSports()} value={edit?.sport ?? null} onChange={(s) => setEdit((e) => (e ? { ...e, sport: s } : e))} />
-          <Text style={[styles.label, { color: c.text }]}>Sammlungen</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {listCollections().map((x) => {
-              const on = edit?.cols.includes(x.id);
-              return (
-                <Pressable
-                  key={x.id}
-                  onPress={() => setEdit((e) => (e ? { ...e, cols: on ? e.cols.filter((v) => v !== x.id) : [...e.cols, x.id] } : e))}
-                  style={[styles.colChip, { backgroundColor: on ? c.accent : c.surface2 }]}
-                >
-                  <Text style={{ fontWeight: '600', color: on ? c.onAccent : c.text }}>{x.name}</Text>
-                </Pressable>
-              );
-            })}
-            <TextInput
-              value={newCol}
-              onChangeText={setNewCol}
-              placeholder="+ Neue Sammlung"
-              placeholderTextColor={c.muted}
-              returnKeyType="done"
-              inputAccessoryViewID={KEYBOARD_DONE_ID}
-              onSubmitEditing={() => {
-                const n = newCol.trim();
-                if (!n) return;
-                const nid = addCollection(n);
-                setNewCol('');
-                setEdit((e) => (e ? { ...e, cols: [...e.cols, nid] } : e));
-              }}
-              style={[styles.colChip, { backgroundColor: c.surface2, color: c.text, minWidth: 140 }]}
-            />
-          </View>
-          <Text style={[styles.label, { color: c.text }]}>Bewertung</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Pressable key={n} hitSlop={6} onPress={() => setEdit((e) => (e ? { ...e, rating: e.rating === n ? null : n } : e))}>
-                <Star size={32} color="#F08C00" fill={edit?.rating != null && n <= edit.rating ? '#F08C00' : 'transparent'} />
-              </Pressable>
-            ))}
-          </View>
-          <Text style={[styles.label, { color: c.text }]}>Notiz</Text>
+      <BottomSheet visible={edit != null} title="Tour bearbeiten" onClose={() => setEdit(null)} extra={<KeyboardDoneBar />}>
+        <Text style={[styles.label, { color: c.text }]}>Name</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <TextInput
-            value={edit?.notes ?? ''}
-            onChangeText={(notes) => setEdit((e) => (e ? { ...e, notes } : e))}
-            placeholder="Wie war die Tour?"
-            placeholderTextColor={c.muted}
-            multiline
+            value={edit?.name ?? ''}
+            onChangeText={(name) => setEdit((e) => (e ? { ...e, name } : e))}
+            returnKeyType="done"
             inputAccessoryViewID={KEYBOARD_DONE_ID}
-            style={[styles.input, { backgroundColor: c.surface2, color: c.text, minHeight: 90, textAlignVertical: 'top' }]}
+            style={[styles.input, { flex: 1, backgroundColor: c.surface2, color: c.text }]}
           />
-          <Button style={{ marginTop: 16 }} icon={Check} title="Speichern" onPress={save} />
-        </ScrollView>
-        </KeyboardAvoidingView>
-        <KeyboardDoneBar />
-      </Modal>
+          {!IS_WEB && (
+          <Pressable
+            accessibilityLabel="Name per Sprache"
+            onPress={() => setVoice(true)}
+            style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Mic size={20} color={c.onAccent} />
+          </Pressable>
+          )}
+        </View>
+        <NameDialog
+          visible={voice}
+          title="Tourname"
+          initial={edit?.name ?? ''}
+          onCancel={() => setVoice(false)}
+          onDone={(name) => {
+            setVoice(false);
+            if (name) setEdit((e) => (e ? { ...e, name } : e));
+          }}
+        />
+        <Text style={[styles.label, { color: c.text }]}>Sportart</Text>
+        <SportPicker sports={listSports()} value={edit?.sport ?? null} onChange={(s) => setEdit((e) => (e ? { ...e, sport: s } : e))} />
+        <Text style={[styles.label, { color: c.text }]}>Sammlungen</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {listCollections().map((x) => {
+            const on = edit?.cols.includes(x.id);
+            return (
+              <Pressable
+                key={x.id}
+                onPress={() => setEdit((e) => (e ? { ...e, cols: on ? e.cols.filter((v) => v !== x.id) : [...e.cols, x.id] } : e))}
+                style={[styles.colChip, { backgroundColor: on ? c.accent : c.surface2 }]}
+              >
+                <Text style={{ fontWeight: '600', color: on ? c.onAccent : c.text }}>{x.name}</Text>
+              </Pressable>
+            );
+          })}
+          <TextInput
+            value={newCol}
+            onChangeText={setNewCol}
+            placeholder="+ Neue Sammlung"
+            placeholderTextColor={c.muted}
+            returnKeyType="done"
+            inputAccessoryViewID={KEYBOARD_DONE_ID}
+            onSubmitEditing={() => {
+              const n = newCol.trim();
+              if (!n) return;
+              const nid = addCollection(n);
+              setNewCol('');
+              setEdit((e) => (e ? { ...e, cols: [...e.cols, nid] } : e));
+            }}
+            style={[styles.colChip, { backgroundColor: c.surface2, color: c.text, minWidth: 140 }]}
+          />
+        </View>
+        <Text style={[styles.label, { color: c.text }]}>Bewertung</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <Pressable key={n} hitSlop={6} onPress={() => setEdit((e) => (e ? { ...e, rating: e.rating === n ? null : n } : e))}>
+              <Star size={32} color="#F08C00" fill={edit?.rating != null && n <= edit.rating ? '#F08C00' : 'transparent'} />
+            </Pressable>
+          ))}
+        </View>
+        <Text style={[styles.label, { color: c.text }]}>Notiz</Text>
+        <TextInput
+          value={edit?.notes ?? ''}
+          onChangeText={(notes) => setEdit((e) => (e ? { ...e, notes } : e))}
+          placeholder="Wie war die Tour?"
+          placeholderTextColor={c.muted}
+          multiline
+          inputAccessoryViewID={KEYBOARD_DONE_ID}
+          style={[styles.input, { backgroundColor: c.surface2, color: c.text, minHeight: 90, textAlignVertical: 'top' }]}
+        />
+        <Button style={{ marginTop: 16 }} icon={Check} title="Speichern" onPress={save} />
+      </BottomSheet>
       <Modal visible={photo != null} transparent animationType="fade" onRequestClose={() => setPhoto(null)}>
         <Pressable style={styles.photoBg} onPress={() => setPhoto(null)}>
           {photo && <Image source={{ uri: photo }} style={{ width: '100%', height: '80%' }} resizeMode="contain" />}
-          <Text style={{ color: '#fff', marginTop: 12 }}>Tippen zum Schließen</Text>
+          <Pressable hitSlop={12} onPress={() => setPhoto(null)} accessibilityRole="button" accessibilityLabel="Schließen" style={{ position: 'absolute', top: insets.top + 12, right: 20 }}>
+            <X size={24} color="#fff" />
+          </Pressable>
         </Pressable>
       </Modal>
 
@@ -622,16 +606,16 @@ export default function TourDetail() {
         title={tour.name}
         value=""
         options={[
-          { id: 'edit', label: 'Bearbeiten', icon: <Pencil size={20} color={c.text} /> },
-          ...(IS_WEB ? [] : [{ id: 'follow', label: 'Nachfahren', icon: <Navigation size={20} color={c.text} /> }]),
-          { id: 'plan', label: 'Als Planung speichern', icon: <Signpost size={20} color={c.text} /> },
-          { id: 'gpx', label: 'GPX teilen', icon: <Share2 size={20} color={c.text} /> },
-          { id: 'image', label: 'Übersicht als Bild teilen', icon: <ImageIcon size={20} color={c.text} /> },
+          { id: 'edit', label: 'Bearbeiten', icon: <Pencil size={22} color={c.text} /> },
+          ...(IS_WEB ? [] : [{ id: 'follow', label: 'Nachfahren', icon: <Navigation size={22} color={c.text} /> }]),
+          { id: 'plan', label: 'Als Planung speichern', icon: <Signpost size={22} color={c.text} /> },
+          { id: 'gpx', label: 'GPX teilen', icon: <Share2 size={22} color={c.text} /> },
+          { id: 'image', label: 'Übersicht als Bild teilen', icon: <ImageIcon size={22} color={c.text} /> },
           matched
-            ? { id: 'unmatch', label: 'Original-Spur verwenden', icon: <RouteIcon size={20} color={c.text} /> }
-            : { id: 'match', label: matchBusy ? 'Wird an Wege angepasst …' : 'Spur an Wege anpassen', icon: <RouteIcon size={20} color={c.text} /> },
-          { id: 'trim', label: 'Zuschneiden', icon: <Scissors size={20} color={c.text} /> },
-          { id: 'delete', label: 'Löschen', icon: <Trash size={20} color={c.danger} /> },
+            ? { id: 'unmatch', label: 'Original-Spur verwenden', icon: <RouteIcon size={22} color={c.text} /> }
+            : { id: 'match', label: matchBusy ? 'Wird an Wege angepasst …' : 'Spur an Wege anpassen', icon: <RouteIcon size={22} color={c.text} /> },
+          { id: 'trim', label: 'Zuschneiden', icon: <Scissors size={22} color={c.text} /> },
+          { id: 'delete', label: 'Löschen', icon: <Trash size={22} color={c.danger} /> },
         ]}
         onSelect={(id) => {
           // erst das Menü schließen lassen, dann die Aktion starten (sonst überlagern sich Fenster)
@@ -675,8 +659,6 @@ const styles = StyleSheet.create({
   body: { padding: 16, gap: 16 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   meta: { fontSize: 14, flexShrink: 1 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, padding: 16 },
   label: { fontSize: 15, fontWeight: '600', marginTop: 14, marginBottom: 6 },
   input: { borderRadius: radius.m, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
 });

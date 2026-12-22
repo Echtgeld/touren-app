@@ -3,13 +3,14 @@ import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Expand, Flag, LocateFixed, MapPinPlus, Navigation, Pause, Play, Route as RouteIcon, Settings, Signpost, Square, Undo2, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
 import { GoalSheet } from '@/components/GoalSheet';
 import { MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
+import { BottomSheet } from '@/components/BottomSheet';
 import { OptionSheet } from '@/components/OptionSheet';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RecordingSettings } from '@/components/RecordingSettings';
@@ -722,13 +723,13 @@ export default function RecordScreen() {
         title="Tour verwalten"
         value=""
         options={[
-          { id: 'plan', label: 'Tour planen', icon: <Signpost size={20} color={c.text} /> },
-          { id: 'open', label: 'Gespeicherte Tour öffnen', icon: <RouteIcon size={20} color={c.text} /> },
-          ...(guide || recording ? [{ id: 'start', label: 'Zum Start zurück navigieren', icon: <Undo2 size={20} color={c.text} /> }] : []),
+          { id: 'plan', label: 'Tour planen', icon: <Signpost size={22} color={c.text} /> },
+          { id: 'open', label: 'Gespeicherte Tour öffnen', icon: <RouteIcon size={22} color={c.text} /> },
+          ...(guide || recording ? [{ id: 'start', label: 'Zum Start zurück navigieren', icon: <Undo2 size={22} color={c.text} /> }] : []),
           ...(guide ? [
-            { id: 'adjust', label: 'Route anpassen', icon: <Navigation size={20} color={c.text} /> },
-            { id: 'recalc', label: 'Ab hier neu berechnen', icon: <Navigation size={20} color={c.text} /> },
-            { id: 'remove', label: 'Vorlage entfernen', icon: <X size={20} color={c.text} /> },
+            { id: 'adjust', label: 'Route anpassen', icon: <Navigation size={22} color={c.text} /> },
+            { id: 'recalc', label: 'Ab hier neu berechnen', icon: <Navigation size={22} color={c.text} /> },
+            { id: 'remove', label: 'Vorlage entfernen', icon: <X size={22} color={c.text} /> },
           ] : []),
         ]}
         onSelect={(id) => {
@@ -742,20 +743,9 @@ export default function RecordScreen() {
         onClose={() => setTourMenu(false)}
       />
 
-      <Modal visible={moreSettings} transparent animationType="slide" onRequestClose={() => setMoreSettings(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setMoreSettings(false)} />
-        <View style={[styles.settingsSheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + 12 }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-            <Text style={{ flex: 1, fontSize: 18, fontWeight: '700', color: c.text }}>Weitere Einstellungen</Text>
-            <Pressable hitSlop={10} onPress={() => setMoreSettings(false)}>
-              <X size={24} color={c.muted} />
-            </Pressable>
-          </View>
-          <ScrollView contentContainerStyle={{ paddingBottom: 8 }}>
-            <RecordingSettings />
-          </ScrollView>
-        </View>
-      </Modal>
+      <BottomSheet visible={moreSettings} title="Weitere Einstellungen" onClose={() => setMoreSettings(false)}>
+        <RecordingSettings />
+      </BottomSheet>
     </View>
   );
 }
@@ -775,8 +765,6 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   menu: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 4 },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 6 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
-  settingsSheet: { maxHeight: '80%', borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, padding: 16 },
   fabs: { position: 'absolute', right: 16, gap: 12 },
   guideChip: {
     position: 'absolute', left: 16, right: 80, gap: 2,

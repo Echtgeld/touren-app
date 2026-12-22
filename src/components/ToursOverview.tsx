@@ -1,6 +1,6 @@
 import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowDownUp, ArrowUp, Expand, Mountain, ChevronDown, CloudUpload, List, Map as MapIcon, Search, X } from 'lucide-react-native';
+import { ArrowDownUp, ArrowUp, Expand, Mountain, CloudUpload, List, Map as MapIcon, Search, X } from 'lucide-react-native';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -18,7 +18,8 @@ import { Stars } from '@/components/Stars';
 import { SportFilterSheet } from '@/components/SportFilterSheet';
 import { importGpxFiles, importSharedFolder, sharedFolderGpx } from '@/lib/importExport';
 import { fillMissingPlaces } from '@/lib/places';
-import { iconFor } from '@/lib/sports';
+import { Chip, ChipRow } from '@/components/Chip';
+import { SportSymbol } from '@/components/SportSymbol';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { defaultsVersion, getDefault, TOUR_SORTS } from '@/lib/defaults';
@@ -323,19 +324,20 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                   clearButtonMode="while-editing"
                 />
               </View>
-              <View style={styles.chips}>
-                <Chip label={sportLabel} active={activeSel.length > 0} onPress={() => setSheet('sport')} />
+              <ChipRow count={3}>
+                <Chip wide label={sportLabel} active={activeSel.length > 0} onPress={() => setSheet('sport')} />
                 <Chip label="Sortieren" icon={<ArrowDownUp size={15} color={c.text} />} onPress={() => setSheet('sort')} />
                 <Chip label="Import" icon={<CloudUpload size={15} color={c.text} />} onPress={onImport} />
-              </View>
+              </ChipRow>
               {collections.length > 0 && (
-                <View style={styles.chips}>
+                <ChipRow count={1}>
                   <Chip
+                    wide
                     label={colFilter === 'alle' ? 'Alle Sammlungen' : collections.find((x) => String(x.id) === colFilter)?.name ?? 'Sammlung'}
                     active={colFilter !== 'alle'}
                     onPress={() => setSheet('col')}
                   />
-                </View>
+                </ChipRow>
               )}
             </View>
           }
@@ -344,14 +346,13 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
           }
           renderItem={({ item }) => {
             const sport = sportById[item.sport];
-            const Icon = iconFor(sport?.icon);
             return (
               <Pressable style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]} onPress={() => router.push(`/tour/${item.id}`)}>
                 <View>
                   <RouteThumb line={item.line} id={item.id} />
                   {/* Sportart oben links: weißer Kreis mit dunklem Symbol wie bei Komoot */}
                   <View style={[styles.badge, shadow]}>
-                    <Icon size={15} color="#1B1D1F" strokeWidth={2.2} />
+                    <SportSymbol icon={sport?.icon} size={15} color="#1B1D1F" />
                   </View>
                 </View>
                 <View style={{ flex: 1, gap: 3 }}>
@@ -479,13 +480,12 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{ paddingHorizontal: 12, gap: 10 }}
                 renderItem={({ item }) => {
-                  const Icon = iconFor(sportById[item.sport]?.icon);
                   return (
                     <Pressable onPress={() => router.push(`/tour/${item.id}`)} style={[styles.card, { backgroundColor: c.surface }, shadow]}>
                       <RouteThumb line={item.line} size={64} id={item.id} />
                       <View style={{ flex: 1, gap: 2 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Icon size={14} color={c.muted} />
+                          <SportSymbol icon={sportById[item.sport]?.icon} size={14} />
                           <Text style={{ fontSize: 12, color: c.muted }} numberOfLines={1}>{dateTime(item.started_at)}</Text>
                         </View>
                         <Text style={{ fontSize: 16, fontWeight: '700', color: c.text }} numberOfLines={1}>{item.name}</Text>
@@ -553,25 +553,10 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       </Modal>
     </View>
   );
-
-  function Chip({ label, active, icon, onPress }: { label: string; active?: boolean; icon?: React.ReactNode; onPress: () => void }) {
-    return (
-      <Pressable onPress={onPress} style={[styles.chip, { backgroundColor: active ? c.accentSoft : c.surface2 }]}>
-        {icon}
-        <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: '600', color: active ? c.accentText : c.text }} numberOfLines={1} allowFontScaling={false}>
-          {label}
-        </Text>
-        {!icon && <ChevronDown size={14} color={active ? c.accentText : c.muted} />}
-      </Pressable>
-    );
-  }
 }
 
 const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.m, paddingHorizontal: 14 },
-  // alle Knöpfe in einer Reihe, sie teilen sich die Breite
-  chips: { flexDirection: 'row', gap: 6 },
-  chip: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 9, paddingHorizontal: 8, borderRadius: radius.pill },
   row: { flexDirection: 'row', gap: 14, paddingVertical: 10, alignItems: 'center' },
   badge: { position: 'absolute', top: 5, left: 5, width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 18, fontWeight: '700' },
