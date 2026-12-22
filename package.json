@@ -9,6 +9,7 @@
     "expo-battery": "~55.0.17",
     "expo-constants": "~55.0.17",
     "expo-document-picker": "~55.0.17",
+    "expo-image-manipulator": "~55.0.21",
     "expo-image-picker": "~55.0.24",
     "expo-keep-awake": "~55.0.8",
     "expo-linking": "~55.0.17",
@@ -27,6 +28,7 @@
     "html2canvas": "^1.4.1",
     "lucide-react-native": "^1.88.0",
     "maplibre-gl": "^5.24.2",
+    "mp4-muxer": "^5.2.2",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "react-native": "0.83.10",
@@ -36,6 +38,7 @@
     "react-native-tcp-socket": "^6.4.3",
     "react-native-view-shot": "4.0.3",
     "react-native-web": "^0.21.4",
+    "react-native-webview": "13.16.0",
     "sql.js": "^1.17.0"
   },
   "devDependencies": {
@@ -45,6 +48,7 @@
     "typescript": "~5.9.2"
   },
   "scripts": {
+    "postinstall": "node scripts/film-page.mjs",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",

@@ -1,6 +1,6 @@
 import { Camera, type CameraRef, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mic, Mountain, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, TrendingUp, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronRight, Ellipsis, Expand, Film, Image as ImageIcon, Images, Mic, Mountain, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, TrendingUp, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -612,6 +612,7 @@ export default function TourDetail() {
           { id: 'plan', label: 'Als Planung speichern', icon: <Signpost size={22} color={c.text} /> },
           { id: 'gpx', label: 'GPX teilen', icon: <Share2 size={22} color={c.text} /> },
           { id: 'image', label: 'Übersicht als Bild teilen', icon: <ImageIcon size={22} color={c.text} /> },
+          { id: 'film', label: 'Als Film teilen', icon: <Film size={22} color={c.text} /> },
           matched
             ? { id: 'unmatch', label: 'Original-Spur verwenden', icon: <RouteIcon size={22} color={c.text} /> }
             : { id: 'match', label: matchBusy ? 'Wird an Wege angepasst …' : 'Spur an Wege anpassen', icon: <RouteIcon size={22} color={c.text} /> },
@@ -629,6 +630,7 @@ export default function TourDetail() {
             }
             if (id === 'gpx') shareTourGpx(tourId);
             if (id === 'image') onShareImage();
+            if (id === 'film') router.push({ pathname: '/film', params: { id: String(tourId) } });
             if (id === 'match') onMatch();
             if (id === 'unmatch') {
               setMatchedPoints(tourId, null);

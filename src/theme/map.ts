@@ -56,7 +56,7 @@ const listeners = new Set<() => void>();
 let current: MapTypeId = (getSetting('mapType') as MapTypeId | null) ?? 'standard';
 
 /** Karten, die ihren eigenen Kartentyp merken. Eine Umstellung dort ändert nur diese Karte. */
-export type MapScope = 'aufzeichnen' | 'touren' | 'tour' | 'planen' | 'verlauf' | 'strecke';
+export type MapScope = 'aufzeichnen' | 'touren' | 'tour' | 'planen' | 'verlauf' | 'strecke' | 'film';
 /** Startwert einer Karte, solange dort nichts umgestellt wurde (sonst der Standard aus den Einstellungen) */
 const SCOPE_DEFAULT: Partial<Record<MapScope, MapTypeId>> = { planen: 'standard' };
 const scoped = new Map<MapScope, MapTypeId | null>();
@@ -86,7 +86,7 @@ export function useMapType(scope?: MapScope) {
         current = next;
         setSetting('mapType', next);
         // Neuer Standard aus den Einstellungen gilt wieder für alle Karten (Planen behält seinen eigenen)
-        for (const sc of ['aufzeichnen', 'touren', 'tour', 'verlauf', 'strecke'] as MapScope[]) {
+        for (const sc of ['aufzeichnen', 'touren', 'tour', 'verlauf', 'strecke', 'film'] as MapScope[]) {
           scoped.set(sc, null);
           setSetting(`mapType:${sc}`, '');
         }

@@ -9,7 +9,7 @@ import { radius, shadow, useColors } from '@/theme/colors';
 import { outside, setPhoneView, useLayout } from '@/web/viewMode';
 
 const PAGES = [
-  { href: '/profil', label: 'Touren', icon: Footprints, match: /^\/($|profil|tour|verlauf|zuschneiden)/ },
+  { href: '/profil', label: 'Touren', icon: Footprints, match: /^\/($|profil|tour|verlauf|zuschneiden|film)/ },
   { href: '/planen', label: 'Planen', icon: Signpost, match: /^\/plan/ },
   { href: '/statistik', label: 'Statistik', icon: ChartColumn, match: /^\/(statistik|gipfel|strecke|vergleich)/ },
   { href: '/einstellungen', label: 'Einstellungen', icon: Settings, match: /^\/einstellungen/ },
