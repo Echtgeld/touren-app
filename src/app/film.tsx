@@ -153,7 +153,7 @@ export default function FilmScreen() {
       <Stack.Screen options={{ headerShown: true, title: 'Als Film teilen', gestureEnabled: !busy, headerBackVisible: !busy, headerLeft: busy ? () => null : undefined }} />
 
       <View style={styles.stage}>
-        <View style={[styles.screen, { aspectRatio: wide ? 16 / 9 : 9 / 16, backgroundColor: c.surface2 }, wide && !pc ? { width: '100%' } : { height: '100%', maxWidth: '100%' }]}>
+        <View style={[styles.screen, { aspectRatio: wide ? 16 / 9 : 9 / 16, backgroundColor: c.surface2 }, wide ? { width: '100%', maxHeight: '100%' } : { height: '100%', maxWidth: '100%' }]}>
           {show && (
             <FilmView
               ref={film}

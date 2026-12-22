@@ -371,7 +371,7 @@ export function createFilm(box: HTMLElement, { maplibregl, Mp4Muxer }: Deps, dat
   }
 
   function drawPanel(t: number, d: number) {
-    const live = smooth((t - 2.4) / 0.7) * (1 - smooth((t - outroAt) / 0.7));
+    const live = smooth((t - 2.15) / 0.6) * (1 - smooth((t - outroAt) / 0.7));
     const outro = smooth((t - outroAt - 0.5) / 0.7);
     const intro = 1 - smooth((t - 1.9) / 0.6);
     const into = smooth((t - 2.1) / 0.9);
