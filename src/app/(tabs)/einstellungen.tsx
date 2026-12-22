@@ -6,6 +6,7 @@ import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInpu
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Avatar, AVATARS } from '@/components/Avatar';
 import { DefaultsSection } from '@/components/DefaultsSection';
+import { GuideText } from '@/components/GuideText';
 import { VoiceSection } from '@/components/VoiceSection';
 import { RecordingSettings } from '@/components/RecordingSettings';
 import { Section } from '@/components/Section';
@@ -15,7 +16,7 @@ import { pickAvatarPhoto } from '@/lib/avatarPhoto';
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/theme/appearance';
 import { addSport, type Collection, deleteCollection, getSetting, hideSport, listCollections, listSports, renameCollection, reorderSports, setSetting, type Sport, updateSport } from '@/lib/db';
 import { GUIDE, SERVICES } from '@/lib/guide';
-import { APP_BUILD_DATE, APP_VERSION } from '@/lib/version';
+import { VERSION_TEXT } from '@/lib/version';
 import { placeNamesEnabled, setPlaceNamesEnabled } from '@/lib/places';
 import { IS_WEB, PAGE } from '@/lib/platform';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -329,19 +330,7 @@ export default function SettingsScreen() {
 
       <Section icon={BookOpen} title="Anleitung" hint="Alle Funktionen kurz erklärt, auch zum Weiterschicken.">
         <Button variant="secondary" icon={Send} title="Anleitung teilen (z. B. WhatsApp)" onPress={() => Share.share({ message: GUIDE })} />
-        <View style={{ gap: 4 }}>
-          {GUIDE.split('\n').map((line, i) => (
-            <Text key={i} style={{ fontSize: 15, color: c.text, lineHeight: 21 }}>
-              {line.split(/(\*[^*]+\*)/).map((part, k) =>
-                part.length > 2 && part.startsWith('*') && part.endsWith('*') ? (
-                  <Text key={k} style={{ fontWeight: '700' }}>{part.slice(1, -1)}</Text>
-                ) : (
-                  part
-                ),
-              )}
-            </Text>
-          ))}
-        </View>
+        <GuideText />
       </Section>
 
       <Section icon={Boxes} title="Verwendete Apps und Dienste" count={SERVICES.length} hint="Was die App nutzt und welche Daten dabei fließen.">
@@ -366,9 +355,7 @@ export default function SettingsScreen() {
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4 }}>
         <Info size={14} color={c.muted} />
-        <Text style={{ fontSize: 13, color: c.muted }}>
-          Version {APP_VERSION}{APP_BUILD_DATE ? ` · ${APP_BUILD_DATE}` : ''}
-        </Text>
+        <Text style={{ fontSize: 13, color: c.muted }}>{VERSION_TEXT}</Text>
       </View>
 
       <BottomSheet visible={draft != null} title={draft?.id ? 'Sportart bearbeiten' : 'Neue Sportart'} onClose={() => setDraft(null)}>

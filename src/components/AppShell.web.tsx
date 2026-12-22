@@ -4,6 +4,7 @@ import { type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { VERSION_TEXT } from '@/lib/version';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { outside, setPhoneView, useLayout } from '@/web/viewMode';
 
@@ -45,6 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Smartphone size={21} color={c.text} />
             <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }}>Handy-Ansicht</Text>
           </Pressable>
+          <Text style={[styles.version, { color: c.muted }]}>{VERSION_TEXT}</Text>
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0 }}>{children}</View>
@@ -66,5 +68,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   side: { width: 236, padding: 12, gap: 4, borderRightWidth: 1 },
   brand: { fontSize: 22, fontWeight: '800', paddingHorizontal: 12, paddingVertical: 14 },
+  version: { fontSize: 12, textAlign: 'center', paddingTop: 6 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 11, borderRadius: radius.m },
 });
