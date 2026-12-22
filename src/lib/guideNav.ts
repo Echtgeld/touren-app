@@ -7,7 +7,8 @@ import { AppState, Vibration } from 'react-native';
 
 import { getPlan, getSetting, getSport, getTour, setSetting } from './db';
 import { haversine } from './geo';
-import { bikeTime, brouterProfile, hikingTime, type RoutePoint } from './routing';
+import { planTime, timeMode } from './planTime';
+import { bikeSpeed, bikeTime, brouterProfile, hikingTime, type RoutePoint } from './routing';
 
 export type Turn = { d: number; dir: string };
 export type NavGuide = {
@@ -51,7 +52,8 @@ export function guideSource(): { key: string; line: RoutePoint[]; name: string; 
   if (raw.startsWith('p:')) {
     const plan = getPlan(Number(raw.slice(2)));
     if (!plan) return null;
-    return { key: `${raw}|${plan.line.length}`, line: JSON.parse(plan.line), name: plan.name, duration: plan.duration, sport: plan.sport, planId: plan.id, tourId: null };
+    const line = JSON.parse(plan.line) as RoutePoint[];
+    return { key: `${raw}|${plan.line.length}`, line, name: plan.name, duration: planTime(line, plan.sport, plan.duration).main, sport: plan.sport, planId: plan.id, tourId: null };
   }
   const id = Number(raw);
   if (!id) return null;
@@ -83,7 +85,7 @@ export function loadNavGuide(): NavGuide | null {
   const backRaw = getSetting('guideBack') ?? '';
   const rev = getSetting('guideRev') ?? '';
   // Schneller Test, ob sich nichts geändert hat (guideRev ändert sich bei jedem Speichern einer Planung)
-  const quick = `${raw}#${backRaw.length}#${rev}`;
+  const quick = `${raw}#${backRaw.length}#${rev}#${timeMode()}`;
   if (cache && quickKey === quick) return cache;
   const src = guideSource();
   if (!src || src.line.length < 2) return null;
@@ -105,7 +107,7 @@ export function loadNavGuide(): NavGuide | null {
 function estimate(distance: number, ascent: number, sport: string) {
   const s = getSport(sport);
   const { profile, kind } = brouterProfile(s?.icon, s?.name);
-  return kind === 'rad' ? bikeTime(distance, ascent, profile === 'fastbike' ? 25 : 15) : hikingTime(distance, ascent, ascent);
+  return kind === 'rad' ? bikeTime(distance, ascent, bikeSpeed(profile)) : hikingTime(distance, ascent, ascent);
 }
 
 function prepare(line: RoutePoint[]) {

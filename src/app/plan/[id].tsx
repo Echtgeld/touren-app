@@ -14,7 +14,7 @@ import { ProfileChart } from '@/components/ProfileChart';
 import { SportPicker } from '@/components/SportPicker';
 import { ValueGrid } from '@/components/ui';
 import { deletePlan, getLastSport, getPlan, getSetting, getSport, listSports, listTours, renamePlan, sportWord, savePlan, setPlanRating, setSetting } from '@/lib/db';
-import { duration, km, meters, kmExact } from '@/lib/format';
+import { duration, km, kmh, meters, kmExact } from '@/lib/format';
 import { gradeColors, haversine, type ProfilePoint } from '@/lib/geo';
 import { sharePlanGpx } from '@/lib/importExport';
 import { peaksInBounds } from '@/lib/peaks';
@@ -29,6 +29,7 @@ import { PlaceSheet } from '@/components/PlaceSheet';
 import { SwipeSheet } from '@/components/SwipeSheet';
 import { NameDialog } from '@/components/NameDialog';
 import { getDefault } from '@/lib/defaults';
+import { planTime } from '@/lib/planTime';
 import { IS_WEB, NO_LOCATION, usePcLayout } from '@/lib/platform';
 import { useAppActive } from '@/lib/useAppActive';
 
@@ -234,6 +235,8 @@ export default function PlanEditor() {
 
   const sp = getSport(sport);
   const kind = brouterProfile(sp?.icon, sp?.name);
+
+  const times = useMemo(() => (route ? planTime(route.line, sport, route.duration) : null), [route, sport]);
 
   // Gipfelnamen auf der Karte, sobald weit genug hineingezoomt ist
   const peakData = useMemo(() => {
@@ -826,18 +829,22 @@ export default function PlanEditor() {
       )}
     </View>
   );
+  const distanceValues = [
+    { label: 'Distanz', value: route ? kmExact(route.distance) : '–' },
+    { label: 'Aufstieg', value: route?.routed ? meters(route.ascent) : '–' },
+    { label: 'Abstieg', value: route?.routed ? meters(route.descent) : '–' },
+  ];
+  // Welche Zeit hier steht, legt die Einstellung „Zeit beim Planen“ fest. „Beides“ braucht eine zweite Zeile.
+  const both = times?.mode === 'beide';
+  const ownValue = { label: 'Deine Zeit', value: times?.own != null ? duration(times.own) : '–' };
+  const averageValue = { label: times?.mode === 'durchschnitt' ? 'Zeit' : 'Durchschnitt', value: times ? duration(times.average) : '–' };
   const values = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <View style={{ flex: 1 }}>
         <ValueGrid
           small
-          columns={4}
-          items={[
-            { label: 'Zeit', value: route ? duration(route.duration) : '–' },
-            { label: 'Distanz', value: route ? kmExact(route.distance) : '–' },
-            { label: 'Aufstieg', value: route?.routed ? meters(route.ascent) : '–' },
-            { label: 'Abstieg', value: route?.routed ? meters(route.descent) : '–' },
-          ]}
+          columns={both ? 3 : 4}
+          items={both ? [ownValue, averageValue, ...distanceValues] : [times?.own != null ? ownValue : averageValue, ...distanceValues]}
         />
       </View>
       {/* Knopf: Höhenprofil und Details zusätzlich einblenden */}
@@ -867,9 +874,14 @@ export default function PlanEditor() {
         items={[
           { label: 'Höchster Punkt', value: eleRange ? meters(eleRange.max) : '–' },
           { label: 'Tiefster Punkt', value: eleRange ? meters(eleRange.min) : '–' },
-          { label: 'Ø-Tempo', value: route.duration > 0 ? `${((route.distance / route.duration) * 3.6).toFixed(1).replace('.', ',')} km/h` : '–' },
+          { label: 'Ø-Tempo', value: times && times.main > 0 ? kmh(route.distance / times.main) : '–' },
         ]}
       />
+      {times && times.mode !== 'durchschnitt' && times.own == null && (
+        <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted }}>
+          Deine eigene Zeit erscheint, sobald du mit „{sp?.name ?? 'dieser Sportart'}“ mindestens 5 km aufgezeichnet hast.
+        </Text>
+      )}
     </>
   );
   const tools = (

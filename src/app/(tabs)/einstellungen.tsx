@@ -6,6 +6,7 @@ import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInpu
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Avatar, AVATARS } from '@/components/Avatar';
 import { DefaultsSection } from '@/components/DefaultsSection';
+import { PlanTimeSection } from '@/components/PlanTimeSection';
 import { GuideText } from '@/components/GuideText';
 import { VoiceSection } from '@/components/VoiceSection';
 import { RecordingSettings } from '@/components/RecordingSettings';
@@ -256,6 +257,8 @@ export default function SettingsScreen() {
       </Section>
 
       <DefaultsSection sports={sports} />
+
+      <PlanTimeSection sports={sports} />
 
       {!IS_WEB && <VoiceSection />}
 

@@ -34,6 +34,7 @@ import { useMapType } from '@/theme/map';
 import { getDefault } from '@/lib/defaults';
 import { type BackRoute, getBackRoute, getNavState, guideSource, locate, locateFrom, makeGuide, type NavState, resetNav, setBackRoute } from '@/lib/guideNav';
 import { planFromTour } from '@/lib/importExport';
+import { planTime } from '@/lib/planTime';
 import { brouterProfile, brouterRoute, type LngLat, type RouteResult, type RoutePoint, straightRoute, thinLine } from '@/lib/routing';
 import { useAppActive } from '@/lib/useAppActive';
 
@@ -310,7 +311,7 @@ export default function RecordScreen() {
         r = straightRoute([pos, start], kind);
         Alert.alert('Ohne Netz', 'Der Weg zum Start ist nur als gerade Linie eingezeichnet.');
       }
-      setBackRoute({ line: thinLine(r.line), duration: r.duration });
+      setBackRoute({ line: thinLine(r.line), duration: planTime(r.line, guide.sport, r.duration).main });
       reloadGuide();
       showBox.current(r.line);
     } finally {
