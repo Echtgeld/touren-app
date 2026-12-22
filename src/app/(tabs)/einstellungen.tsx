@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ArchiveRestore, BookOpen, ChevronDown, ChevronUp, Boxes, Check, Download, Dumbbell, FolderHeart, ImagePlus, Route, Send, SunMoon, Target, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, ShieldCheck, Trash, X } from 'lucide-react-native';
+import { ArchiveRestore, BookOpen, ChevronDown, ChevronUp, Boxes, Check, Download, Dumbbell, FolderHeart, ImagePlus, Route, Send, SunMoon, Target, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Trash, X } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +18,7 @@ import { addSport, type Collection, deleteCollection, getSetting, hideSport, lis
 import { GUIDE, SERVICES } from '@/lib/guide';
 import { APP_BUILD_DATE, APP_VERSION } from '@/lib/version';
 import { placeNamesEnabled, setPlaceNamesEnabled } from '@/lib/places';
+import { IS_WEB, PAGE } from '@/lib/platform';
 import { iconFor, SPORT_ICONS } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
 import { MAP_TYPES, useMapType } from '@/theme/map';
@@ -112,7 +113,7 @@ export default function SettingsScreen() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: barSpace + 24 }}>
+    <ScrollView style={{ backgroundColor: c.bg }} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[{ padding: 16, gap: 12, paddingBottom: barSpace + 24 }, PAGE]}>
       <Section
         lead={<Avatar emoji={avatar} size={44} />}
         title={profileName || 'Mein Profil'}
@@ -229,7 +230,7 @@ export default function SettingsScreen() {
         ))}
       </Section>
 
-      <Section icon={MapIcon} title="Karten" hint={`Kartentyp: ${mapType.label}. Offline-Karten laden.`}>
+      <Section icon={MapIcon} title="Karten" hint={`Kartentyp: ${mapType.label}.${IS_WEB ? '' : ' Offline-Karten laden.'}`}>
         <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
           Standard für alle Karten. Stellst du auf einer Karte um, gilt das nur dort. Planen startet immer mit „Standard“.
         </Text>
@@ -243,16 +244,18 @@ export default function SettingsScreen() {
             );
           })}
         </View>
-        <Button variant="secondary" icon={HardDriveDownload} title="Offline-Karten verwalten" onPress={() => router.push('/offline')} />
+        {!IS_WEB && <Button variant="secondary" icon={HardDriveDownload} title="Offline-Karten verwalten" onPress={() => router.push('/offline')} />}
       </Section>
 
       <DefaultsSection sports={sports} />
 
-      <VoiceSection />
+      {!IS_WEB && <VoiceSection />}
 
+      {!IS_WEB && (
       <Section icon={Route} title="Aufzeichnung" hint="Sprachansage, Spur an Wege anpassen, Akku-Sparmodus, Hinweise.">
         <RecordingSettings />
       </Section>
+      )}
 
       <Section icon={Target} title="Ziele" hint={goalHint}>
         {goalRow('Jahresziel', goalYear, (v) => {
@@ -266,7 +269,7 @@ export default function SettingsScreen() {
         <Text style={{ fontSize: 14, color: c.muted }}>In Kilometern, alle Sportarten zusammen. Der Fortschritt steht in der Statistik.</Text>
       </Section>
 
-      <Section icon={SunMoon} title="Darstellung" hint={theme === 'auto' ? 'Wie am iPhone eingestellt.' : theme === 'hell' ? 'Immer hell.' : 'Immer dunkel.'}>
+      <Section icon={SunMoon} title="Darstellung" hint={theme === 'auto' ? IS_WEB ? 'Wie am PC eingestellt.' : 'Wie am iPhone eingestellt.' : theme === 'hell' ? 'Immer hell.' : 'Immer dunkel.'}>
         <Segmented
           options={THEMES}
           value={theme === 'auto' ? 'Automatisch' : theme === 'hell' ? 'Hell' : 'Dunkel'}
@@ -283,7 +286,9 @@ export default function SettingsScreen() {
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>Ortsnamen anzeigen</Text>
             <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
-              Ermittelt den Ort am Start jeder Tour über Apples Kartendienst. Dafür wird nur der Startpunkt an Apple gesendet.
+              {IS_WEB
+                ? 'Ermittelt den Ort am Start jeder Tour über Photon (OpenStreetMap). Dafür wird nur der Startpunkt an photon.komoot.io gesendet.'
+                : 'Ermittelt den Ort am Start jeder Tour über Apples Kartendienst. Dafür wird nur der Startpunkt an Apple gesendet.'}
             </Text>
           </View>
           <Switch
@@ -297,14 +302,19 @@ export default function SettingsScreen() {
         </View>
       </Section>
 
+      <Section icon={RefreshCw} title={IS_WEB ? 'Mit Handy abgleichen' : 'Mit PC abgleichen'} hint="Touren und Planungen über WLAN auf beiden Geräten gleich halten.">
+        <Button variant="secondary" icon={RefreshCw} title="Abgleich öffnen" onPress={() => router.push('/abgleich')} />
+      </Section>
+
       <Section
         icon={ShieldCheck}
         title="Sicherung"
         hint={backupDays == null ? 'Noch keine Sicherung erstellt.' : backupDays === 0 ? 'Letzte Sicherung: heute.' : `Letzte Sicherung vor ${backupDays} Tagen.`}
       >
         <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
-          Speichert alle Touren in einer Datei, z. B. in „Dateien“, auf dem PC oder per AirDrop. Damit kannst du alles auf
-          ein neues iPhone übernehmen.
+          {IS_WEB
+            ? 'Speichert alle Touren in einer Datei. Eine Sicherung vom iPhone kannst du hier laden, und umgekehrt.'
+            : 'Speichert alle Touren in einer Datei, z. B. in „Dateien“, auf dem PC oder per AirDrop. Damit kannst du alles auf ein neues iPhone übernehmen.'}
         </Text>
         <Button
           variant="secondary"
@@ -348,10 +358,11 @@ export default function SettingsScreen() {
         <Text style={{ fontSize: 13, color: c.muted }}>Alles kostenlos, kein Konto für die App selbst.</Text>
       </Section>
 
-      <Section icon={Info} title="Deine Daten" hint="Alles bleibt auf diesem iPhone.">
+      <Section icon={Info} title="Deine Daten" hint={IS_WEB ? 'Alles bleibt in diesem Browser.' : 'Alles bleibt auf diesem iPhone.'}>
         <Text style={{ fontSize: 15, color: c.muted, lineHeight: 21 }}>
-          Alle Touren liegen nur auf diesem iPhone. Es gibt kein Konto und keinen Server. Löschst du die App, sind auch die
-          Touren weg. Mach deshalb ab und zu eine Sicherung.
+          {IS_WEB
+            ? 'Alle Touren liegen nur in diesem Browser am PC. Es gibt kein Konto und keinen Server. Löschst du die Browserdaten, sind die Touren hier weg. Mach deshalb ab und zu einen Abgleich oder eine Sicherung.'
+            : 'Alle Touren liegen nur auf diesem iPhone. Es gibt kein Konto und keinen Server. Löschst du die App, sind auch die Touren weg. Mach deshalb ab und zu eine Sicherung.'}
         </Text>
         <Text style={{ fontSize: 13, color: c.muted }}>Kartendaten © OpenStreetMap-Mitwirkende</Text>
       </Section>

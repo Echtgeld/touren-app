@@ -36,7 +36,8 @@ export function RouteThumb({ line, size = 72, id }: { line: string | null; size?
   return (
     <View style={{ width: size, height: size, borderRadius: radius.m, backgroundColor: c.accentSoft, overflow: 'hidden' }}>
       {uri && <Image source={{ uri }} style={{ position: 'absolute', top: -THUMB_CROP, width: size, height: size + 2 * THUMB_CROP }} />}
-      <Svg width={size} height={size}>
+      {/* absolut, damit die Linie auch im Browser über dem Kartenbild liegt */}
+      <Svg width={size} height={size} style={{ position: 'absolute', top: 0, left: 0 }}>
         {path ? (
           <>
             {uri && <Polyline points={path} fill="none" stroke="#fff" strokeWidth={4.5} strokeLinejoin="round" strokeLinecap="round" />}

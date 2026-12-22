@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import * as Notifications from 'expo-notifications';
 
+import { AppShell } from '@/components/AppShell';
 import { backfillPeaks, recomputeStatsIfNeeded } from '@/lib/db';
 import { applyThemeMode } from '@/theme/appearance';
 import { useColors } from '@/theme/colors';
@@ -27,7 +28,7 @@ export default function RootLayout() {
     return () => clearTimeout(t);
   }, []);
   return (
-    <>
+    <AppShell>
       <StatusBar style="auto" />
       <Stack
         screenOptions={{
@@ -41,6 +42,6 @@ export default function RootLayout() {
           headerBackButtonDisplayMode: 'minimal',
         }}
       />
-    </>
+    </AppShell>
   );
 }

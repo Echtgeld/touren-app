@@ -2,6 +2,7 @@ import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { IS_WEB, usePcLayout } from '@/lib/platform';
 import { radius, shadow, useColors } from '@/theme/colors';
 
 /**
@@ -13,10 +14,14 @@ import { radius, shadow, useColors } from '@/theme/colors';
 export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  // In der PC-Ansicht übernimmt die Seitenleiste
+  if (usePcLayout()) return null;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingBottom: bottomGap(insets.bottom) }}>
       <View style={[styles.bar, { backgroundColor: c.surface, borderColor: c.line }, shadow]}>
         {state.routes.map((route, index) => {
+          // Am PC wird nicht aufgezeichnet
+          if (IS_WEB && route.name === 'index') return null;
           const { options } = descriptors[route.key];
           const focused = state.index === index;
           const color = focused ? c.accent : c.text;
@@ -59,7 +64,7 @@ const bottomGap = (inset: number) => Math.max(inset - 14, 6);
 /** Platz, den die schwebende Leiste unten belegt (für Abstände und Knöpfe darüber) */
 export function useTabBarSpace() {
   const insets = useSafeAreaInsets();
-  return BAR_HEIGHT + bottomGap(insets.bottom);
+  return usePcLayout() ? 0 : BAR_HEIGHT + bottomGap(insets.bottom);
 }
 
 const styles = StyleSheet.create({

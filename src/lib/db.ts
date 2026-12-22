@@ -4,6 +4,7 @@ import { computeStats, simplifyLine, type SpeedKind, type TourStats, type TrackP
 import { geoidHeight } from './geoid';
 import { findPeaks, type PeakVisit } from './peaks';
 import { brouterProfile } from './routing';
+import { applyDelta, getStand, setupSync, type Stand, touchTour, writeDelta } from './syncDb';
 
 // Alle Daten liegen nur in dieser Datei auf dem iPhone.
 const db = SQLite.openDatabaseSync('touren.db');
@@ -124,6 +125,8 @@ for (const col of ['place TEXT', 'line TEXT', 'source TEXT', 'notes TEXT', 'rati
     // Spalte gibt es schon
   }
 }
+
+setupSync(db);
 
 /* ---------- Sportarten ---------- */
 
@@ -340,6 +343,7 @@ export function setMatchedPoints(tourId: number, pts: TrackPoint[] | null) {
         tourId, i, p.t, p.lat, p.lon, p.ele, p.acc, p.speed, p.seg,
       );
     });
+    touchTour(db, tourId);
   });
   const tour = getTour(tourId);
   if (tour?.ended_at) finishTour(tourId, tour.ended_at);
@@ -462,7 +466,7 @@ export function mergeBackup(path: string): { imported: number; skipped: number }
   const result = { imported: 0, skipped: 0 };
   db.execSync(`ATTACH DATABASE '${path.replace(/'/g, "''")}' AS backup`);
   try {
-    db.execSync('INSERT OR IGNORE INTO sports SELECT id, name, icon, sort, hidden FROM backup.sports');
+    db.execSync('INSERT OR IGNORE INTO sports (id, name, icon, sort, hidden) SELECT id, name, icon, sort, hidden FROM backup.sports');
     const cols = db.getAllSync<{ name: string }>("SELECT name FROM pragma_table_info('tours', 'backup')").map((c) => c.name);
     const tours = db.getAllSync<Record<string, unknown> & { id: number; started_at: number }>(
       'SELECT * FROM backup.tours WHERE ended_at IS NOT NULL',
@@ -516,6 +520,14 @@ const TOUR_COLUMNS = new Set([
   'name', 'sport', 'started_at', 'ended_at', 'distance', 'total_time', 'moving_time', 'ascent', 'descent',
   'min_ele', 'max_ele', 'avg_speed', 'max_speed', 'place', 'line', 'source', 'notes', 'rating', 'ways', 'ele_fix',
 ]);
+
+/* ---------- Abgleich zwischen iPhone und PC (siehe syncDb.ts) ---------- */
+
+export const syncStand = () => getStand(db);
+/** Änderungen für die andere Seite in die leere Datei `path` schreiben */
+export const syncWrite = (path: string, other: Stand) => writeDelta(db, path, other);
+/** Änderungen der anderen Seite einlesen */
+export const syncApply = (path: string) => applyDelta(db, path);
 
 /* ---------- Tour zuschneiden ---------- */
 

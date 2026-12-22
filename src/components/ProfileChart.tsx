@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { type GestureResponderEvent, type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
+import { IS_WEB } from '@/lib/platform';
 import { useColors } from '@/theme/colors';
 
 type Props = {
@@ -165,11 +166,32 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
     onCursor?.(indexAt(e.nativeEvent.locationX));
   };
 
+  // Am PC folgt der Cursor der Maus, das Mausrad zoomt an der Mausposition
+  const mouse = IS_WEB
+    ? {
+        onMouseMove: (e: { currentTarget: Element; clientX: number }) => onCursor?.(indexAt(e.clientX - e.currentTarget.getBoundingClientRect().left)),
+        onMouseLeave: () => onRelease?.(),
+        onWheel: (e: { currentTarget: Element; clientX: number; deltaY: number }) => {
+          if (!onZoom) return;
+          const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
+          const width = Math.min(fullMax, Math.max(Math.min(200, fullMax), (x1 - x0) * Math.exp(e.deltaY * 0.0015)));
+          if (width >= fullMax * 0.98) onZoom(null);
+          else {
+            const at = xAt(px);
+            const from = Math.max(0, Math.min(fullMax - width, at - ((at - x0) / spanX) * width));
+            onZoom([from, from + width]);
+          }
+          onZoomEnd?.();
+        },
+      }
+    : {};
+
   const curRaw = cursor != null ? data[cursor] : null;
   const cur = curRaw && curRaw.x >= x0 && curRaw.x <= x1 ? curRaw : null;
 
   return (
     <View
+      {...mouse}
       onLayout={onLayout}
       style={{ height: H }}
       onStartShouldSetResponder={() => !!(onCursor || onTap || onZoom)}

@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text,
 
 import { EmptyState } from '@/components/EmptyState';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
+import { IS_WEB, usePcLayout } from '@/lib/platform';
 import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { RouteThumb } from '@/components/RouteThumb';
@@ -61,6 +62,10 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
   const [collections, setCollections] = useState<Collection[]>([]);
   const [colFilter, setColFilter] = useState('alle');
   const [view, setView] = useState<'liste' | 'karte'>(() => (getDefault('toursView') === 'karte' ? 'karte' : 'liste'));
+  // PC-Ansicht: Liste und Karte nebeneinander
+  const pc = usePcLayout();
+  const showList = pc || view === 'liste';
+  const showMap = pc || view === 'karte';
   const [mapMode, setMapMode] = useState<(typeof MAP_MODES)[number]>(() => (getDefault('toursMapMode') === 'Heatmap' ? 'Heatmap' : 'Touren'));
   // Geänderte Voreinstellungen übernehmen, wenn die Seite wieder sichtbar wird
   const defVer = useRef(defaultsVersion());
@@ -177,7 +182,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
     const ids = new Set(filtered.map((t) => t.id));
     const seen = new Set<number>();
     const features: GeoJSON.Feature[] = [];
-    if (view === 'karte') {
+    if (showMap) {
       for (const v of listPeakVisits()) {
         if (!ids.has(v.tour_id) || seen.has(v.id)) continue;
         seen.add(v.id);
@@ -185,7 +190,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       }
     }
     return { type: 'FeatureCollection', features };
-  }, [filtered, view]);
+  }, [filtered, showMap]);
 
   // Bereich so wählen, dass alle Startpunkte (mit ihrer Anzahl) zu sehen sind
   const bbox = useMemo<[number, number, number, number] | null>(() => {
@@ -207,10 +212,10 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
   }, [bbox]); // eslint-disable-line react-hooks/exhaustive-deps
   // Beim Öffnen der Kartenansicht und nach Filterwechsel alles zeigen
   useEffect(() => {
-    if (view !== 'karte' || picked.length > 0) return;
+    if (!showMap || picked.length > 0) return;
     const t = setTimeout(showAll, 300);
     return () => clearTimeout(t);
-  }, [view, showAll, picked.length]);
+  }, [showMap, showAll, picked.length]);
 
   function onImport() {
     const count = sharedFolderGpx().length;
@@ -279,9 +284,10 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
   const heat = mapMode === 'Heatmap';
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      {view === 'liste' ? (
+    <View style={{ flex: 1, backgroundColor: c.bg, flexDirection: pc ? 'row' : 'column' }}>
+      {showList && (
         <FlatList
+          style={pc ? { width: 440, flexGrow: 0 } : undefined}
           ref={listRef}
           onScroll={(e) => {
             // Beim Scrollen: „Kartenansicht“ ausblenden, nur der Pfeil nach oben bleibt
@@ -330,7 +336,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
             </View>
           }
           ListEmptyComponent={
-            <EmptyState icon={MapIcon} title="Keine Touren gefunden" text="Zeichne eine Tour auf oder importiere GPX-Dateien, z. B. aus deinem Komoot-Export." />
+            <EmptyState icon={MapIcon} title="Keine Touren gefunden" text={IS_WEB ? 'Hol deine Touren mit „Mit Handy abgleichen“ vom iPhone, lade eine Sicherung (Einstellungen) oder importiere GPX-Dateien.' : 'Zeichne eine Tour auf oder importiere GPX-Dateien, z. B. aus deinem Komoot-Export.'} />
           }
           renderItem={({ item }) => {
             const sport = sportById[item.sport];
@@ -362,7 +368,8 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
             );
           }}
         />
-      ) : (
+      )}
+      {showMap && (
         <View style={{ flex: 1 }}>
           {appActive && (
           <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 186, right: 15 }} scaleBar scaleBarPosition={{ top: (186) + 52, right: 15 }} onPress={onMapPress as never}>
@@ -489,7 +496,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
         </View>
       )}
 
-      {!(view === 'karte' && !heat && pickedTours.length > 0) && !(view === 'liste' && scrolled) && (
+      {!pc && !(view === 'karte' && !heat && pickedTours.length > 0) && !(view === 'liste' && scrolled) && (
       <Pressable
         style={[styles.floating, { backgroundColor: c.accent, bottom: barSpace + 12 }, shadow]}
         onPress={() => {
@@ -502,7 +509,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       </Pressable>
       )}
 
-      {view === 'liste' && scrolled && (
+      {!pc && view === 'liste' && scrolled && (
         <Pressable
           accessibilityLabel="nach oben"
           style={[styles.toTop, { backgroundColor: c.accent, bottom: barSpace + 12 }, shadow]}

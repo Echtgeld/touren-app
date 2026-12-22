@@ -12,6 +12,7 @@ import { Section } from '@/components/Section';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { type Bar, BarChart } from '@/components/BarChart';
 import { getSetting, setSetting, listPeakVisits, listSports, listTours, type PeakVisitRow, type Sport, type Tour } from '@/lib/db';
+import { PAGE } from '@/lib/platform';
 import { summarizePeaks } from '@/lib/peakStats';
 import { iconFor } from '@/lib/sports';
 import { radius, sportColor } from '@/theme/colors';
@@ -333,7 +334,7 @@ export default function StatsScreen() {
   }, [navigation, shareImage, shooting, c.text]);
 
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: barSpace + 24 }}>
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: barSpace + 24 }, PAGE]}>
       <View style={{ gap: 8 }}>
         <View style={styles.dropRow}>
           <Drop label={filterLabel} active={filter !== 'alle'} onPress={() => setSheet('sport')} grow />
@@ -377,7 +378,7 @@ export default function StatsScreen() {
                 <Text style={{ fontWeight: '700', color: x.pct != null && x.pct > 0 ? '#9BB53A' : c.muted }}>
                   {x.pct == null ? '–' : `${x.pct > 0 ? '+' : ''}${x.pct} %`}
                 </Text>
-                {` gegen ${prevShown.prev}`}
+                {` gegen ${shown.prev}`}
               </Text>
             )}
           </View>

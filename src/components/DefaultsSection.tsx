@@ -16,6 +16,7 @@ import {
   TOUR_SORTS,
   TOUR_VIEWS,
 } from '@/lib/defaults';
+import { IS_WEB } from '@/lib/platform';
 import { useColors } from '@/theme/colors';
 
 /** Einstellungen → Voreinstellungen: womit Statistik, Touren, Aufzeichnen und Planen starten */
@@ -45,7 +46,7 @@ export function DefaultsSection({ sports }: { sports: Sport[] }) {
         { key: 'toursMapMode', label: 'Karte zeigt', options: TOUR_MAP_MODES },
       ],
     },
-    { title: 'Aufzeichnen', rows: [{ key: 'recordStartSport', label: 'Sportart', options: lastOrSport }] },
+    ...(IS_WEB ? [] : [{ title: 'Aufzeichnen', rows: [{ key: 'recordStartSport' as const, label: 'Sportart', options: lastOrSport }] }]),
     {
       title: 'Planen',
       rows: [
@@ -58,7 +59,7 @@ export function DefaultsSection({ sports }: { sports: Sport[] }) {
   const current = groups.flatMap((g) => g.rows).find((r) => r.key === open);
 
   return (
-    <Section icon={SlidersHorizontal} title="Voreinstellungen" hint="Womit Statistik, Touren, Aufzeichnen und Planen starten.">
+    <Section icon={SlidersHorizontal} title="Voreinstellungen" hint={IS_WEB ? 'Womit Statistik, Touren und Planen starten.' : 'Womit Statistik, Touren, Aufzeichnen und Planen starten.'}>
       <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
         Auf der Seite selbst kannst du jederzeit umstellen. Das gilt dann bis zur nächsten Änderung hier. Kartentyp und „Summen oben“ stehen bei Karten und bei deinem Profil.
       </Text>

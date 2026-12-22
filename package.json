@@ -1,17 +1,20 @@
 {
   "name": "touren-app",
   "version": "1.0.0",
-  "main": "expo-router/entry",
+  "main": "index",
   "dependencies": {
     "@maplibre/maplibre-react-native": "^11.5.2",
+    "buffer": "^6.0.3",
     "expo": "~55.0.32",
     "expo-battery": "~55.0.17",
     "expo-constants": "~55.0.17",
     "expo-document-picker": "~55.0.17",
     "expo-image-picker": "~55.0.24",
+    "expo-keep-awake": "~55.0.8",
     "expo-linking": "~55.0.17",
     "expo-location": "~55.1.15",
     "expo-media-library": "~55.0.21",
+    "expo-network": "~55.0.18",
     "expo-notifications": "~55.0.27",
     "expo-router": "~55.0.18",
     "expo-sharing": "~55.0.25",
@@ -21,24 +24,33 @@
     "expo-status-bar": "~55.0.6",
     "expo-task-manager": "~55.0.20",
     "fast-xml-parser": "^5.12.1",
+    "html2canvas": "^1.4.1",
     "lucide-react-native": "^1.88.0",
+    "maplibre-gl": "^5.24.2",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "react-native": "0.83.10",
     "react-native-safe-area-context": "~5.6.2",
     "react-native-screens": "~4.23.0",
     "react-native-svg": "15.15.3",
-    "react-native-view-shot": "4.0.3"
+    "react-native-tcp-socket": "^6.4.3",
+    "react-native-view-shot": "4.0.3",
+    "react-native-web": "^0.21.4",
+    "sql.js": "^1.17.0"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",
+    "@types/react-dom": "19.2",
+    "@types/sql.js": "^1.16.1",
     "typescript": "~5.9.2"
   },
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "web": "expo start --web"
+    "web": "node scripts/web-vendor.mjs && expo start --web",
+    "web:build": "node scripts/web-vendor.mjs && expo export -p web",
+    "web:datei": "npm run web:build && node scripts/web-file.mjs"
   },
   "private": true
 }
