@@ -436,7 +436,12 @@ export default function StatsScreen() {
               ].map((x, i) => (
                 <View key={x.label} style={[styles.mini, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.line }]}>
                   <Text style={{ fontSize: 20, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
-                  <Text style={{ fontSize: 13, color: c.muted, textAlign: 'center' }} numberOfLines={2}>{x.label}</Text>
+                  {/* Jedes Wort in eigener Zeile, sonst bricht iOS lange Wörter bei großer Schrift mittendrin um */}
+                  <View style={{ alignSelf: 'stretch' }}>
+                    {x.label.split(' ').map((word) => (
+                      <Text key={word} style={{ fontSize: 13, color: c.muted, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>{word}</Text>
+                    ))}
+                  </View>
                 </View>
               ))}
             </View>
