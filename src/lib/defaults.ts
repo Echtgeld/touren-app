@@ -60,6 +60,8 @@ export const TOUR_SORTS = [
   { id: 'aufstieg', label: 'Aufstieg (niedrigster zuerst)' },
   { id: 'sterne', label: 'Sterne (beste zuerst)' },
 ];
+/** Planungen: gleiche Auswahl wie bei den Touren, nur gibt es kein Abschlussdatum */
+export const PLAN_SORTS = TOUR_SORTS.map((s) => ({ ...s, label: s.label.replace('Abschlussdatum', 'Datum') }));
 export const TOUR_VIEWS = [
   { id: 'liste', label: 'Liste' },
   { id: 'karte', label: 'Kartenansicht' },

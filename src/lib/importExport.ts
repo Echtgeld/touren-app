@@ -2,7 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-import { getPlan, getPoints, getSport, getTour, insertFullTour, listSports, savePlan } from './db';
+import { getPlan, getPoints, getSport, getTour, insertFullTour, listPlans, listSports, savePlan } from './db';
 import type { TrackPoint } from './geo';
 import { brouterProfile, routeFromLine, type RoutePoint, thinLine, waypointsFromLine } from './routing';
 import { parseGpx, parseGpxRoute, toGpx } from './gpx';
@@ -23,18 +23,36 @@ function guessSport(name: string | null, type: string | null, fallback: string):
   return own?.id ?? fallback;
 }
 
-export type ImportResult = { imported: number; skipped: number; failed: number };
+export type ImportResult = { ids: number[]; skipped: number; failed: number; /** gelesene Dateien (auch schon vorhandene) */ read: string[] };
 
 type Progress = (done: number, total: number) => void;
-type Picked = { name: string; uri: string };
+export type GpxFile = { name: string; uri: string };
 
-export async function importGpxFiles(fallbackSport: string, onProgress?: Progress): Promise<ImportResult | null> {
+const isGpx = (name: string) => name.toLowerCase().endsWith('.gpx');
+
+/** Einzelne Dateien auswählen. „other“ = gewählte Dateien, die keine GPX-Dateien sind. */
+export async function pickGpxFiles(): Promise<{ files: GpxFile[]; other: number } | null> {
   const res = await DocumentPicker.getDocumentAsync({ type: '*/*', multiple: true, copyToCacheDirectory: true });
   if (res.canceled) return null;
-  const files = res.assets.filter((a) => a.name.toLowerCase().endsWith('.gpx'));
-  const result = await importList(files, fallbackSport, onProgress);
-  result.failed += res.assets.length - files.length;
-  return result;
+  const files = res.assets.filter((a) => isGpx(a.name)).map((a) => ({ name: a.name, uri: a.uri }));
+  return { files, other: res.assets.length - files.length };
+}
+
+/** Einen Ordner auswählen und seine GPX-Dateien auflisten (ohne Unterordner), null = abgebrochen */
+export async function pickGpxFolder(): Promise<GpxFile[] | null> {
+  let folder: Directory;
+  try {
+    folder = await Directory.pickDirectoryAsync();
+  } catch (e) {
+    // Abbrechen meldet das iPhone als Fehler
+    if (/cancel/i.test(`${(e as { code?: string }).code ?? ''} ${String(e)}`)) return null;
+    throw e;
+  }
+  return folder
+    .list()
+    .filter((x): x is File => x instanceof File && isGpx(x.name))
+    .map((f) => ({ name: f.name, uri: f.uri }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
 }
 
 /** GPX-Dateien, die am PC über iTunes/Geräte-App in den Touren-Ordner gelegt wurden */
@@ -48,14 +66,13 @@ export function sharedFolderGpx(): File[] {
   }
 }
 
-/** Importiert alle GPX-Dateien aus dem freigegebenen Ordner und verschiebt sie danach nach „Importiert“ */
-export async function importSharedFolder(fallbackSport: string, onProgress?: Progress): Promise<ImportResult> {
-  const files = sharedFolderGpx();
-  const result = await importList(files.map((f) => ({ name: f.name, uri: f.uri })), fallbackSport, onProgress);
+/** Übernommene Dateien aus dem freigegebenen Ordner nach „Importiert“ verschieben */
+export function moveImported(uris: string[]) {
   const done = new Directory(Paths.document, 'Importiert');
   if (!done.exists) done.create();
-  for (const f of files) {
+  for (const uri of uris) {
     try {
+      const f = new File(uri);
       const target = new File(done, f.name);
       if (target.exists) target.delete();
       f.move(done);
@@ -63,23 +80,17 @@ export async function importSharedFolder(fallbackSport: string, onProgress?: Pro
       // Datei bleibt liegen, wird beim nächsten Mal als „schon vorhanden“ erkannt
     }
   }
-  return result;
 }
 
-async function importList(files: Picked[], fallbackSport: string, onProgress?: Progress): Promise<ImportResult> {
-  const result: ImportResult = { imported: 0, skipped: 0, failed: 0 };
+/** Liest die Dateien nacheinander. „add“ speichert eine Datei und liefert die id, null = schon vorhanden. */
+async function importList(files: GpxFile[], add: (xml: string, fileName: string) => number | null, onProgress?: Progress): Promise<ImportResult> {
+  const result: ImportResult = { ids: [], skipped: 0, failed: 0, read: [] };
   for (let i = 0; i < files.length; i++) {
     try {
-      const xml = await new File(files[i].uri).text();
-      const gpx = parseGpx(xml);
-      if (gpx.points.length < 2) {
-        result.failed++;
-      } else {
-        const name = gpx.name?.trim() || files[i].name.replace(/\.gpx$/i, '');
-        const id = insertFullTour(name, guessSport(gpx.name, gpx.type, fallbackSport), gpx.points, 'gpx');
-        if (id) result.imported++;
-        else result.skipped++;
-      }
+      const id = add(await new File(files[i].uri).text(), files[i].name.replace(/\.gpx$/i, ''));
+      if (id) result.ids.push(id);
+      else result.skipped++;
+      result.read.push(files[i].uri);
     } catch {
       result.failed++;
     }
@@ -87,6 +98,15 @@ async function importList(files: Picked[], fallbackSport: string, onProgress?: P
     await new Promise((r) => setTimeout(r, 0)); // Oberfläche zwischendurch aktualisieren lassen
   }
   return result;
+}
+
+/** GPX-Dateien als gefahrene Touren übernehmen */
+export function importGpxAsTours(files: GpxFile[], fallbackSport: string, onProgress?: Progress): Promise<ImportResult> {
+  return importList(files, (xml, fileName) => {
+    const gpx = parseGpx(xml);
+    if (gpx.points.length < 2) throw new Error('leer');
+    return insertFullTour(gpx.name?.trim() || fileName, guessSport(gpx.name, gpx.type, fallbackSport), gpx.points, 'gpx');
+  }, onProgress);
 }
 
 export async function shareTourGpx(tourId: number) {
@@ -128,11 +148,12 @@ ${pts}
   await Sharing.shareAsync(file.uri, { mimeType: 'application/gpx+xml', UTI: 'com.topografix.gpx', dialogTitle: 'Geplante Tour als GPX teilen' });
 }
 
-/** Aus Trackpunkten (GPX oder gefahrene Tour) eine Planung machen. Liefert die id. */
-function planFromPoints(name: string, sport: string, points: TrackPoint[], source: 'gpx' | 'tour'): number {
+const planLine = (points: TrackPoint[]) => thinLine(points.map((p) => [p.lon, p.lat, p.ele ?? undefined] as RoutePoint));
+
+/** Aus einer Linie (GPX oder gefahrene Tour) eine Planung machen. Liefert die id. */
+function planFromLine(name: string, sport: string, line: RoutePoint[], source: 'gpx' | 'tour'): number {
   const sp = getSport(sport);
   const kind = brouterProfile(sp?.icon, sp?.name).kind;
-  const line = thinLine(points.map((p) => [p.lon, p.lat, p.ele ?? undefined] as RoutePoint));
   const route = routeFromLine(line, kind);
   return savePlan(null, {
     name,
@@ -149,23 +170,18 @@ function planFromPoints(name: string, sport: string, points: TrackPoint[], sourc
 }
 
 /** GPX-Dateien als Planung übernehmen (z. B. eine Route aus Komoot oder von einer Webseite) */
-export async function importGpxAsPlans(fallbackSport: string): Promise<{ ids: number[]; failed: number } | null> {
-  const res = await DocumentPicker.getDocumentAsync({ type: '*/*', multiple: true, copyToCacheDirectory: true });
-  if (res.canceled) return null;
-  const ids: number[] = [];
-  let failed = 0;
-  for (const a of res.assets) {
-    try {
-      if (!a.name.toLowerCase().endsWith('.gpx')) throw new Error('keine GPX');
-      const gpx = parseGpxRoute(await new File(a.uri).text());
-      if (gpx.points.length < 2) throw new Error('leer');
-      const name = gpx.name?.trim() || a.name.replace(/\.gpx$/i, '');
-      ids.push(planFromPoints(name, guessSport(gpx.name, gpx.type, fallbackSport), gpx.points, 'gpx'));
-    } catch {
-      failed++;
-    }
-  }
-  return { ids, failed };
+export function importGpxAsPlans(files: GpxFile[], fallbackSport: string, onProgress?: Progress): Promise<ImportResult> {
+  // Gleicher Verlauf = schon vorhanden, damit ein Ordner gefahrlos zweimal importiert werden kann
+  const known = new Set(listPlans().map((p) => p.line));
+  return importList(files, (xml, fileName) => {
+    const gpx = parseGpxRoute(xml);
+    if (gpx.points.length < 2) throw new Error('leer');
+    const line = planLine(gpx.points);
+    const key = JSON.stringify(line);
+    if (known.has(key)) return null;
+    known.add(key);
+    return planFromLine(gpx.name?.trim() || fileName, guessSport(gpx.name, gpx.type, fallbackSport), line, 'gpx');
+  }, onProgress);
 }
 
 /** Eine gefahrene Tour als Planung speichern, z. B. um sie nochmal nachzufahren */
@@ -173,5 +189,5 @@ export function planFromTour(tourId: number): number | null {
   const tour = getTour(tourId);
   const points = getPoints(tourId).filter((p) => p.acc == null || p.acc <= 35);
   if (!tour || points.length < 2) return null;
-  return planFromPoints(tour.name, tour.sport, points, 'tour');
+  return planFromLine(tour.name, tour.sport, planLine(points), 'tour');
 }

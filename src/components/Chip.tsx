@@ -23,12 +23,14 @@ export function ChipRow({ children, count, style }: { children: ReactNode; count
   return (
     <View style={[styles.row, style]}>
       {children}
-      {Array.from({ length: Math.max(0, 3 - count) }, (_, i) => <View key={i} style={{ flex: 1 }} />)}
+      {Array.from({ length: Math.max(0, 3 - count) }, (_, i) => <View key={i} style={styles.gap} />)}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 6 },
-  chip: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 9, paddingHorizontal: 8, borderRadius: radius.pill },
+  // gleicher Innenabstand wie ein Knopf, sonst werden die Knöpfe daneben breiter
+  gap: { flex: 1, paddingHorizontal: 6 },
+  chip: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 9, paddingHorizontal: 6, borderRadius: radius.pill },
 });
