@@ -11,10 +11,10 @@ import { VoiceSection } from '@/components/VoiceSection';
 import { RecordingSettings } from '@/components/RecordingSettings';
 import { Section } from '@/components/Section';
 import { Button, Segmented } from '@/components/ui';
-import { daysSinceBackup, exportBackup, importBackup } from '@/lib/backup';
+import { daysSinceBackup, exportBackup, importBackup, restartApp } from '@/lib/backup';
 import { pickAvatarPhoto } from '@/lib/avatarPhoto';
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/theme/appearance';
-import { addSport, type Collection, deleteCollection, getSetting, hideSport, listCollections, listSports, renameCollection, reorderSports, setSetting, type Sport, updateSport } from '@/lib/db';
+import { addSport, type Collection, deleteCollection, getRecordingState, getSetting, hideSport, listCollections, listSports, renameCollection, reorderSports, setSetting, type Sport, updateSport } from '@/lib/db';
 import { GUIDE, SERVICES } from '@/lib/guide';
 import { VERSION_TEXT } from '@/lib/version';
 import { placeNamesEnabled, setPlaceNamesEnabled } from '@/lib/places';
@@ -70,9 +70,19 @@ export default function SettingsScreen() {
   }
 
   async function onRestore() {
+    // Danach startet die App neu, das würde die Aufzeichnung unterbrechen. Am PC wird nie aufgezeichnet,
+    // eine Sicherung vom iPhone kann den Vermerk aber mitbringen.
+    if (!IS_WEB && getRecordingState()) return Alert.alert('Gerade nicht möglich', 'Beende zuerst die laufende Aufzeichnung.');
     try {
       const r = await importBackup();
-      if (r) Alert.alert('Wiederhergestellt', `${r.imported} Touren übernommen${r.skipped ? `, ${r.skipped} waren schon vorhanden` : ''}.`);
+      if (!r) return;
+      const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+      const text = [
+        `Übernommen: ${n(r.imported, 'Tour', 'Touren')}, ${n(r.plans, 'Planung', 'Planungen')}, ${n(r.collections, 'Sammlung', 'Sammlungen')}.`,
+        r.skipped ? `Schon vorhanden: ${n(r.skipped, 'Tour', 'Touren')}.` : '',
+        r.settings ? 'Auch Einstellungen wurden übernommen. Summit startet dafür jetzt neu.' : '',
+      ];
+      Alert.alert('Wiederhergestellt', text.filter(Boolean).join('\n'), [{ text: 'OK', onPress: () => { if (r.settings) restartApp(); } }]);
       reload();
     } catch (e) {
       Alert.alert('Wiederherstellen fehlgeschlagen', `Die Datei ist keine Touren-Sicherung. (${String(e)})`);
@@ -311,8 +321,8 @@ export default function SettingsScreen() {
       >
         <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
           {IS_WEB
-            ? 'Speichert alle Touren in einer Datei. Eine Sicherung vom iPhone kannst du hier laden, und umgekehrt.'
-            : 'Speichert alle Touren in einer Datei, z. B. in „Dateien“, auf dem PC oder per AirDrop. Damit kannst du alles auf ein neues iPhone übernehmen.'}
+            ? 'Speichert alles in einer Datei: Touren, Planungen, Sammlungen und Einstellungen. Eine Sicherung vom iPhone kannst du hier laden, und umgekehrt.'
+            : 'Speichert alles in einer Datei: Touren, Planungen, Sammlungen und Einstellungen. Lege sie z. B. in „Dateien“, auf dem PC oder per AirDrop ab. Damit kannst du alles auf ein neues iPhone übernehmen.'}
         </Text>
         <Button
           variant="secondary"

@@ -125,7 +125,8 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 *Sicherung*
 • Einstellungen → Sicherung → „Sicherung erstellen“. Bewahre die Datei nicht nur auf dem iPhone auf
 • Nach 30 Tagen erinnert dich die App an eine neue Sicherung
-• „Aus Sicherung wiederherstellen“ holt fehlende Touren, Planungen und Sportarten zurück. Sammlungen und Einstellungen sind nicht dabei
+• „Aus Sicherung wiederherstellen“ holt fehlende Touren, Planungen, Sammlungen, Sportarten und Einstellungen zurück. Was schon da ist, bleibt unverändert
+• Nicht dabei sind Fotos (auch das eigene Profilfoto) und Offline-Karten
 • Löschst du die App oder am PC die Browserdaten, sind die Touren dort weg
 
 *Alle 7 Tage neu installieren*
