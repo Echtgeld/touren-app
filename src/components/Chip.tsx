@@ -5,10 +5,10 @@ import { Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } fro
 import { radius, useColors } from '@/theme/colors';
 
 /** Knopf für Filter und Auswahl. Ohne eigenes Symbol steht rechts ein Pfeil (öffnet ein Auswahlfenster). */
-export function Chip({ label, active, icon, wide, onPress }: { label: string; active?: boolean; /** etwas breiter, damit „Alle Sportarten“ ganz zu lesen ist */ wide?: boolean; icon?: ReactNode; onPress: () => void }) {
+export function Chip({ label, active, icon, wide, onPress }: { label: string; active?: boolean; /** etwas breiter, damit „Alle Sportarten“ und „GPX importieren“ ganz zu lesen sind */ wide?: boolean; icon?: ReactNode; onPress: () => void }) {
   const c = useColors();
   return (
-    <Pressable onPress={onPress} style={[styles.chip, wide && { flex: 1.4 }, { backgroundColor: active ? c.accentSoft : c.surface2 }]}>
+    <Pressable onPress={onPress} style={[styles.chip, wide && { flex: 1.5 }, { backgroundColor: active ? c.accentSoft : c.surface2 }]}>
       {icon}
       <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: '600', color: active ? c.accentText : c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
         {label}
