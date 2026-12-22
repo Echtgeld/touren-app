@@ -75,7 +75,7 @@ export default function ProfileView() {
     cameraRef.current?.fitBounds(fitBox([w, so, e, n], win, PADDING), { padding: PADDING, duration: 500 });
   }
   const kind = PROFILE_KINDS[kindIdx];
-  const color = kind.id === 'hoehe' ? c.accent : c.route;
+  const color = kind.id === 'hoehe' ? c.elevation : c.route;
 
   const p = cursor != null ? profile[cursor] : null;
   const marker = useMemo<GeoJSON.Feature | null>(

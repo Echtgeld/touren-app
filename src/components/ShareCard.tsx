@@ -105,7 +105,7 @@ export function ShareCard({
         {hasEle && (
           <Card style={{ gap: 12 }}>
             <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>Höhenprofil</Text>
-            <ProfileChart unit="m" color={c.accent} height={130} data={profile.map((p) => ({ x: p.d, y: p.ele }))} bands={grades} />
+            <ProfileChart unit="m" color={c.elevation} height={130} data={profile.map((p) => ({ x: p.d, y: p.ele }))} bands={grades} />
             <GradeLegend />
             <ValueGrid
               columns={2}

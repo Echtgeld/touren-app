@@ -1,16 +1,22 @@
-import { MapPin, Mountain, Search } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { Clock, LocateFixed, MapPin, Mountain, Search, X } from 'lucide-react-native';
+import { type ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { offlinePeaks, type Place, searchPlaces } from '@/lib/placeSearch';
 import { useColors } from '@/theme/colors';
 
-/** Ziel suchen (Ort über Photon, Gipfel offline), z. B. während der Aufzeichnung */
-export function GoalSheet({ visible, near, hasGoal, onPick, onClose }: {
+/** Ort (über Photon) oder Gipfel (offline) suchen, beim Planen und als Ziel während der Aufzeichnung */
+export function PlaceSheet({ visible, title, near, hint, recent = [], onClearRecent, onHere, onPick, onClose }: {
   visible: boolean;
+  title: string;
   near: [number, number] | null;
-  hasGoal: boolean;
+  hint?: string;
+  /** Zuletzt gesuchte Orte, stehen da, bevor man tippt */
+  recent?: Place[];
+  onClearRecent?: () => void;
+  /** Zeile „Aktueller Standort“ über den zuletzt gesuchten Orten */
+  onHere?: () => void;
   onPick: (p: Place) => void;
   onClose: () => void;
 }) {
@@ -56,9 +62,21 @@ export function GoalSheet({ visible, near, hasGoal, onPick, onClose }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
+  const row = (key: string, icon: ReactNode, name: string, detail: string, onPress: () => void) => (
+    <Pressable key={key} onPress={onPress} style={[styles.result, { borderBottomColor: c.line }]}>
+      {icon}
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={1}>{name}</Text>
+        {!!detail && <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{detail}</Text>}
+      </View>
+    </Pressable>
+  );
+  const typing = query.trim().length >= 2;
+
   return (
-    <BottomSheet visible={visible} title={hasGoal ? 'Weiteres Ziel' : 'Ziel eingeben'} onClose={onClose}>
-      <View style={{ gap: 10 }}>
+    <BottomSheet visible={visible} title={title} onClose={onClose}>
+      {/* Mindesthöhe, damit das Fenster beim Tippen nicht springt */}
+      <View style={{ gap: 10, minHeight: 320 }}>
         <View style={[styles.searchBox, { backgroundColor: c.surface2 }]}>
           <Search size={18} color={c.muted} />
           <TextInput
@@ -73,25 +91,30 @@ export function GoalSheet({ visible, near, hasGoal, onPick, onClose }: {
             style={{ flex: 1, fontSize: 16, color: c.text, paddingVertical: 0 }}
           />
           {searching && <ActivityIndicator size="small" color={c.muted} />}
+          {query.length > 0 && (
+            <Pressable hitSlop={10} accessibilityLabel="Suche löschen" onPress={() => setQuery('')}>
+              <X size={18} color={c.muted} />
+            </Pressable>
+          )}
         </View>
         <View>
-          {results.map((r) => (
-            <Pressable key={r.key} onPress={() => onPick(r)} style={[styles.result, { borderBottomColor: c.line }]}>
-              {r.peak ? <Mountain size={18} color="#8A5A2B" /> : <MapPin size={18} color={c.muted} />}
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={1}>{r.name}</Text>
-                {!!r.detail && <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{r.detail}</Text>}
-              </View>
-            </Pressable>
-          ))}
-          {query.trim().length >= 2 && results.length === 0 && !searching && (
+          {!typing && onHere && row('hier', <LocateFixed size={18} color={c.accent} />, 'Aktueller Standort', '', onHere)}
+          {!typing && recent.length > 0 && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingTop: 12, paddingBottom: 4 }}>
+              <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: c.muted }}>Zuletzt gesucht</Text>
+              <Pressable hitSlop={8} onPress={onClearRecent}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: c.danger }}>Löschen</Text>
+              </Pressable>
+            </View>
+          )}
+          {!typing && recent.map((r) => row(`z${r.key}`, <Clock size={18} color={c.muted} />, r.name, r.detail, () => onPick(r)))}
+          {results.map((r) => row(r.key, r.peak ? <Mountain size={18} color={c.route} /> : <MapPin size={18} color={c.muted} />, r.name, r.detail, () => onPick(r)))}
+          {typing && results.length === 0 && !searching && (
             <Text style={{ padding: 12, color: c.muted }}>{error ?? 'Nichts gefunden'}</Text>
           )}
           {results.length > 0 && error && <Text style={{ padding: 12, fontSize: 13, color: c.muted }}>{error}</Text>}
         </View>
-        <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
-          Tipp: Lange auf die Karte drücken, um einen beliebigen Punkt als Ziel zu wählen.
-        </Text>
+        {!!hint && <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>{hint}</Text>}
       </View>
     </BottomSheet>
   );

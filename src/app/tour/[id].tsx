@@ -325,7 +325,7 @@ export default function TourDetail() {
             <ChartHead title="Höhenprofil" art="hoehe" icon={TrendingUp} />
             <ProfileChart
               unit="m"
-              color={c.accent}
+              color={c.elevation}
               data={profile.map((p) => ({ x: p.d, y: p.ele }))}
               bands={grades}
               cursor={cur?.art === 'hoehe' ? cur.i : null}

@@ -32,8 +32,8 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Planen*
 1. „Planen“ öffnen und „Neue Tour planen“ tippen
-2. Ziel auf der Karte antippen oder oben einen Ort oder Gipfel suchen. Einen Suchtreffer übernimmst du mit einem Tipp auf sein Fähnchen
-3. „Als Ziel ab Standort“ tippen. Soll die Tour woanders beginnen, setzt du den ersten Punkt mit „Als Start“
+2. Ziel auf der Karte antippen oder unten im Fenster einen Ort oder Gipfel suchen. Die App zeigt gleich den Weg von deinem Standort dorthin
+3. „Als Ziel“ oder „Zwischenstopp“ wählen und „Zur Tour hinzufügen“ tippen. Ein Zwischenstopp als erster Punkt führt wieder zurück zum Start. Soll die Tour woanders beginnen, setzt du den ersten Punkt mit „Als Start“
 4. Weitere Punkte antippen, „Ans Ende“ oder „Zwischenstopp“ wählen und „Zur Tour hinzufügen“ tippen
 5. „Speichern“ tippen
 • Auf die Route tippen: Zwischenstopp genau dort

@@ -7,7 +7,7 @@ import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, useW
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
-import { GoalSheet } from '@/components/GoalSheet';
+import { PlaceSheet } from '@/components/PlaceSheet';
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -591,10 +591,11 @@ export default function RecordScreen() {
         </View>
       )}
 
-      <GoalSheet
+      <PlaceSheet
         visible={goalSheet}
+        title={guide ? 'Weiteres Ziel' : 'Ziel eingeben'}
         near={near}
-        hasGoal={!!guide}
+        hint="Tipp: Lange auf die Karte drücken, um einen beliebigen Punkt als Ziel zu wählen."
         onPick={(p: Place) => chooseGoal([p.lon, p.lat], p.name)}
         onClose={() => setGoalSheet(false)}
       />
@@ -654,7 +655,7 @@ export default function RecordScreen() {
                 ))}
                 <View style={{ width: pageWidth, justifyContent: 'center' }}>
                   {profile.filter((p) => p.ele != null).length > 1 ? (
-                    <ProfileChart data={profile.map((p) => ({ x: p.d, y: p.ele }))} unit="m" color={c.accent} height={96} />
+                    <ProfileChart data={profile.map((p) => ({ x: p.d, y: p.ele }))} unit="m" color={c.elevation} height={96} />
                   ) : (
                     <Text style={[styles.label, { color: c.muted }]}>Höhenprofil erscheint nach den ersten Metern</Text>
                   )}

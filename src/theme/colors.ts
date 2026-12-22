@@ -1,20 +1,23 @@
 import { useColorScheme } from 'react-native';
 
-// Farben wie in der Einkaufsliste: hell/dunkel automatisch, grüner Akzent, weiße Karten.
+// Farben an Komoot angelehnt (dunkel aus Screenshots abgelesen): warmes Grau, gelbgrüner Akzent. Hell/dunkel automatisch.
+// Im hellen Modus ist der Akzent dunkler, damit Schrift und Symbole auf Weiß lesbar bleiben.
 const light = {
-  bg: '#F2F3F5',
+  bg: '#F4F2EC',
   surface: '#FFFFFF',
-  surface2: '#F2F4F1',
-  text: '#1B1D1F',
-  muted: '#6F7479',
-  line: '#E7E9EC',
-  accent: '#3F8F4B',
-  accentSoft: '#E4F1E5',
-  accentText: '#2D6B37',
+  surface2: '#F1EFE8',
+  text: '#1B1A16',
+  muted: '#6D6A63',
+  line: '#E5E2D9',
+  accent: '#6A7114',
+  accentSoft: '#EEF0CF',
+  accentText: '#565C0E',
   danger: '#D64545',
   route: '#E8642C',
   /** Linie einer Tour auf Karten und in Vorschauen (blau wie bei Komoot, gleich wie beim Planen) */
   track: '#2F6FDE',
+  /** Höhenprofil ohne starke Steigung */
+  elevation: '#7DA534',
   /** runde Knöpfe auf Karten: deutlich abgesetzt von der Karte */
   mapButton: '#FFFFFF',
   mapButtonBorder: 'rgba(0,0,0,0.12)',
@@ -22,22 +25,26 @@ const light = {
 };
 
 const dark: typeof light = {
-  bg: '#0F1112',
-  surface: '#1B1E20',
-  surface2: '#25292B',
-  text: '#EEF0F1',
-  muted: '#9AA1A6',
-  line: '#2C3033',
-  accent: '#5CB86A',
-  accentSoft: '#1F3324',
-  accentText: '#8FD49A',
-  danger: '#FF6B6B',
-  route: '#FF7A3D',
+  bg: '#1B1A16',
+  surface: '#32312F',
+  surface2: '#454442',
+  text: '#EEEDE9',
+  muted: '#ABA9A4',
+  line: '#4A4947',
+  accent: '#C1C054',
+  accentSoft: '#4A4A2A',
+  accentText: '#D3D67C',
+  danger: '#FF8A75',
+  route: '#F98F52',
   track: '#2F6FDE',
-  mapButton: '#30353A',
+  elevation: '#88AD3C',
+  mapButton: '#32312F',
   mapButtonBorder: 'rgba(255,255,255,0.28)',
-  onAccent: '#FFFFFF',
+  onAccent: '#1B1A16',
 };
+
+/** Punkte einer Route auf der Karte wie bei Komoot, die Beschriftung darauf ist dunkel */
+export const POINT = { start: '#B1B88F', via: '#EEEDE9', end: '#F9BF99', text: '#1B1A16' };
 
 export type Colors = typeof light;
 

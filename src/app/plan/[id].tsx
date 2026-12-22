@@ -1,9 +1,9 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, OfflineManager, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ArrowLeftRight, ChevronDown, ChevronUp, Clock, CloudDownload, Copy, Ellipsis, Eye, EyeOff, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, TrendingUp, Undo2, X } from 'lucide-react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ArrowLeft, ArrowLeftRight, ChevronDown, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, TrendingUp, Undo2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
@@ -12,26 +12,31 @@ import { GradeLegend } from '@/components/GradeLegend';
 import { WayBar } from '@/components/WayBar';
 import { ProfileChart } from '@/components/ProfileChart';
 import { SportPicker } from '@/components/SportPicker';
-import { Button, ValueGrid } from '@/components/ui';
+import { ValueGrid } from '@/components/ui';
 import { deletePlan, getLastSport, getPlan, getSetting, getSport, listSports, listTours, renamePlan, sportWord, savePlan, setPlanRating, setSetting } from '@/lib/db';
 import { duration, km, meters, kmExact } from '@/lib/format';
 import { gradeColors, haversine, type ProfilePoint } from '@/lib/geo';
 import { sharePlanGpx } from '@/lib/importExport';
 import { peaksInBounds } from '@/lib/peaks';
-import { offlinePeaks, type Place, searchPlaces } from '@/lib/placeSearch';
-import { brouterProfile, type LngLat, mixedRoute, type RouteResult, routeFromLine, type RoutePoint, straightRoute, WAY_KINDS, type WayMix } from '@/lib/routing';
-import { fitBox } from '@/lib/mapFit';
-import { FLOAT_GAP, radius, shadow, useColors } from '@/theme/colors';
+import type { Place } from '@/lib/placeSearch';
+import { brouterProfile, type LngLat, mixedRoute, type RouteResult, routeFromLine, type RoutePoint, straightRoute, type WayMix } from '@/lib/routing';
+import { boxOf, fitBox } from '@/lib/mapFit';
+import { FLOAT_GAP, floatPanel, MAP_BUTTON, POINT, radius, shadow, useColors } from '@/theme/colors';
 import { MAP_TYPES, useMapType } from '@/theme/map';
 import { BottomSheet } from '@/components/BottomSheet';
 import { OptionSheet } from '@/components/OptionSheet';
+import { PlaceSheet } from '@/components/PlaceSheet';
+import { SwipeSheet } from '@/components/SwipeSheet';
 import { NameDialog } from '@/components/NameDialog';
 import { getDefault } from '@/lib/defaults';
 import { IS_WEB, NO_LOCATION, usePcLayout } from '@/lib/platform';
 import { useAppActive } from '@/lib/useAppActive';
 
 const FALLBACK: LngLat = [10.3, 47.55];
-const FIT = { top: 80, bottom: 60, left: 50, right: 70 };
+
+const NO_WAY = 'Kein Weg gefunden. Gerade Linien werden gezeigt.';
+type PinMode = 'ende' | 'zwischen';
+type Pin = { p: LngLat; at: number | null; title: string; follow: boolean; me: LngLat | null | undefined; show: boolean };
 
 /** Meter pro Bildschirmpunkt bei dieser Zoomstufe (MapLibre: 512er-Kacheln) */
 const metersPerPx = (lat: number, zoom: number) => (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom;
@@ -74,6 +79,38 @@ function readWaypoints(json: string | undefined, routed: boolean): { points: Lng
   return { points, straight };
 }
 
+/** Rundtour: Das Ziel liegt auf dem Start */
+const isLoop = (points: LngLat[]) => points.length > 2 && flatDist(points[0], points[points.length - 1]) < 30;
+
+/** Stelle in der Punkteliste, an der ein neuer Punkt den kleinsten Umweg macht */
+function cheapestInsert(points: LngLat[], p: LngLat): number {
+  let best = points.length - 1;
+  let bestCost = Infinity;
+  for (let i = 0; i < points.length - 1; i++) {
+    const cost = flatDist(points[i], p) + flatDist(p, points[i + 1]) - flatDist(points[i], points[i + 1]);
+    if (cost < bestCost) {
+      bestCost = cost;
+      best = i + 1;
+    }
+  }
+  return best;
+}
+
+/**
+ * Punkteliste mit der roten Markierung und das neue Stück Weg dazu (für die Vorschau).
+ * Der erste Punkt führt wie bei Komoot vom Standort dorthin, als Zwischenstopp auch wieder zurück zum Start.
+ */
+function withPin(points: LngLat[], { p, at, me }: Pin, mode: PinMode): { next: LngLat[]; part: LngLat[] } {
+  if (points.length < 2) {
+    const start = points[0] ?? (me && flatDist(me, p) > 30 ? me : null);
+    if (!start) return { next: [p], part: [] };
+    return { next: mode === 'ende' ? [start, p] : [start, p, start], part: [start, p] };
+  }
+  // Rundtour: „Ans Ende“ heißt vor das Ziel (das auf dem Start liegt)
+  const pos = mode === 'zwischen' ? (at ?? cheapestInsert(points, p)) : isLoop(points) ? points.length - 1 : points.length;
+  return { next: [...points.slice(0, pos), p, ...points.slice(pos)], part: [points[pos - 1], p, ...points.slice(pos, pos + 1)] };
+}
+
 /** Zuletzt gesuchte Orte (höchstens 6) */
 function recentPlaces(): Place[] {
   try {
@@ -106,7 +143,8 @@ async function currentPosition(): Promise<LngLat | null> {
 export default function PlanEditor() {
   const pc = usePcLayout();
   const win = useWindowDimensions();
-  // Höhe des Fensters zur roten Markierung, die Kartenknöpfe stehen darüber
+  // Höhe des unteren Fensters (Planung oder rote Markierung), die Kartenknöpfe stehen darüber
+  const [panelH, setPanelH] = useState(190);
   const [pinH, setPinH] = useState(0);
   const appActive = useAppActive();
   const c = useColors();
@@ -133,8 +171,13 @@ export default function PlanEditor() {
   straightRef.current = straightKeys;
   const [follow, setFollow] = useState(existing ? existing.routed === 1 : getDefault('planFollow') !== 'aus');
   // Getippte Stelle: erst eine Markierung, Wegpunkt wird sie erst mit „Hinzufügen“
-  const [pin, setPin] = useState<{ p: LngLat; at: number | null; title: string; follow: boolean; away: number | null; me?: LngLat | null } | null>(null);
-  const [pinMode, setPinMode] = useState<'ende' | 'zwischen'>(() => (getSetting('planPinMode') === 'zwischen' ? 'zwischen' : 'ende'));
+  // me: Standort, undefined = wird noch bestimmt, null = nicht verfügbar. show: Weg dorthin ganz zeigen (nach einer Suche)
+  const [pin, setPin] = useState<Pin | null>(null);
+  const [pinMode, setPinMode] = useState<PinMode>('ende');
+  // Weg zur roten Markierung, schon bevor sie Teil der Tour ist
+  const [preview, setPreview] = useState<(RouteResult & { failed: boolean }) | null>(null);
+  // Zuletzt bestimmter Standort, damit die Markierung nicht jedes Mal darauf wartet
+  const lastMe = useRef<LngLat | null | undefined>(undefined);
   const [recent, setRecent] = useState<Place[]>(recentPlaces);
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -164,16 +207,13 @@ export default function PlanEditor() {
   const [showMine, setShowMine] = useState(getSetting('planShowMine') === '1');
   const [nameDialog, setNameDialog] = useState<null | { title: string; preset: string; onDone: (n: string) => void }>(null);
   const cameraRef = useRef<CameraRef>(null);
-  // ungefähre Größe der Karte zwischen Kopfzeile und unterem Bereich
-  const mapSize = { width: win.width, height: win.height * 0.7 };
+  const mapSize = { width: win.width, height: win.height };
+  const top = insets.top + 8;
+  const fit = { top: top + MAP_BUTTON + 24, bottom: FLOAT_GAP + (pc ? 0 : panelH) + 30, left: 50, right: 70 };
+  const loop = isLoop(points);
   // Sichtbarer Ausschnitt, für Gipfelnamen und die Suche nach nahen Treffern
   const [view, setView] = useState<{ center: LngLat; zoom: number; bounds: [number, number, number, number] } | null>(null);
-  const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [results, setResults] = useState<Place[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [target, setTarget] = useState<Place | null>(null);
   // Tippen auf einen Wegpunkt soll keinen neuen Punkt setzen: kurz warten, ob ein Wegpunkt getroffen wurde
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const markerHit = useRef(0);
@@ -183,7 +223,8 @@ export default function PlanEditor() {
     if (existing) return;
     (async () => {
       // Am PC nicht auf die Standortfrage des Browsers warten
-      const pos = await (IS_WEB ? Promise.race([currentPosition(), new Promise<null>((r) => setTimeout(() => r(null), 2500))]) : currentPosition());
+      const me = locateMe();
+      const pos = await (IS_WEB ? Promise.race([me, new Promise<null>((r) => setTimeout(() => r(null), 2500))]) : me);
       if (pos) return setCenter(pos);
       const t = listTours()[0];
       const first = t?.line ? (JSON.parse(t.line)[0] as LngLat) : null;
@@ -193,39 +234,6 @@ export default function PlanEditor() {
 
   const sp = getSport(sport);
   const kind = brouterProfile(sp?.icon, sp?.name);
-
-  // Suche: Gipfel sofort aus der eingebauten Liste, Orte etwas verzögert über Photon
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      setResults([]);
-      setSearchError(null);
-      setSearching(false);
-      return;
-    }
-    const near = view?.center ?? center;
-    const peaks = offlinePeaks(q, near);
-    setResults(peaks);
-    const ctrl = new AbortController();
-    setSearching(true);
-    const t = setTimeout(async () => {
-      try {
-        const places = await searchPlaces(q, near, ctrl.signal);
-        const seen = new Set(peaks.map((p) => `${p.name}|${p.lat.toFixed(2)}|${p.lon.toFixed(2)}`));
-        setResults([...peaks, ...places.filter((p) => !seen.has(`${p.name}|${p.lat.toFixed(2)}|${p.lon.toFixed(2)}`))]);
-        setSearchError(null);
-      } catch {
-        if (!ctrl.signal.aborted) setSearchError('Orte brauchen Internet. Gipfel werden trotzdem gefunden.');
-      } finally {
-        if (!ctrl.signal.aborted) setSearching(false);
-      }
-    }, 400);
-    return () => {
-      ctrl.abort();
-      clearTimeout(t);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
 
   // Gipfelnamen auf der Karte, sobald weit genug hineingezoomt ist
   const peakData = useMemo(() => {
@@ -241,68 +249,84 @@ export default function PlanEditor() {
     };
   }, [view]);
 
+  /** Suchtreffer gewählt: Karte dorthin und gleich die rote Markierung setzen */
   function pick(p: Place) {
-    Keyboard.dismiss();
     setSearchOpen(false);
-    setTarget(p);
+    openPin([p.lon, p.lat], null, p.name, true);
     const next = [p, ...recent.filter((x) => x.key !== p.key)].slice(0, 6);
     setRecent(next);
     setSetting('planRecentPlaces', JSON.stringify(next));
     if (p.bbox && (p.bbox[2] - p.bbox[0] > 0.01 || p.bbox[3] - p.bbox[1] > 0.01)) {
-      cameraRef.current?.fitBounds(fitBox(p.bbox, mapSize, FIT), { padding: FIT, duration: 800 });
+      cameraRef.current?.fitBounds(fitBox(p.bbox, mapSize, fit), { padding: fit, duration: 800 });
     } else {
       cameraRef.current?.flyTo({ center: [p.lon, p.lat], zoom: p.peak ? 14 : 15, duration: 800 });
     }
   }
 
-  function addTarget() {
-    if (!target) return;
-    markerHit.current = Date.now();
-    if (pending.current) {
-      clearTimeout(pending.current);
-      pending.current = null;
-    }
-    openPin([target.lon, target.lat], null, target.name);
-    setTarget(null);
-  }
-
   /** Markierung an der getippten Stelle zeigen (noch kein Wegpunkt) */
-  function openPin(p: LngLat, at: number | null, title?: string) {
-    setPin({ p, at, title: title ?? (points.length <= 1 ? 'Ziel' : 'Wegpunkt'), follow, away: null });
+  function openPin(p: LngLat, at: number | null, title = 'Wegpunkt', show = false) {
+    setPreview(null);
+    setPinMode(at != null ? 'zwischen' : points.length >= 2 && getSetting('planPinMode') === 'zwischen' ? 'zwischen' : 'ende');
+    setPin({ p, at, title, follow, me: lastMe.current ?? undefined, show });
     // Entfernung vom Standort, wie bei Komoot; der Standort dient beim ersten Punkt als Start
-    currentPosition().then((me) => {
-      if (me) setPin((x) => (x && x.p === p ? { ...x, away: flatDist(me, p), me } : x));
-    });
+    const known = (me: LngLat | null) => setPin((x) => (x && x.p === p && (me || !x.me) ? { ...x, me } : x));
+    locateMe().then(known);
+    // Antwortet das Gerät nicht (z. B. offene Standortfrage), geht es ohne Standort weiter
+    setTimeout(() => setPin((x) => (x && x.p === p && x.me === undefined ? { ...x, me: null } : x)), 7000);
   }
 
-  /** Markierung als Wegpunkt übernehmen: ans Ende oder als Zwischenstopp */
+  function closePin() {
+    setPin(null);
+    setPreview(null);
+  }
+
+  async function locateMe() {
+    const me = await currentPosition();
+    if (me) lastMe.current = me;
+    return me;
+  }
+
+  /** Markierung als Wegpunkt übernehmen. Die Vorschau bleibt stehen, bis die neue Route da ist. */
   function addPin(asStart = false) {
     if (!pin) return;
-    const { p, at, me } = pin;
-    const straightNew = !pin.follow;
-    if (points.length === 0 && !asStart && me && flatDist(me, p) > 30) {
-      // Erster Punkt: wie bei Komoot ist der Standort der Start, der Punkt das Ziel – der Weg erscheint sofort
-      change(() => [me, p], straightNew);
-    } else if (points.length < 2 || pinMode === 'ende') {
-      // Rundtour: „Ans Ende“ heißt vor das Ziel (das auf dem Start liegt)
-      change((list) => (loop ? [...list.slice(0, -1), p, list[list.length - 1]] : [...list, p]), straightNew);
-    } else {
-      const pos = at ?? cheapestInsert(p);
-      change((list) => [...list.slice(0, pos), p, ...list.slice(pos)], straightNew);
-    }
+    change(() => (asStart ? [pin.p] : withPin(points, pin, pinMode).next), !pin.follow);
     setPin(null);
   }
 
+  // Weg zur roten Markierung suchen, sobald sie gesetzt ist (wie bei Komoot)
+  useEffect(() => {
+    if (!pin) return;
+    const { part } = withPin(points, pin, pinMode);
+    if (part.length < 2) return setPreview(null);
+    const ctrl = new AbortController();
+    const t = setTimeout(async () => {
+      try {
+        const r = await mixedRoute(part, part.map(() => !pin.follow), kind.profile, kind.kind, ctrl.signal);
+        if (ctrl.signal.aborted) return;
+        setPreview(r);
+        const box = pin.show && boxOf(r.line);
+        if (box) cameraRef.current?.fitBounds(fitBox(box, mapSize, fit), { padding: fit, duration: 700 });
+      } catch {
+        // abgebrochen, weil die Markierung schon woanders steht
+      }
+    }, 150);
+    return () => {
+      ctrl.abort();
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pin?.p, pin?.me?.[0], pin?.me?.[1], pin?.follow, pinMode, points, kind.profile, kind.kind]);
+
   /** Aktuellen Standort als Start (A) setzen; vorhandene Punkte bleiben dahinter */
   async function startHere() {
-    const pos = await currentPosition();
+    const pos = await locateMe();
     if (!pos) return Alert.alert('Standort nicht verfügbar', NO_LOCATION);
     change((list) => [pos, ...list]);
     if (points.length === 0) cameraRef.current?.flyTo({ center: pos, zoom: Math.max(view?.zoom ?? 14, 14), duration: 600 });
   }
 
   async function locate() {
-    const pos = await currentPosition();
+    const pos = await locateMe();
     if (pos) cameraRef.current?.flyTo({ center: pos, zoom: Math.max(view?.zoom ?? 13, 13), duration: 600 });
     else Alert.alert('Standort nicht verfügbar', NO_LOCATION);
   }
@@ -313,12 +337,14 @@ export default function PlanEditor() {
       keepStored.current = false;
       const line = JSON.parse(existing.line) as RoutePoint[];
       const r = routeFromLine(line, kind.kind);
+      setPreview(null);
       setRoute({ ...r, distance: existing.distance, ascent: existing.ascent, descent: existing.descent, duration: existing.duration, routed: existing.routed === 1 });
       return;
     }
     setCursor(null);
     if (points.length < 2) {
       setRoute(null);
+      setPreview(null);
       setError(null);
       return;
     }
@@ -326,6 +352,7 @@ export default function PlanEditor() {
     if (straight.slice(1).every(Boolean)) {
       const r = straightRoute(points, kind.kind);
       setRoute({ ...r, parts: [{ line: r.line, routed: false }] });
+      setPreview(null);
       setError(null);
       return;
     }
@@ -335,14 +362,17 @@ export default function PlanEditor() {
       try {
         const r = await mixedRoute(points, straight, kind.profile, kind.kind, ctrl.signal);
         setRoute(r);
-        setError(r.failed ? 'Kein Weg gefunden oder keine Verbindung. Gerade Linien werden gezeigt.' : null);
+        setError(r.failed ? NO_WAY : null);
       } catch (e) {
         if (ctrl.signal.aborted) return;
         setRoute(straightRoute(points, kind.kind));
-        setError('Kein Weg gefunden oder keine Verbindung. Gerade Linien werden gezeigt.');
+        setError(NO_WAY);
         console.log('BRouter', String(e));
       } finally {
-        if (!ctrl.signal.aborted) setBusy(false);
+        if (!ctrl.signal.aborted) {
+          setBusy(false);
+          setPreview(null);
+        }
       }
     }, 350);
     return () => {
@@ -351,15 +381,7 @@ export default function PlanEditor() {
     };
   }, [points, straightKeys, kind.profile, kind.kind]);
 
-  const bbox = useMemo<[number, number, number, number] | null>(() => {
-    const src = route?.line ?? points;
-    if (src.length === 0) return null;
-    let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
-    for (const p of src) {
-      w = Math.min(w, p[0]); e = Math.max(e, p[0]); s = Math.min(s, p[1]); n = Math.max(n, p[1]);
-    }
-    return [w, s, e, n];
-  }, [route, points]);
+  const bbox = useMemo(() => boxOf(route?.line ?? points), [route, points]);
 
   const profile = useMemo(() => {
     if (!route || !route.routed) return [];
@@ -482,25 +504,8 @@ export default function PlanEditor() {
       // Noch kein Wegpunkt: erst eine Markierung, dann „Ans Ende“ oder „Zwischenstopp“ (wie bei Komoot).
       // Auf der Linie getippt: Zwischenstopp genau dort.
       const at = insertIndex(raw, mpp * 22);
-      if (at != null) setPinMode('zwischen');
       openPin(p, at);
     }, 250);
-  }
-
-  /** Stelle in der Runde, an der ein neuer Punkt den kleinsten Umweg macht */
-  function cheapestInsert(p: LngLat): number {
-    let best = points.length - 1;
-    let bestCost = Infinity;
-    for (let i = 0; i < points.length - 1; i++) {
-      const a = points[i];
-      const b = points[i + 1];
-      const cost = flatDist(a, p) + flatDist(p, b) - flatDist(a, b);
-      if (cost < bestCost) {
-        bestCost = cost;
-        best = i + 1;
-      }
-    }
-    return best;
   }
 
   /** Nächster Wegpunkt innerhalb von maxM Metern (beim Rundkurs zählt das Ziel als Start) */
@@ -582,7 +587,6 @@ export default function PlanEditor() {
       clearTimeout(pending.current);
       pending.current = null;
     }
-    const isLoop = points.length > 2 && flatDist(points[0], points[points.length - 1]) < 30;
     const buttons: { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }[] = [
       { text: 'Verschieben', onPress: () => setMoving(i) },
       {
@@ -593,7 +597,7 @@ export default function PlanEditor() {
         },
       },
     ];
-    if (i === 0 && points.length >= 2 && !isLoop) buttons.splice(1, 0, { text: 'Auch als Ziel (Rundtour)', onPress: roundTrip });
+    if (i === 0 && points.length >= 2 && !loop) buttons.splice(1, 0, { text: 'Auch als Ziel (Rundtour)', onPress: roundTrip });
     if (i > 0) {
       const isStraight = straightKeys.has(segKey(points, i));
       buttons.splice(1, 0, {
@@ -607,7 +611,7 @@ export default function PlanEditor() {
         onPress: async () => {
           const pos = await currentPosition();
           if (!pos) return;
-          change((list) => list.map((q, k) => (k === 0 || (isLoop && k === list.length - 1) ? pos : q)));
+          change((list) => list.map((q, k) => (k === 0 || (loop && k === list.length - 1) ? pos : q)));
         },
       });
     buttons.push({ text: 'Abbrechen', style: 'cancel' });
@@ -777,22 +781,110 @@ export default function PlanEditor() {
     });
   }
 
-  const loop = points.length > 2 && flatDist(points[0], points[points.length - 1]) < 30;
-  const marker = (i: number) => (i === 0 ? 'A' : i === points.length - 1 && points.length > 1 ? (loop ? 'A' : 'B') : String(i + 1));
+  const marker = (i: number) => (i === 0 ? 'A' : i === points.length - 1 && points.length > 1 ? (loop ? 'A' : 'B') : String(i));
+
+  // Ohne Standort und ohne Start wird die Markierung der Start
+  const pinIsStart = !!pin && points.length === 0 && pin.me !== undefined && withPin(points, pin, pinMode).part.length === 0;
+  const pinWaits = !!pin && points.length === 0 && pin.me === undefined;
+  const pinInfo = pinIsStart || pinWaits
+    ? pinIsStart ? 'Dieser Punkt wird der Start' : ''
+    : !preview
+      ? 'Weg wird gesucht …'
+      : preview.failed
+        ? 'Kein Weg gefunden, gerade Linie'
+        : points.length < 2 && pinMode === 'zwischen'
+          ? `Hin und zurück zum Start: ${shortKm(preview.distance * 2)}`
+          : `${points.length < 2 ? 'Weg dorthin' : 'Neuer Abschnitt'}: ${shortKm(preview.distance)}`;
+
+  const mapButtons = (
+    <>
+      <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} style={pc ? undefined : { position: 'absolute', top, left: FLOAT_GAP }} />
+      {pc && <Text style={{ flex: 1, fontSize: 18, fontWeight: '800', color: c.text }} numberOfLines={1}>{name || 'Tour planen'}</Text>}
+      <MapRoundButton icon={Ellipsis} label="Mehr" onPress={() => setMenu(true)} style={pc ? undefined : { position: 'absolute', top, right: FLOAT_GAP }} />
+    </>
+  );
+
+  // Teile des unteren Fensters (am PC der Seitenleiste)
+  const intro = (
+    <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: '600', color: c.text }}>
+      {points.length === 0
+        ? 'Tippe auf die Karte oder suche nach einem Ort, um mit der Planung zu beginnen.'
+        : 'Tippe auf die Karte oder suche nach einem Ort, um das Ziel zu setzen.'}
+    </Text>
+  );
+  const search = (
+    <View style={{ gap: 8 }}>
+      <Pressable accessibilityRole="search" onPress={() => setSearchOpen(true)} style={[styles.searchBox, { backgroundColor: c.surface2 }]}>
+        <Search size={18} color={c.muted} />
+        <Text style={{ flex: 1, fontSize: 16, color: c.muted }} numberOfLines={1}>Ort oder Gipfel suchen</Text>
+      </Pressable>
+      {points.length === 0 && (
+        <Pressable onPress={startHere} style={[styles.searchBox, { backgroundColor: c.surface2 }]}>
+          <LocateFixed size={18} color={c.accent} />
+          <Text style={{ flex: 1, fontSize: 16, fontWeight: '600', color: c.text }} numberOfLines={1}>Mein Standort als Start</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+  const values = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ flex: 1 }}>
+        <ValueGrid
+          small
+          columns={4}
+          items={[
+            { label: 'Zeit', value: route ? duration(route.duration) : '–' },
+            { label: 'Distanz', value: route ? kmExact(route.distance) : '–' },
+            { label: 'Aufstieg', value: route?.routed ? meters(route.ascent) : '–' },
+            { label: 'Abstieg', value: route?.routed ? meters(route.descent) : '–' },
+          ]}
+        />
+      </View>
+      {/* Knopf: Höhenprofil und Details zusätzlich einblenden */}
+      <Pressable
+        hitSlop={6}
+        onPress={() => setProfileOpen((v) => !v)}
+        accessibilityLabel={profileOpen ? 'Höhenprofil ausblenden' : 'Höhenprofil einblenden'}
+        style={[styles.chartBtn, { backgroundColor: profileOpen ? c.accent : c.surface2 }]}
+      >
+        <TrendingUp size={18} color={profileOpen ? c.onAccent : c.text} />
+      </Pressable>
+    </View>
+  );
+  const details = route && (
+    <>
+      {profile.filter((p) => p.y != null).length > 1 && (
+        <>
+          <ProfileChart data={profile} unit="m" color={c.elevation} height={chartH} bands={grades} cursor={cursor} onCursor={setCursor} label={(i) => `${km(profile[i].x)} · ${profile[i].y != null ? meters(profile[i].y!) : '–'}`} />
+          <GradeLegend size={11} />
+        </>
+      )}
+      {ways && <WayBar ways={ways} />}
+      {/* Weitere Details wie bei Komoot: höchster und tiefster Punkt, Ø-Tempo */}
+      <ValueGrid
+        small
+        columns={3}
+        items={[
+          { label: 'Höchster Punkt', value: eleRange ? meters(eleRange.max) : '–' },
+          { label: 'Tiefster Punkt', value: eleRange ? meters(eleRange.min) : '–' },
+          { label: 'Ø-Tempo', value: route.duration > 0 ? `${((route.distance / route.duration) * 3.6).toFixed(1).replace('.', ',')} km/h` : '–' },
+        ]}
+      />
+    </>
+  );
+  const tools = (
+    <View style={{ flexDirection: 'row', gap: 5 }}>
+      <Tool icon={Undo2} label="Zurück" disabled={undoStack.current.length === 0} onPress={undo} />
+      <Tool icon={Redo2} label="Vorwärts" disabled={redoStack.current.length === 0} onPress={redo} />
+      <Tool icon={Repeat} label="Rundtour" disabled={points.length < 2 || loop} onPress={roundTrip} />
+      <Tool icon={ArrowLeftRight} label="Umkehren" disabled={points.length < 2} onPress={reverse} />
+      <Tool icon={Save} label={dirty || !planId ? 'Speichern' : 'Gespeichert'} disabled={!route} onPress={() => save(fromRecording ? backToRecording : undefined)} />
+      {!IS_WEB && <Tool icon={Navigation} label="Nachfahren" disabled={!route} onPress={follow_} accent />}
+    </View>
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          title: name || 'Tour planen',
-          headerRight: () => (
-            <Pressable hitSlop={10} onPress={() => setMenu(true)} accessibilityLabel="Mehr">
-              <Ellipsis size={24} color={c.text} />
-            </Pressable>
-          ),
-        }}
-      />
       <View style={{ flex: 1, flexDirection: pc ? 'row' : 'column' }}>
       <View style={{ flex: 1 }}>
         {(existing || center) && appActive ? (
@@ -800,13 +892,13 @@ export default function PlanEditor() {
           style={StyleSheet.absoluteFill}
           mapStyle={mapStyle}
           cameraRef={cameraRef}
-          controlsTop={66}
-          controlsBottom={FLOAT_GAP + (pin && pinH ? pinH + 8 : 0)}
+          controlsTop={top + MAP_BUTTON + 8}
+          controlsBottom={FLOAT_GAP + (pin ? pinH + 8 : pc ? 0 : panelH + 8)}
           controls={[
             // Sportart als Knopf auf der Karte (spart die Zeile unten)
             <SportPicker key="sport" sports={sports} value={sport} onChange={(s) => { setSport(s); setDirty(true); }} mapButton />,
             route && !IS_WEB && <MapRoundButton key="offline" icon={CloudDownload} label="Karte offline speichern" onPress={saveOffline} />,
-            bbox && <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={() => cameraRef.current?.fitBounds(fitBox(bbox, mapSize, FIT), { padding: FIT, duration: 500 })} />,
+            bbox && <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={() => cameraRef.current?.fitBounds(fitBox(bbox, mapSize, fit), { padding: fit, duration: 500 })} />,
             <MapRoundButton key="ort" icon={LocateFixed} label="Mein Standort" onPress={locate} />,
             <MapTypeButton key="typ" scope="planen" />,
           ]}
@@ -816,16 +908,11 @@ export default function PlanEditor() {
           }}
           onLongPress={(e) => onLongPress(e.nativeEvent.lngLat as LngLat)}
           onPress={(e) => {
-            if (searchOpen) {
-              Keyboard.dismiss();
-              setSearchOpen(false);
-              return;
-            }
             addPoint(e.nativeEvent.lngLat as LngLat);
           }}
         >
           {existing && bbox ? (
-            <Camera ref={cameraRef} initialViewState={{ bounds: fitBox(bbox, mapSize, FIT), padding: FIT }} />
+            <Camera ref={cameraRef} initialViewState={{ bounds: fitBox(bbox, mapSize, fit), padding: fit }} />
           ) : (
             <Camera ref={cameraRef} initialViewState={{ center: center ?? FALLBACK, zoom: 13 }} />
           )}
@@ -866,6 +953,13 @@ export default function PlanEditor() {
               <Layer id="plan-gerade-line" type="line" layout={{ 'line-cap': 'butt', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 5, 'line-dasharray': [1.5, 1.2] }} />
             </GeoJSONSource>
           )}
+          {preview && (
+            // Weg zur roten Markierung, heller als die fertige Route
+            <GeoJSONSource id="vorschau" data={partsFeature(preview, null)}>
+              <Layer id="vorschau-rand" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8 }} />
+              <Layer id="vorschau-linie" type="line" layout={{ 'line-cap': 'butt', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 5, 'line-opacity': 0.75, 'line-dasharray': [2, 0.6] }} />
+            </GeoJSONSource>
+          )}
           {pin && (
             <MapMarker id="markierung" lngLat={pin.p} anchor="bottom">
               <MapPin size={36} color="#E03131" fill="#E03131" strokeWidth={1.5} />
@@ -879,7 +973,7 @@ export default function PlanEditor() {
               <View
                 style={[
                   styles.wp,
-                  { backgroundColor: i === 0 ? c.accent : i === points.length - 1 ? '#E8642C' : '#2F6FDE' },
+                  { backgroundColor: i === 0 ? POINT.start : i === points.length - 1 ? POINT.end : POINT.via },
                   moving === i && { borderColor: '#FFD43B', borderWidth: 3, transform: [{ scale: 1.2 }] },
                 ]}
               >
@@ -894,19 +988,6 @@ export default function PlanEditor() {
               <View style={styles.cursorDot} />
             </MapMarker>
           )}
-          {target && (
-            <MapMarker id="ziel" lngLat={[target.lon, target.lat]} anchor="bottom" onPress={addTarget}>
-              <View style={{ alignItems: 'center' }}>
-                <View style={[styles.targetLabel, { backgroundColor: c.surface }, shadow]}>
-                  <Plus size={14} color={c.accent} />
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: c.text }} numberOfLines={1}>
-                    {target.name}
-                  </Text>
-                </View>
-                <MapPin size={30} color="#E8642C" fill="#ffffff" />
-              </View>
-            </MapMarker>
-          )}
         </AppMap>
         ) : (
           <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', gap: 10 }]}>
@@ -914,143 +995,40 @@ export default function PlanEditor() {
             <Text style={{ color: c.muted }}>Standort wird bestimmt …</Text>
           </View>
         )}
-        <View style={[styles.searchWrap, pc && { right: undefined, width: 420 }]}>
-          <View style={[styles.searchBox, { backgroundColor: c.surface }, shadow]}>
-            <Search size={18} color={c.muted} />
-            <TextInput
-              value={query}
-              onChangeText={(t) => {
-                setQuery(t);
-                setSearchOpen(true);
-              }}
-              onFocus={() => setSearchOpen(true)}
-              placeholder="Ort oder Gipfel suchen"
-              placeholderTextColor={c.muted}
-              returnKeyType="search"
-              autoCorrect={false}
-              onSubmitEditing={() => results[0] && pick(results[0])}
-              style={{ flex: 1, fontSize: 16, color: c.text, paddingVertical: 0 }}
-            />
-            {searching && <ActivityIndicator size="small" color={c.muted} />}
-            {query.length > 0 && (
-              <Pressable
-                hitSlop={10}
-                accessibilityLabel="Suche löschen"
-                onPress={() => {
-                  setQuery('');
-                  setTarget(null);
-                }}
-              >
-                <X size={18} color={c.muted} />
+        {!pc && mapButtons}
+        {(moving != null || error) && (
+          <View style={[styles.notes, { top: top + MAP_BUTTON + 8 }]}>
+            {moving != null && (
+              <Pressable onPress={() => setMoving(null)} style={[styles.hintRow, { backgroundColor: '#FFD43B' }, shadow]}>
+                <Text style={{ flex: 1, fontSize: 14, fontWeight: '700', color: '#222' }}>Tippe auf die neue Stelle für Punkt {marker(moving)}</Text>
+                <X size={18} color="#222" />
               </Pressable>
             )}
+            {error && <Text style={[styles.note, { backgroundColor: c.surface, color: c.danger }, shadow]}>{error}</Text>}
           </View>
-          {searchOpen && query.trim().length < 2 && (
-            // Wie bei Komoot: Standort und zuletzt gesuchte Orte, bevor man tippt
-            <View style={[styles.results, { backgroundColor: c.surface }, shadow]}>
-              <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 300 }}>
-                <Pressable
-                  onPress={async () => {
-                    Keyboard.dismiss();
-                    setSearchOpen(false);
-                    const me = await currentPosition();
-                    if (!me) return Alert.alert('Standort nicht verfügbar', NO_LOCATION);
-                    cameraRef.current?.flyTo({ center: me, zoom: Math.max(view?.zoom ?? 14, 14), duration: 600 });
-                    openPin(me, null, 'Mein Standort');
-                  }}
-                  style={[styles.result, { borderBottomColor: c.line }]}
-                >
-                  <LocateFixed size={18} color={c.accent} />
-                  <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: c.text }}>Aktueller Standort</Text>
-                </Pressable>
-                {recent.length > 0 && (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 }}>
-                    <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: c.muted }}>Zuletzt gesucht</Text>
-                    <Pressable hitSlop={8} onPress={() => { setRecent([]); setSetting('planRecentPlaces', '[]'); }}>
-                      <Text style={{ fontSize: 13, fontWeight: '600', color: c.danger }}>Löschen</Text>
-                    </Pressable>
-                  </View>
-                )}
-                {recent.map((r) => (
-                  <Pressable key={`z${r.key}`} onPress={() => pick(r)} style={[styles.result, { borderBottomColor: c.line }]}>
-                    <Clock size={18} color={c.muted} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={1}>{r.name}</Text>
-                      {!!r.detail && <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{r.detail}</Text>}
-                    </View>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </View>
-          )}
-          {searchOpen && query.trim().length >= 2 && (
-            <View style={[styles.results, { backgroundColor: c.surface }, shadow]}>
-              <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 300 }}>
-                {results.map((r) => (
-                  <Pressable key={r.key} onPress={() => pick(r)} style={[styles.result, { borderBottomColor: c.line }]}>
-                    {r.peak ? <Mountain size={18} color="#8A5A2B" /> : <MapPin size={18} color={c.muted} />}
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={1}>
-                        {r.name}
-                      </Text>
-                      {!!r.detail && (
-                        <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
-                          {r.detail}
-                        </Text>
-                      )}
-                    </View>
-                  </Pressable>
-                ))}
-                {results.length === 0 && !searching && (
-                  <Text style={{ padding: 12, color: c.muted }}>{searchError ?? 'Nichts gefunden'}</Text>
-                )}
-                {results.length > 0 && searchError && <Text style={{ padding: 12, fontSize: 13, color: c.muted }}>{searchError}</Text>}
-              </ScrollView>
-            </View>
-          )}
-          {moving != null && (
-            <Pressable onPress={() => setMoving(null)} style={[styles.hintRow, { backgroundColor: '#FFD43B' }, shadow]}>
-              <Text style={{ flex: 1, fontSize: 14, fontWeight: '700', color: '#222' }}>Tippe auf die neue Stelle für Punkt {marker(moving)}</Text>
-              <X size={18} color="#222" />
-            </Pressable>
-          )}
-          {points.length === 1 && moving == null && !searchOpen && !target && !pin && (
-            <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Jetzt das Ziel antippen. Später: auf die Linie tippen setzt einen Zwischenstopp</Text>
-          )}
-          {points.length === 0 && !searchOpen && !target && !pin && (
-            <>
-              <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Tippe auf die Karte, um das Ziel zu setzen. Start ist dein Standort</Text>
-              <Pressable onPress={startHere} style={[styles.hintRow, { backgroundColor: c.accent, alignSelf: 'flex-start' }, shadow]}>
-                <LocateFixed size={18} color={c.onAccent} />
-                <Text style={{ fontSize: 14, fontWeight: '700', color: c.onAccent }}>Mein Standort als Start</Text>
-              </Pressable>
-            </>
-          )}
-          {target && !searchOpen && !pin && (
-            <Text style={[styles.hint, { backgroundColor: c.surface, color: c.text }, shadow]}>Tippe auf das Fähnchen „{target.name}“, um es als Wegpunkt zu setzen</Text>
-          )}
-        </View>
+        )}
         {pin && (
-          <View onLayout={(e) => setPinH(e.nativeEvent.layout.height)} style={[styles.pinCard, { backgroundColor: c.surface }, shadow, pc && { right: undefined, width: 420 }]}>
+          <View onLayout={(e) => setPinH(e.nativeEvent.layout.height)} style={[styles.pinCard, { backgroundColor: c.surface }, shadow, pc && { right: undefined, width: 420, borderRadius: radius.l }]}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 20, fontWeight: '800', color: c.text }} numberOfLines={1}>{pin.title}</Text>
-                {pin.away != null && (
-                  <Text style={{ fontSize: 14, color: c.accentText }}>{pin.away < 1000 ? `${Math.round(pin.away)} m` : km(pin.away)} von dir entfernt</Text>
-                )}
+                <Text style={{ fontSize: 14, color: c.accentText }} numberOfLines={1}>
+                  {pin.me ? `${shortKm(flatDist(pin.me, pin.p))} von dir entfernt` : pin.me === null ? 'Standort nicht verfügbar' : 'Standort wird bestimmt …'}
+                </Text>
+                <Text style={{ fontSize: 14, color: c.muted }} numberOfLines={1}>{pinInfo}</Text>
               </View>
-              <Pressable hitSlop={10} onPress={() => setPin(null)} accessibilityLabel="Markierung entfernen">
+              <Pressable hitSlop={10} onPress={closePin} accessibilityLabel="Markierung entfernen">
                 <X size={24} color={c.text} />
               </Pressable>
             </View>
-            {points.length >= 2 && (
+            {!pinIsStart && (
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                {([['ende', 'Ans Ende'], ['zwischen', 'Zwischenstopp']] as const).map(([id, label]) => {
+                {([['ende', points.length < 2 ? 'Als Ziel' : 'Ans Ende'], ['zwischen', 'Zwischenstopp']] as const).map(([id, label]) => {
                   const on = pinMode === id;
                   return (
                     <Pressable
                       key={id}
-                      onPress={() => { setPinMode(id); setSetting('planPinMode', id); }}
+                      onPress={() => { setPinMode(id); if (points.length >= 2) setSetting('planPinMode', id); }}
                       style={[styles.radio, { backgroundColor: on ? c.accentSoft : c.surface2 }]}
                     >
                       <View style={[styles.radioDot, { borderColor: on ? c.accent : c.muted }]}>
@@ -1063,7 +1041,7 @@ export default function PlanEditor() {
               </View>
             )}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              {points.length === 0 && pin.me && (
+              {points.length === 0 && !pinIsStart && (
                 <Pressable onPress={() => addPin(true)} style={[styles.hintRow, { backgroundColor: c.surface2 }]}>
                   <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }}>Als Start</Text>
                 </Pressable>
@@ -1074,79 +1052,49 @@ export default function PlanEditor() {
                   <Text style={{ flex: 1, fontSize: 14, color: c.text }} numberOfLines={2}>{pin.follow ? 'Wegen folgen' : 'Gerade Linie'}</Text>
                 </>
               )}
-              <Pressable onPress={() => addPin()} style={[styles.hintRow, { backgroundColor: c.accent, marginLeft: points.length > 0 ? 0 : 'auto' }]}>
+              <Pressable disabled={pinWaits} onPress={() => addPin()} style={[styles.hintRow, { backgroundColor: c.accent, marginLeft: points.length > 0 ? 0 : 'auto', opacity: pinWaits ? 0.5 : 1 }]}>
                 <Plus size={18} color={c.onAccent} />
                 <Text style={{ fontSize: 15, fontWeight: '700', color: c.onAccent }}>
-                  {points.length === 0 ? (pin.me ? 'Als Ziel ab Standort' : 'Als Start setzen') : points.length === 1 ? 'Als Ziel setzen' : 'Zur Tour hinzufügen'}
+                  {pinIsStart ? 'Als Start setzen' : 'Zur Tour hinzufügen'}
                 </Text>
               </Pressable>
             </View>
           </View>
         )}
+        {/* Beim Setzen eines Punkts steht dessen Fenster an derselben Stelle */}
+        {!pc && !pin && (points.length > 1 ? (
+          <SwipeSheet
+            stage={profileOpen ? 2 : 1}
+            onStage={(st) => setProfileOpen(st === 2)}
+            onHeight={setPanelH}
+            style={styles.sheet}
+            menu={<View style={{ gap: 10, paddingTop: 12 }}>{details}</View>}
+          >
+            <View style={{ gap: 10 }}>{values}{search}{tools}</View>
+          </SwipeSheet>
+        ) : (
+          <View onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))} style={[styles.pinCard, { backgroundColor: c.surface }, shadow]}>
+            {intro}
+            {search}
+            {(points.length > 0 || undoStack.current.length > 0 || redoStack.current.length > 0) && tools}
+          </View>
+        ))}
         {busy && (
-          <View style={[styles.busy, { backgroundColor: c.surface }, shadow]}>
+          <View style={[styles.busy, { top, backgroundColor: c.surface }, shadow]}>
             <ActivityIndicator color={c.accent} />
           </View>
         )}
       </View>
 
-      <View style={[styles.panel, { backgroundColor: c.surface, paddingBottom: insets.bottom + 8 }, shadow, pc && styles.panelPc]}>
-        {error && <Text style={{ fontSize: 12, color: c.danger }}>{error}</Text>}
-        {route && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Pressable onPress={() => setProfileOpen((v) => !v)} accessibilityLabel={profileOpen ? 'Höhenprofil zuklappen' : 'Höhenprofil und Details zeigen'} style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-            <View style={{ flex: 1 }}>
-              <ValueGrid
-                small
-                columns={4}
-                items={[
-                  { label: 'Zeit', value: duration(route.duration) },
-                  { label: 'Distanz', value: kmExact(route.distance) },
-                  { label: 'Aufstieg', value: route.routed ? meters(route.ascent) : '–' },
-                  { label: 'Abstieg', value: route.routed ? meters(route.descent) : '–' },
-                ]}
-              />
-            </View>
-          </Pressable>
-            {/* Knopf: Höhenprofil und Details zusätzlich einblenden */}
-            <Pressable
-              hitSlop={6}
-              onPress={() => setProfileOpen((v) => !v)}
-              accessibilityLabel={profileOpen ? 'Höhenprofil ausblenden' : 'Höhenprofil einblenden'}
-              style={[styles.chartBtn, { backgroundColor: profileOpen ? c.accent : c.surface2 }]}
-            >
-              <TrendingUp size={18} color={profileOpen ? c.onAccent : c.text} />
-            </Pressable>
-          </View>
-        )}
-        {profileOpen && profile.filter((p) => p.y != null).length > 1 && (
-          <>
-            <ProfileChart data={profile} unit="m" color={c.accent} height={chartH} bands={grades} cursor={cursor} onCursor={setCursor} label={(i) => `${km(profile[i].x)} · ${profile[i].y != null ? meters(profile[i].y!) : '–'}`} />
-            <GradeLegend size={11} />
-          </>
-        )}
-        {profileOpen && ways && <WayBar ways={ways} />}
-        {profileOpen && route && (
-          // Weitere Details wie bei Komoot (aufgeklappt): höchster und tiefster Punkt, Ø-Tempo
-          <ValueGrid
-            small
-            columns={3}
-            items={[
-              { label: 'Höchster Punkt', value: eleRange ? meters(eleRange.max) : '–' },
-              { label: 'Tiefster Punkt', value: eleRange ? meters(eleRange.min) : '–' },
-              { label: 'Ø-Tempo', value: route.duration > 0 ? `${((route.distance / route.duration) * 3.6).toFixed(1).replace('.', ',')} km/h` : '–' },
-            ]}
-          />
-        )}
-        <View style={{ flexDirection: 'row', gap: 5 }}>
-          <Tool icon={Undo2} label="Zurück" disabled={undoStack.current.length === 0} onPress={undo} />
-          <Tool icon={Redo2} label="Vorwärts" disabled={redoStack.current.length === 0} onPress={redo} />
-          <Tool icon={Repeat} label="Rundtour" disabled={points.length < 2 || loop} onPress={roundTrip} />
-          <Tool icon={ArrowLeftRight} label="Umkehren" disabled={points.length < 2} onPress={reverse} />
-          <Tool icon={Save} label={dirty || !planId ? 'Speichern' : 'Gespeichert'} disabled={!route} onPress={() => save(fromRecording ? backToRecording : undefined)} />
-          {!IS_WEB && <Tool icon={Navigation} label="Nachfahren" disabled={!route} onPress={follow_} accent />}
+      {/* PC-Ansicht: Seitenleiste neben der Karte */}
+      {pc && (
+        <View style={[styles.side, { backgroundColor: c.surface }, shadow]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{mapButtons}</View>
+          {points.length > 1 ? <>{values}{profileOpen && details}</> : intro}
+          {search}
+          {tools}
         </View>
-      </View>
+      )}
       </View>
 
       <OptionSheet
@@ -1195,6 +1143,23 @@ export default function PlanEditor() {
           if (planId) setPlanRating(planId, n);
         }}
         onClose={() => setRateOpen(false)}
+      />
+
+      <PlaceSheet
+        visible={searchOpen}
+        title="Ort oder Gipfel suchen"
+        near={view?.center ?? center}
+        recent={recent}
+        onClearRecent={() => { setRecent([]); setSetting('planRecentPlaces', '[]'); }}
+        onHere={async () => {
+          setSearchOpen(false);
+          const me = await locateMe();
+          if (!me) return Alert.alert('Standort nicht verfügbar', NO_LOCATION);
+          cameraRef.current?.flyTo({ center: me, zoom: Math.max(view?.zoom ?? 14, 14), duration: 600 });
+          openPin(me, null, 'Mein Standort');
+        }}
+        onPick={pick}
+        onClose={() => setSearchOpen(false)}
       />
 
       <PointList
@@ -1257,11 +1222,11 @@ function PointList({
       {count === 0 && <Text style={{ color: c.muted }}>Noch keine Punkte gesetzt.</Text>}
       {points.slice(0, count).map((p, i) => (
         <View key={`${i}-${p[0]}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
-          <View style={[styles.wp, { backgroundColor: i === 0 ? c.accent : i === points.length - 1 ? '#E8642C' : '#2F6FDE' }]}>
+          <View style={[styles.wp, { backgroundColor: i === 0 ? POINT.start : i === points.length - 1 ? POINT.end : POINT.via }]}>
             <Text style={styles.wpText}>{label(i)}</Text>
           </View>
           <Pressable style={{ flex: 1 }} onPress={() => onShow(i)}>
-            <Text style={{ fontSize: 15, color: c.text }}>{i === 0 ? 'Start' : i === points.length - 1 ? 'Ziel' : `Punkt ${i + 1}`}</Text>
+            <Text style={{ fontSize: 15, color: c.text }}>{i === 0 ? 'Start' : i === points.length - 1 ? 'Ziel' : `Punkt ${i}`}</Text>
             <Text style={{ fontSize: 12, color: c.muted }}>{p[1].toFixed(5)}, {p[0].toFixed(5)} · auf Karte zeigen</Text>
           </Pressable>
           <Pressable hitSlop={6} disabled={i === 0} onPress={() => onMove(i, -1)} style={{ opacity: i === 0 ? 0.3 : 1 }}>
@@ -1279,30 +1244,31 @@ function PointList({
   );
 }
 
-/** Abschnitte der Route zum Zeichnen: die, die Wegen folgen (routed) oder die geraden */
-function partsFeature(route: RouteResult, routed: boolean): GeoJSON.Feature {
+/** Kurze Strecken in Metern, sonst Kilometer */
+const shortKm = (m: number) => (m < 1000 ? `${Math.round(m)} m` : km(m));
+
+/** Abschnitte der Route zum Zeichnen: die, die Wegen folgen (routed), die geraden oder alle (null) */
+function partsFeature(route: RouteResult, routed: boolean | null): GeoJSON.Feature {
   const parts = route.parts ?? [{ line: route.line, routed: route.routed }];
-  const lines = parts.filter((x) => x.routed === routed && x.line.length > 1).map((x) => x.line.map((q) => [q[0], q[1]]));
+  const lines = parts.filter((x) => (routed == null || x.routed === routed) && x.line.length > 1).map((x) => x.line.map((q) => [q[0], q[1]]));
   return { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } };
 }
 
 const styles = StyleSheet.create({
   chartBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  pinCard: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, bottom: FLOAT_GAP, borderRadius: radius.l, padding: 14, gap: 10 },
+  // Mindesthöhe: gleich hoch, auch wenn „Als Ziel“ und „Zwischenstopp“ nicht zur Wahl stehen
+  pinCard: { ...floatPanel, minHeight: 180, padding: 14, gap: 10, justifyContent: 'space-between' },
+  sheet: { left: FLOAT_GAP, right: FLOAT_GAP, bottom: FLOAT_GAP, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 },
   radio: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 10, borderRadius: radius.m },
   radioDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   tool: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 7, borderRadius: radius.m },
   hintRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.m },
   cursorDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#2F6FDE', borderWidth: 3, borderColor: '#fff' },
   wp: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
-  wpText: { color: '#fff', fontWeight: '800', fontSize: 12 },
-  searchWrap: { position: 'absolute', top: 12, left: FLOAT_GAP, right: FLOAT_GAP, gap: 8 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, borderRadius: 23, paddingHorizontal: 14 },
-  results: { borderRadius: radius.m, overflow: 'hidden' },
-  result: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  targetLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 200, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, marginBottom: 2 },
-  hint: { fontSize: 14, fontWeight: '600', paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.m, overflow: 'hidden' },
-  busy: { position: 'absolute', bottom: 16, alignSelf: 'center', padding: 10, borderRadius: 20 },
-  panelPc: { width: 420, padding: 16, gap: 14, borderTopRightRadius: 0, borderTopLeftRadius: 0 },
-  panel: { padding: 10, gap: 8, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l },
+  wpText: { color: POINT.text, fontWeight: '800', fontSize: 12 },
+  notes: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, gap: 8 },
+  note: { fontSize: 13, fontWeight: '600', paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.m, overflow: 'hidden' },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 42, borderRadius: 21, paddingHorizontal: 14 },
+  side: { width: 420, padding: 16, gap: 14 },
+  busy: { position: 'absolute', alignSelf: 'center', padding: 10, borderRadius: 20 },
 });

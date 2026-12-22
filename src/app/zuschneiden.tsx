@@ -194,7 +194,7 @@ export default function TrimScreen() {
             )}
           </View>
           <View pointerEvents="none">
-            <ProfileChart data={profile.map((p) => ({ x: p.d, y: p.ele ?? 0 }))} unit="m" color={c.accent} height={120} />
+            <ProfileChart data={profile.map((p) => ({ x: p.d, y: p.ele ?? 0 }))} unit="m" color={c.elevation} height={120} />
             {/* abgeschnittene Teile grau überdecken */}
             {w > 0 && (
               <>

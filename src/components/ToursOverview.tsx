@@ -21,7 +21,7 @@ import { fillMissingPlaces } from '@/lib/places';
 import { Chip, ChipRow } from '@/components/Chip';
 import { SportSymbol } from '@/components/SportSymbol';
 import { fitBox } from '@/lib/mapFit';
-import { FLOAT_GAP, radius, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, POINT, radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { defaultsVersion, getDefault, TOUR_SORTS } from '@/lib/defaults';
 import { useAppActive } from '@/lib/useAppActive';
@@ -385,7 +385,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                     id="picked-ends-circle"
                     type="circle"
                     paint={{
-                      'circle-color': ['match', ['get', 'label'], 'B', '#E8642C', c.accent],
+                      'circle-color': ['match', ['get', 'label'], 'B', POINT.end, POINT.start],
                       'circle-radius': 11,
                       'circle-stroke-color': '#ffffff',
                       'circle-stroke-width': 2,
@@ -395,7 +395,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                     id="picked-ends-label"
                     type="symbol"
                     layout={{ 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-allow-overlap': true, 'text-ignore-placement': true }}
-                    paint={{ 'text-color': '#ffffff' }}
+                    paint={{ 'text-color': POINT.text }}
                   />
                 </GeoJSONSource>
                 <GeoJSONSource id="starts" ref={startsRef} data={starts} cluster clusterRadius={45} clusterMaxZoom={22}>
@@ -419,7 +419,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                       'text-allow-overlap': true,
                       'text-ignore-placement': true,
                     }}
-                    paint={{ 'text-color': '#ffffff' }}
+                    paint={{ 'text-color': c.onAccent }}
                   />
                 </GeoJSONSource>
               </>
