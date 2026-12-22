@@ -8,7 +8,7 @@ import { fastest, type RouteGroup, routeName } from '@/lib/sameRoute';
 import { useColors } from '@/theme/colors';
 
 /** Eine Strecke in der Liste „Meine Strecken“: Karte, Anzahl, Bestzeit und ob die letzte Fahrt schneller war */
-export function RouteRow({ group, first }: { group: RouteGroup; first?: boolean }) {
+export function RouteRow({ group, first, still }: { group: RouteGroup; first?: boolean; /** im geteilten Bild, ohne Pfeil zum Öffnen */ still?: boolean }) {
   const c = useColors();
   const best = fastest(group.runs);
   const timed = group.runs.filter((t) => t.moving_time > 0);
@@ -34,7 +34,7 @@ export function RouteRow({ group, first }: { group: RouteGroup; first?: boolean 
           </View>
         )}
       </View>
-      <ChevronRight size={20} color={c.muted} />
+      {!still && <ChevronRight size={20} color={c.muted} />}
     </Pressable>
   );
 }

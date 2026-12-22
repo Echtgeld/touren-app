@@ -315,7 +315,7 @@ export default function StatsScreen() {
   // Monate, Wochen und Jahre sind immer wählbar
   const modes = CHART_MODES;
 
-  /** Kacheln, Diagramm, Sportarten, Gipfel und Rekorde als ein Bild teilen */
+  /** Kacheln, Diagramm, Sportarten, Gipfel, Meine Strecken und Rekorde als ein Bild teilen */
   const shareImage = useCallback(async () => {
     if (!shotRef.current) return;
     setShooting(true);
@@ -426,27 +426,6 @@ export default function StatsScreen() {
         </Card>
       )}
 
-      {allTours.length > 0 && !shooting && (
-        <Card style={{ gap: 4 }}>
-          <SectionTitle icon={Repeat}>Meine Strecken</SectionTitle>
-          <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
-            {!routes
-              ? 'Touren werden verglichen …'
-              : routes.length === 0
-                ? 'Noch keine Strecke mehrfach gemacht. Beim zweiten Mal erscheint sie hier.'
-                : 'Strecken, die du mindestens zweimal gemacht hast, aus allen Jahren. Antippen zeigt Entwicklung, Karte und Vergleich.'}
-          </Text>
-          {routes?.slice(0, 3).map((g, i) => <RouteRow key={g.base.id} group={g} first={i === 0} />)}
-          {routes != null && routes.length > 3 && (
-            <Pressable onPress={() => router.push({ pathname: '/strecken', params: { sport: filter } })} style={[styles.linkRow, { borderTopColor: c.line }]}>
-              <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: c.text }}>Alle Strecken</Text>
-              <Text style={{ fontSize: 15, color: c.muted }}>{routes.length}</Text>
-              <ChevronRight size={20} color={c.muted} />
-            </Pressable>
-          )}
-        </Card>
-      )}
-
       <Card style={{ gap: 12 }}>
         <SectionTitle icon={Mountain}>Gipfel</SectionTitle>
         {peaks.list.length === 0 ? (
@@ -493,6 +472,27 @@ export default function StatsScreen() {
         )}
       </Card>
 
+      {allTours.length > 0 && (!shooting || !!routes?.length) && (
+        <Card style={{ gap: 4 }}>
+          <SectionTitle icon={Repeat}>Meine Strecken</SectionTitle>
+          <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
+            {!routes
+              ? 'Touren werden verglichen …'
+              : routes.length === 0
+                ? 'Noch keine Strecke mehrfach gemacht. Beim zweiten Mal erscheint sie hier.'
+                : `Strecken, die du mindestens zweimal gemacht hast, aus allen Jahren.${shooting ? '' : ' Antippen zeigt Entwicklung, Karte und Vergleich.'}`}
+          </Text>
+          {routes?.slice(0, 3).map((g, i) => <RouteRow key={g.base.id} group={g} first={i === 0} still={shooting} />)}
+          {routes != null && routes.length > 3 && (
+            <Pressable onPress={() => router.push({ pathname: '/strecken', params: { sport: filter } })} style={[styles.linkRow, { borderTopColor: c.line }]}>
+              <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: c.text }}>Alle Strecken</Text>
+              <Text style={{ fontSize: 15, color: c.muted }}>{routes.length}</Text>
+              {!shooting && <ChevronRight size={20} color={c.muted} />}
+            </Pressable>
+          )}
+        </Card>
+      )}
+
       {allTours.length > 0 && (
         <Card style={{ gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -505,7 +505,7 @@ export default function StatsScreen() {
             <Pressable key={r.label} style={[styles.row, { borderBottomColor: c.line }]} onPress={() => router.push(`/tour/${r.tour.id}`)}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{r.label}</Text>
-                <Text style={{ fontSize: 15, color: c.text }} numberOfLines={1}>{r.tour.name} · {dateLong(r.tour.started_at)}</Text>
+                <Text style={{ fontSize: 15, color: c.text }} numberOfLines={shooting ? 2 : 1}>{r.tour.name} · {dateLong(r.tour.started_at)}</Text>
               </View>
               <Text style={{ fontSize: 17, fontWeight: '800', color: c.accentText }} numberOfLines={1}>{r.value}</Text>
             </Pressable>

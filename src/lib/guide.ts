@@ -82,7 +82,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Die Prozentzahl vergleicht mit dem Zeitraum davor
 • Diagramm: Touren, Zeit, Distanz, Aufstieg oder Gipfel, nach Wochen, Monaten oder Jahren
 • Balken antippen: Die Kacheln darüber zeigen nur diese Zeit. „Ganzer Zeitraum“ führt zurück
-• Weiter unten: Sportarten, Meine Strecken, Gipfel, Rekorde, Ziele und Kalender
+• Weiter unten: Sportarten, Gipfel, Meine Strecken, Rekorde, Ziele und Kalender
 • Teilen-Knopf oben rechts: Statistik als Bild verschicken
 
 *Gleiche Touren vergleichen*
