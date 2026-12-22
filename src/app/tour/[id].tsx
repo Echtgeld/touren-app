@@ -1,13 +1,15 @@
-import { Camera, type CameraRef, Map, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mic, Mountain, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, TrendingUp, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mic, Mountain, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, TrendingUp, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppMap } from '@/components/AppMap';
 import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { OptionSheet } from '@/components/OptionSheet';
+import { SpeedLegend } from '@/components/ChartLegend';
 import { GradeLegend } from '@/components/GradeLegend';
 import { NameDialog } from '@/components/NameDialog';
 import { WayBar } from '@/components/WayBar';
@@ -77,6 +79,7 @@ export default function TourDetail() {
   const [snap, setSnap] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [pastMap, setPastMap] = useState(false);
   const [voice, setVoice] = useState(false);
   const [waysBusy, setWaysBusy] = useState(false);
   const [matchBusy, setMatchBusy] = useState(false);
@@ -176,11 +179,16 @@ export default function TourDetail() {
     setVersion((v) => v + 1);
   }
 
+  // Knöpfe auf der Karte untereinander: Mehr, Kartentyp, ganze Tour, Standort, Kompass
+  const top = insets.top + 8;
+  const mapHeight = insets.top + 356;
+  const mapPadding = { top: insets.top + 64, bottom: 44, left: 40, right: 70 };
+
   const mapBox = (
-    <View style={[pc ? { flex: 1 } : styles.mapBox, { backgroundColor: c.surface2 }]}>
+    <View style={[pc ? { flex: 1 } : { height: mapHeight }, { backgroundColor: c.surface2 }]}>
       {appActive && (
-      <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 186, right: 15 }} scaleBar scaleBarPosition={{ top: (186) + 52, right: 15 }}>
-        {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
+      <AppMap ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} controlsTop={top + 4 * 56} controlsRight={19} attributionPosition={{ bottom: 6, right: 12 }}>
+        {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: mapPadding }} />}
         <RouteLayer shape={shape} />
         {peaks.map((p) => (
           <MapMarker key={`g${p.id}`} id={`g${p.id}`} lngLat={[p.lon, p.lat]} onPress={() => Alert.alert(p.name, [p.ele != null ? meters(p.ele) : null, time(p.t)].filter(Boolean).join(' · '))}>
@@ -196,42 +204,54 @@ export default function TourDetail() {
           </MapMarker>
         ))}
         {showMe && <UserLocation />}
-      </Map>
+      </AppMap>
       )}
-      <MapTypeButton scope="tour" style={{ position: 'absolute', top: 12, right: 12 }} />
-      <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={{ position: 'absolute', top: 124, right: 12 }} />
+      <MapTypeButton scope="tour" style={{ position: 'absolute', top: top + 56, right: 16 }} />
+      <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={{ position: 'absolute', top: top + 3 * 56, right: 16 }} />
       {bbox && (
         <MapRoundButton
           icon={Expand}
           label="Ganze Tour zeigen"
-          style={{ position: 'absolute', top: 68, right: 12 }}
-          onPress={() => cameraRef.current?.fitBounds(bbox, { padding: { top: 40, bottom: 40, left: 40, right: 70 }, duration: 500 })}
+          style={{ position: 'absolute', top: top + 2 * 56, right: 16 }}
+          onPress={() => cameraRef.current?.fitBounds(bbox, { padding: mapPadding, duration: 500 })}
         />
       )}
     </View>
   );
 
+  const mapButtons = (
+    <>
+      <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} style={{ position: 'absolute', top, left: 16 }} />
+      <MapRoundButton icon={Ellipsis} label="Mehr" onPress={() => setMenu(true)} style={{ position: 'absolute', top, right: 16 }} />
+    </>
+  );
+
   return (
     <>
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          title: tour.name,
-          headerRight: () => (
-            <Pressable hitSlop={10} onPress={() => setMenu(true)} accessibilityLabel="Mehr" style={{ paddingHorizontal: 4 }}>
-              <Ellipsis size={24} color={c.text} />
-            </Pressable>
-          ),
-        }}
-      />
+      {/* Zurück nur über den Pfeil: Beim Ziehen im Diagramm würde sonst die ganze Seite mitwischen */}
+      <Stack.Screen options={{ gestureEnabled: false }} />
       <View style={{ flex: 1, flexDirection: pc ? 'row' : 'column' }}>
       {/* PC-Ansicht: Karte groß daneben */}
-      {pc && mapBox}
-      <ScrollView style={[{ backgroundColor: c.bg }, pc ? { width: 480, flexGrow: 0 } : { flex: 1 }]} contentContainerStyle={{ paddingBottom: 40 }}>
+      {pc && (
+        <View style={{ flex: 1 }}>
+          {mapBox}
+          {mapButtons}
+        </View>
+      )}
+      <ScrollView style={[{ backgroundColor: c.bg }, pc ? { width: 480, flexGrow: 0 } : { flex: 1 }]}
+        contentContainerStyle={{ paddingBottom: 40 }}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          // Unter der Karte bekommen die schwebenden Knöpfe eine Leiste mit dem Namen als Hintergrund
+          const s = !pc && e.nativeEvent.contentOffset.y > mapHeight - top - 54;
+          if (s !== pastMap) setPastMap(s);
+        }}
+      >
         {!pc && mapBox}
 
         <View style={styles.body}>
           <View style={{ gap: 4 }}>
+            <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }}>{tour.name}</Text>
             <View style={styles.metaRow}>
               <SportIcon size={18} color={c.accent} />
               <Text style={[styles.meta, { color: c.muted }]}>
@@ -335,13 +355,14 @@ export default function TourDetail() {
               onRelease={releaseCur}
               label={(i) => `${kmh(profile[i].speed)} · ${km(profile[i].d)}`}
             />
+            <SpeedLegend />
             <ValueGrid
               columns={2}
               items={[
                 { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
                 { label: 'Max. Tempo', value: kmh(tour.max_speed) },
                 { label: 'Gesamtzeit', value: duration(tour.total_time) },
-                { label: 'Pausen', value: duration(Math.max(0, tour.total_time - tour.moving_time)) },
+                { label: 'Bewegungszeit', value: duration(tour.moving_time) },
               ]}
             />
           </Card>
@@ -477,6 +498,12 @@ export default function TourDetail() {
 
         </View>
       </ScrollView>
+      {!pc && pastMap && (
+        <View style={[styles.topBar, { height: top + 54, paddingTop: insets.top, backgroundColor: c.bg, borderBottomColor: c.line }]}>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1}>{tour.name}</Text>
+        </View>
+      )}
+      {!pc && mapButtons}
       </View>
 
       <Modal visible={edit != null} transparent animationType="slide" onRequestClose={() => setEdit(null)}>
@@ -638,8 +665,8 @@ const styles = StyleSheet.create({
   runRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 8, borderTopWidth: StyleSheet.hairlineWidth, borderRadius: 8 },
   badge: { fontSize: 11, fontWeight: '700', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
   peakPin: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#8A5A2B', borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  topBar: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 76, alignItems: 'center', justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  mapBox: { height: 300 },
   photoPin: { width: 40, height: 40, borderRadius: 8, borderWidth: 2, borderColor: '#fff' },
   thumb: { width: 96, height: 96, borderRadius: 10 },
   photoBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' },

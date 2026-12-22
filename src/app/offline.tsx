@@ -1,9 +1,10 @@
-import { Map, type MapRef, OfflineManager, type OfflinePack, UserLocation, Camera } from '@maplibre/maplibre-react-native';
+import { type MapRef, OfflineManager, type OfflinePack, UserLocation, Camera } from '@maplibre/maplibre-react-native';
 import { Stack, useFocusEffect } from 'expo-router';
 import { Download, Trash } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { AppMap } from '@/components/AppMap';
 import { Button, Card, SectionTitle } from '@/components/ui';
 import { radius, useColors } from '@/theme/colors';
 import { MAP_TYPES, useMapType } from '@/theme/map';
@@ -87,10 +88,10 @@ export default function OfflineMaps() {
       </Text>
       <View style={[styles.mapBox, { borderColor: c.line }]}>
         {appActive && (
-        <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 12, right: 15 }} scaleBar scaleBarPosition={{ top: (12) + 52, right: 15 }}>
+        <AppMap ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} controlsTop={12}>
           <Camera initialViewState={{ center: [10.45, 51.16], zoom: 5 }} trackUserLocation="default" />
           <UserLocation />
-        </Map>
+        </AppMap>
         )}
       </View>
       <TextInput

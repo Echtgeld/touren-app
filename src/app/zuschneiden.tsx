@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Alert, type GestureResponderEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppMap } from '@/components/AppMap';
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { ProfileChart } from '@/components/ProfileChart';
 import { getPoints, getTour, speedKindOf, trimTour } from '@/lib/db';
@@ -112,7 +113,7 @@ export default function TrimScreen() {
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
       {appActive && (
-        <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: insets.top + 186, right: 19 }} scaleBar scaleBarPosition={{ top: (insets.top + 186) + 52, right: 19 }}>
+        <AppMap style={StyleSheet.absoluteFill} mapStyle={mapStyle} controlsTop={insets.top + 186} controlsRight={19}>
           {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: PADDING }} />}
           <GeoJSONSource id="cutA" data={lines.cutA}>
             <Layer id="cutA-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': CUT_COLOR, 'line-width': 4 }} />
@@ -127,7 +128,7 @@ export default function TrimScreen() {
           <GeoJSONSource id="trim-ends" data={ends}>
             <Layer id="trim-ends-dot" type="circle" paint={{ 'circle-radius': 8, 'circle-color': c.track, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 }} />
           </GeoJSONSource>
-        </Map>
+        </AppMap>
       )}
 
       {/* oben: Bestätigen und Schließen */}

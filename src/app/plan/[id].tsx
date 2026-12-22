@@ -1,4 +1,4 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, Map, Marker as MapMarker, OfflineManager, UserLocation } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, OfflineManager, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ArrowLeftRight, ChevronDown, ChevronUp, Clock, CloudDownload, Copy, Ellipsis, Eye, EyeOff, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, TrendingUp, Undo2, X } from 'lucide-react-native';
@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppMap } from '@/components/AppMap';
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { GradeLegend } from '@/components/GradeLegend';
 import { WayBar } from '@/components/WayBar';
@@ -788,13 +789,9 @@ export default function PlanEditor() {
       <View style={{ flex: 1, flexDirection: pc ? 'row' : 'column' }}>
       <View style={{ flex: 1 }}>
         {(existing || center) && appActive ? (
-        <Map
+        <AppMap
           style={StyleSheet.absoluteFill}
-          mapStyle={mapStyle}
-          logo={false}
-          compass
-          compassHiddenFacingNorth={false}
-          compassPosition={{ top: route && !IS_WEB ? 298 : bbox ? 242 : 186, right: 15 }} scaleBar scaleBarPosition={{ top: (route && !IS_WEB ? 298 : bbox ? 242 : 186) + 52, right: 15 }}
+          mapStyle={mapStyle} controlsTop={route && !IS_WEB ? 298 : bbox ? 242 : 186}
           onRegionDidChange={(e) => {
             const v = e.nativeEvent;
             setView({ center: v.center as LngLat, zoom: v.zoom, bounds: v.bounds as [number, number, number, number] });
@@ -892,7 +889,7 @@ export default function PlanEditor() {
               </View>
             </MapMarker>
           )}
-        </Map>
+        </AppMap>
         ) : (
           <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', gap: 10 }]}>
             <ActivityIndicator color={c.accent} />

@@ -93,8 +93,9 @@ export function StatTiles({ stats, columns = 2 }: { stats: Stat[]; columns?: 2 |
 export type Value = { label: string; value: string };
 
 /** Werte in gleichmäßigen Spalten, alle in derselben Schriftgröße */
-export function ValueGrid({ items, columns = 3, small }: { items: Value[]; columns?: number; small?: boolean }) {
+export function ValueGrid({ items, columns = 3, small, fixed }: { items: Value[]; columns?: number; small?: boolean; /** Schriftgröße des iPhones nicht übernehmen, lange Texte verkleinern (für Fenster mit fester Höhe) */ fixed?: boolean }) {
   const c = useColors();
+  const text = fixed ? { allowFontScaling: false, adjustsFontSizeToFit: true, minimumFontScale: 0.75 } : {};
   const rows: Value[][] = [];
   for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
   return (
@@ -105,8 +106,8 @@ export function ValueGrid({ items, columns = 3, small }: { items: Value[]; colum
             <View key={k} style={{ flex: 1, gap: 2 }}>
               {v && (
                 <>
-                  <Text style={{ fontSize: small ? 15 : 17, fontWeight: '700', color: c.text }} numberOfLines={1}>{v.value}</Text>
-                  <Text style={{ fontSize: small ? 12 : 13, color: c.muted }} numberOfLines={1}>{v.label}</Text>
+                  <Text style={{ fontSize: small ? 15 : 17, fontWeight: '700', color: c.text }} numberOfLines={1} {...text}>{v.value}</Text>
+                  <Text style={{ fontSize: small ? 12 : 13, color: c.muted }} numberOfLines={1} {...text}>{v.label}</Text>
                 </>
               )}
             </View>

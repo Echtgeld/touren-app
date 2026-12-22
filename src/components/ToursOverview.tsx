@@ -1,9 +1,10 @@
-import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, Map, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { ArrowDownUp, ArrowUp, Expand, Mountain, ChevronDown, CloudUpload, List, Map as MapIcon, Search, X } from 'lucide-react-native';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { AppMap } from '@/components/AppMap';
 import { EmptyState } from '@/components/EmptyState';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { IS_WEB, usePcLayout } from '@/lib/platform';
@@ -24,6 +25,9 @@ import { defaultsVersion, getDefault, TOUR_SORTS } from '@/lib/defaults';
 import { useAppActive } from '@/lib/useAppActive';
 
 const SORTS = TOUR_SORTS;
+
+/** Abschluss der Tour, bei fehlendem Ende der Start */
+const finished = (t: Tour) => t.ended_at ?? t.started_at;
 
 const MAP_MODES = ['Touren', 'Heatmap'] as const;
 
@@ -125,14 +129,14 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
   const filtered = useMemo(() => {
     const list = activeSel.length === 0 ? [...matchesExceptSport] : matchesExceptSport.filter((t) => activeSel.includes(t.sport));
     const by: Record<string, (a: Tour, b: Tour) => number> = {
-      neu: (a, b) => b.started_at - a.started_at,
-      alt: (a, b) => a.started_at - b.started_at,
+      neu: (a, b) => finished(b) - finished(a),
+      alt: (a, b) => finished(a) - finished(b),
       name: (a, b) => a.name.localeCompare(b.name, 'de'),
       'name-za': (a, b) => b.name.localeCompare(a.name, 'de'),
-      distanz: (a, b) => b.distance - a.distance,
-      dauer: (a, b) => b.moving_time - a.moving_time,
-      aufstieg: (a, b) => b.ascent - a.ascent,
-      sterne: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.started_at - a.started_at,
+      distanz: (a, b) => a.distance - b.distance,
+      dauer: (a, b) => a.moving_time - b.moving_time,
+      aufstieg: (a, b) => a.ascent - b.ascent,
+      sterne: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || finished(b) - finished(a),
     };
     return list.sort(by[sort] ?? by.neu);
   }, [matchesExceptSport, activeSel, sort]);
@@ -372,7 +376,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       {showMap && (
         <View style={{ flex: 1 }}>
           {appActive && (
-          <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 186, right: 15 }} scaleBar scaleBarPosition={{ top: (186) + 52, right: 15 }} onPress={onMapPress as never}>
+          <AppMap ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} controlsTop={186} onPress={onMapPress as never}>
             <Camera ref={cameraRef} initialViewState={bbox ? { bounds: bbox, padding: FIT_PADDING } : undefined} />
             {heat ? (
               <GeoJSONSource id="tours" data={collection}>
@@ -441,7 +445,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
               </MapMarker>
             ))}
             {showMe && <UserLocation />}
-          </Map>
+          </AppMap>
           )}
           <View style={styles.mapTop}>
             <View style={{ flex: 1 }}>

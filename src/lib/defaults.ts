@@ -51,13 +51,13 @@ export const STATS_PERIODS = [
 export const STATS_METRICS = ['Zeit', 'Distanz', 'Aufstieg', 'Gipfel'].map((x) => ({ id: x, label: x }));
 export const STATS_MODES = ['Wochen', 'Monate', 'Jahre'].map((x) => ({ id: x, label: x }));
 export const TOUR_SORTS = [
-  { id: 'neu', label: 'Datum (neueste zuerst)' },
-  { id: 'alt', label: 'Datum (älteste zuerst)' },
-  { id: 'name', label: 'Name A–Z' },
-  { id: 'name-za', label: 'Name Z–A' },
-  { id: 'distanz', label: 'Distanz' },
-  { id: 'dauer', label: 'Zeit' },
-  { id: 'aufstieg', label: 'Aufstieg' },
+  { id: 'name', label: 'Name (A–Z)' },
+  { id: 'name-za', label: 'Name (Z–A)' },
+  { id: 'neu', label: 'Abschlussdatum (neuestes zuerst)' },
+  { id: 'alt', label: 'Abschlussdatum (ältestes zuerst)' },
+  { id: 'distanz', label: 'Distanz (kürzeste zuerst)' },
+  { id: 'dauer', label: 'Dauer (kürzeste zuerst)' },
+  { id: 'aufstieg', label: 'Aufstieg (niedrigster zuerst)' },
   { id: 'sterne', label: 'Sterne (beste zuerst)' },
 ];
 export const TOUR_VIEWS = [
