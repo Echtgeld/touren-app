@@ -10,17 +10,19 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Ebenen: Kartentyp wechseln, z. B. Satellit oder Topografisch. Gilt nur für diese Karte
 • Vier Pfeile: ganze Tour oder Route zeigen
 • Fadenkreuz: dein Standort
-• Kompass: zeigt nach Norden. Antippen dreht die Karte wieder nach Norden. Darunter steht der Maßstab
+• Kompass: zeigt nach Norden. Antippen dreht die Karte wieder nach Norden
+• Alle Knöpfe stehen unten rechts, darunter der Maßstab. Das kleine i unten links nennt die Quellen der Karte
 
 *Aufzeichnen*
 1. „Aufzeichnen“ öffnen und Sportart wählen. Vorausgewählt ist die letzte
 2. „Starten“ tippen und beim ersten Mal den Standort erlauben. Stelle ihn auf „Immer“, sonst stoppt die Aufzeichnung bei gesperrtem iPhone
 3. „Beenden“ tippen und bestätigen, die Tour ist gespeichert
 • Werte nach links wischen: Höhe und Ø-Tempo, danach ein kleines Höhenprofil
-• Pfeil neben der Zeit: Werte ein- und ausklappen
+• Unteres Fenster nach unten wischen: nur noch die Zeiten, die Karte wird größer. Der Pfeil neben der Zeit macht dasselbe
 • „Pause“ hält die Aufzeichnung an, „Fortsetzen“ macht weiter
+• Das Ø-Tempo erscheint nach etwa 100 m und einer Minute Bewegung, vorher wäre es zu ungenau
 • „Auto-Pause“ erscheint, wenn du stehst. Die Bewegungszeit hält dann von selbst an
-• Griff am unteren Fenster antippen: Menü mit Tour verwalten, Ziel, Markierung (z. B. Aussicht oder Einkehr) und Weitere Einstellungen
+• Unteres Fenster nach oben wischen oder den Griff antippen: Menü mit Tour verwalten, Ziel, Markierung (z. B. Aussicht oder Einkehr) und Weitere Einstellungen
 • Weitere Einstellungen: Sprachansage, Akku-Sparmodus, Hinweis bei Stillstand, Akku-Warnung
 • Nach dem Beenden passt die App die Spur an die Wege an und ermittelt die Höhen. Dafür braucht sie Internet. Ohne Netz bleibt die Tour, wie sie aufgezeichnet wurde
 
@@ -72,6 +74,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Drei Punkte → Bearbeiten: Name, Sportart, Sammlungen, Sterne und Notiz. Neue Sammlungen legst du hier an
 • Drei Punkte: auch Als Planung speichern, GPX teilen, Übersicht als Bild teilen
 • „Original-Spur verwenden“ macht die Anpassung an die Wege rückgängig
+• Drei Punkte → Zuschneiden: Griffe über dem Diagramm ziehen. Die Fahnen auf der Karte zeigen, wo die Tour dann beginnt und endet
 • Zuschneiden und Löschen sind endgültig
 
 *Statistik*

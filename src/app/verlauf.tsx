@@ -2,7 +2,7 @@ import { Camera, type CameraRef, GeoJSONSource, Layer, UserLocation } from '@map
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Expand, ZoomOut } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
@@ -16,9 +16,10 @@ import { ValueGrid } from '@/components/ui';
 import { getPoints, getTour, speedKindOf } from '@/lib/db';
 import { clock, duration, km, kmh, meters, kmExact } from '@/lib/format';
 import { bounds, buildProfile, climbOf, gradeColors, gradeAt, toLineString } from '@/lib/geo';
+import { fitBox } from '@/lib/mapFit';
 import { IS_WEB } from '@/lib/platform';
 import { PROFILE_KINDS } from '@/lib/profiles';
-import { radius, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, floatPanel, radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
 
@@ -45,7 +46,8 @@ export default function ProfileView() {
   const [range, setRange] = useState<[number, number] | null>(null);
   const cameraRef = useRef<CameraRef>(null);
   const [showMe, setShowMe] = useState(false);
-  const PADDING = { top: insets.top + 70, bottom: GAP + PANEL_HEIGHT + 24, left: 40, right: 70 };
+  const PADDING = { top: insets.top + 70, bottom: FLOAT_GAP + PANEL_HEIGHT + 24, left: 40, right: 70 };
+  const win = useWindowDimensions();
 
   const rangePts = useMemo(() => (range ? profile.filter((q) => q.d >= range[0] && q.d <= range[1]) : []), [range, profile]);
   const rangeShape = useMemo<GeoJSON.Feature | null>(
@@ -58,19 +60,19 @@ export default function ProfileView() {
 
   function showAll() {
     setRange(null);
-    if (bbox) cameraRef.current?.fitBounds(bbox, { padding: PADDING, duration: 500 });
+    if (bbox) cameraRef.current?.fitBounds(fitBox(bbox, win, PADDING), { padding: PADDING, duration: 500 });
   }
 
   function fitRange() {
     if (rangePts.length < 2) {
-      if (bbox) cameraRef.current?.fitBounds(bbox, { padding: PADDING, duration: 500 });
+      if (bbox) cameraRef.current?.fitBounds(fitBox(bbox, win, PADDING), { padding: PADDING, duration: 500 });
       return;
     }
     let w = Infinity, so = Infinity, e = -Infinity, n = -Infinity;
     for (const q of rangePts) {
       w = Math.min(w, q.lon); e = Math.max(e, q.lon); so = Math.min(so, q.lat); n = Math.max(n, q.lat);
     }
-    cameraRef.current?.fitBounds([w, so, e, n], { padding: PADDING, duration: 500 });
+    cameraRef.current?.fitBounds(fitBox([w, so, e, n], win, PADDING), { padding: PADDING, duration: 500 });
   }
   const kind = PROFILE_KINDS[kindIdx];
   const color = kind.id === 'hoehe' ? c.accent : c.route;
@@ -113,8 +115,19 @@ export default function ProfileView() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {appActive && (
-      <AppMap style={StyleSheet.absoluteFill} mapStyle={mapStyle} controlsTop={insets.top + 178} controlsRight={19} attributionPosition={{ bottom: GAP + PANEL_HEIGHT + 6, right: 12 }}>
-        {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: PADDING }} />}
+      <AppMap
+        style={StyleSheet.absoluteFill}
+        mapStyle={mapStyle}
+        cameraRef={cameraRef}
+        controlsTop={insets.top + 8}
+        controlsBottom={FLOAT_GAP + PANEL_HEIGHT + 8}
+        controls={[
+          <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={showAll} />,
+          <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
+          <MapTypeButton key="typ" scope="verlauf" />,
+        ]}
+      >
+        {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: fitBox(bbox, win, PADDING), padding: PADDING }} />}
         <RouteLayer shape={shape} />
         {rangeShape && (
           <GeoJSONSource id="bereich" data={rangeShape}>
@@ -133,15 +146,7 @@ export default function ProfileView() {
 
       {/* Wischen vom Rand zurück ausschalten, sonst bewegt sich beim Ziehen im Diagramm die ganze Seite */}
       <Stack.Screen options={{ gestureEnabled: false }} />
-      <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} style={{ position: 'absolute', top: insets.top + 8, left: 16 }} />
-      <MapTypeButton scope="verlauf" style={{ position: 'absolute', top: insets.top + 8, right: 16 }} />
-      <MapRoundButton
-        icon={Expand}
-        label="Ganze Tour zeigen"
-        onPress={showAll}
-        style={{ position: 'absolute', top: insets.top + 64, right: 16 }}
-      />
-      <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={{ position: 'absolute', top: insets.top + 120, right: 16 }} />
+      <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} style={{ position: 'absolute', top: insets.top + 8, left: FLOAT_GAP }} />
 
       {/* schwebendes Fenster wie bei Komoot */}
       <View style={[styles.panel, { backgroundColor: c.surface, height: PANEL_HEIGHT }, shadow]}>
@@ -230,8 +235,7 @@ function fmtGrade(g: number | null) {
   return g == null ? '–' : `${g.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 }
 
-/** Schwebendes Fenster: links, rechts und unten gleicher Abstand, immer gleich hoch */
-const GAP = 12;
+/** Schwebendes Fenster, immer gleich hoch */
 const PAD = 14;
 const ROW_GAP = 10;
 const HEAD_HEIGHT = 40;
@@ -242,11 +246,7 @@ const FOOT_HEIGHT = 26;
 const PANEL_HEIGHT = 2 * PAD + HEAD_HEIGHT + VALUES_HEIGHT + CHART_HEIGHT + LEGEND_HEIGHT + FOOT_HEIGHT + 4 * ROW_GAP;
 
 const styles = StyleSheet.create({
-  panel: {
-    position: 'absolute', left: GAP, right: GAP, bottom: GAP, padding: PAD, gap: ROW_GAP,
-    // unten runder, passend zu den Ecken des iPhone-Bildschirms
-    borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, borderBottomLeftRadius: 34, borderBottomRightRadius: 34,
-  },
+  panel: { ...floatPanel, padding: PAD, gap: ROW_GAP },
   legend: { height: LEGEND_HEIGHT, justifyContent: 'center' },
   foot: { height: FOOT_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
   head: { height: HEAD_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 8 },

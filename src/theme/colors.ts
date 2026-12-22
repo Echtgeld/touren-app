@@ -49,6 +49,16 @@ export const useDark = () => useColorScheme() === 'dark';
 
 export const radius = { s: 9, m: 12, card: 16, l: 22, pill: 999 };
 
+/** Abstand aller schwebenden Fenster und Knöpfe zum Bildschirmrand, seitlich und unten gleich */
+export const FLOAT_GAP = 12;
+/** Durchmesser der runden Knöpfe auf Karten */
+export const MAP_BUTTON = 40;
+/** Schwebendes Fenster am unteren Bildschirmrand, unten runder, passend zu den Ecken des iPhones */
+export const floatPanel = {
+  position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, bottom: FLOAT_GAP,
+  borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, borderBottomLeftRadius: 34, borderBottomRightRadius: 34,
+} as const;
+
 export const shadow = {
   shadowColor: '#101828',
   shadowOpacity: 0.08,

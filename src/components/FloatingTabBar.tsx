@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IS_WEB, usePcLayout } from '@/lib/platform';
-import { radius, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, radius, shadow, useColors } from '@/theme/colors';
 
 /**
  * Untere Leiste wie bei Komoot: abgerundete Leiste mit Symbol und Beschriftung,
@@ -17,7 +17,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
   // In der PC-Ansicht übernimmt die Seitenleiste
   if (usePcLayout()) return null;
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingBottom: bottomGap(insets.bottom) }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: FLOAT_GAP, paddingBottom: bottomGap(insets.bottom) }}>
       <View style={[styles.bar, { backgroundColor: c.surface, borderColor: c.line }, shadow]}>
         {state.routes.map((route, index) => {
           // Am PC wird nicht aufgezeichnet

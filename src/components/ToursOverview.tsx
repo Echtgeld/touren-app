@@ -2,7 +2,7 @@ import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, ty
 import { router, useFocusEffect } from 'expo-router';
 import { ArrowDownUp, ArrowUp, Expand, Mountain, CloudUpload, List, Map as MapIcon, Search, X } from 'lucide-react-native';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { AppMap } from '@/components/AppMap';
 import { EmptyState } from '@/components/EmptyState';
@@ -20,7 +20,8 @@ import { importGpxFiles, importSharedFolder, sharedFolderGpx } from '@/lib/impor
 import { fillMissingPlaces } from '@/lib/places';
 import { Chip, ChipRow } from '@/components/Chip';
 import { SportSymbol } from '@/components/SportSymbol';
-import { radius, shadow, useColors } from '@/theme/colors';
+import { fitBox } from '@/lib/mapFit';
+import { FLOAT_GAP, radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { defaultsVersion, getDefault, TOUR_SORTS } from '@/lib/defaults';
 import { useAppActive } from '@/lib/useAppActive';
@@ -69,6 +70,9 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
   const [view, setView] = useState<'liste' | 'karte'>(() => (getDefault('toursView') === 'karte' ? 'karte' : 'liste'));
   // PC-Ansicht: Liste und Karte nebeneinander
   const pc = usePcLayout();
+  const win = useWindowDimensions();
+  // Höhe der Tourenkarten unten, die Kartenknöpfe stehen darüber
+  const [carouselH, setCarouselH] = useState(0);
   const showList = pc || view === 'liste';
   const showMap = pc || view === 'karte';
   const [mapMode, setMapMode] = useState<(typeof MAP_MODES)[number]>(() => (getDefault('toursMapMode') === 'Heatmap' ? 'Heatmap' : 'Touren'));
@@ -282,7 +286,8 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
         w = Math.min(w, lx); ea = Math.max(ea, lx); s = Math.min(s, ly); n = Math.max(n, ly);
       }
     }
-    if (Number.isFinite(w)) cameraRef.current?.fitBounds([w, s, ea, n], { padding: { top: 90, bottom: 260, left: 40, right: 40 }, duration: 600 });
+    const padding = { top: 90, bottom: 260, left: 40, right: 60 };
+    if (Number.isFinite(w)) cameraRef.current?.fitBounds(fitBox([w, s, ea, n], win, padding), { padding, duration: 600 });
   }
 
   const sportLabel = activeSel.length === 0 ? 'Alle Sportarten' : activeSel.length === 1 ? sportById[activeSel[0]]?.name ?? 'Sportart' : `${activeSel.length} Sportarten`;
@@ -377,7 +382,20 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       {showMap && (
         <View style={{ flex: 1 }}>
           {appActive && (
-          <AppMap ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} controlsTop={186} onPress={onMapPress as never}>
+          <AppMap
+            ref={mapRef}
+            style={StyleSheet.absoluteFill}
+            mapStyle={mapStyle}
+            cameraRef={cameraRef}
+            controlsTop={60}
+            controlsBottom={barSpace + FLOAT_GAP + (!heat && pickedTours.length > 0 ? carouselH + 8 : 0)}
+            controls={[
+              <MapRoundButton key="alles" icon={Expand} label="Alle Touren zeigen" onPress={() => { setPicked([]); showAll(); }} />,
+              <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
+              <MapTypeButton key="typ" scope="touren" />,
+            ]}
+            onPress={onMapPress as never}
+          >
             <Camera ref={cameraRef} initialViewState={bbox ? { bounds: bbox, padding: FIT_PADDING } : undefined} />
             {heat ? (
               <GeoJSONSource id="tours" data={collection}>
@@ -459,12 +477,9 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
                 }}
               />
             </View>
-            <MapTypeButton scope="touren" />
           </View>
-          <MapRoundButton icon={Expand} label="Alle Touren zeigen" style={styles.fitBtn} onPress={() => { setPicked([]); showAll(); }} />
-          <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={[styles.fitBtn, { top: 124 }]} />
           {!heat && pickedTours.length > 0 && (
-            <View style={[styles.carouselWrap, { bottom: barSpace + 12 }]}>
+            <View style={[styles.carouselWrap, { bottom: barSpace + FLOAT_GAP }]} onLayout={(e) => setCarouselH(e.nativeEvent.layout.height)}>
               <View style={styles.carouselHead}>
                 <Text style={[styles.carouselTitle, { backgroundColor: c.surface, color: c.text }]}>
                   {pickedTours.length === 1 ? '1 Tour' : `${pickedTours.length} Touren`}
@@ -502,7 +517,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
 
       {!pc && !(view === 'karte' && !heat && pickedTours.length > 0) && !(view === 'liste' && scrolled) && (
       <Pressable
-        style={[styles.floating, { backgroundColor: c.accent, bottom: barSpace + 12 }, shadow]}
+        style={[styles.floating, { backgroundColor: c.accent, bottom: barSpace + FLOAT_GAP }, shadow]}
         onPress={() => {
           setPicked([]);
           setView(view === 'liste' ? 'karte' : 'liste');
@@ -516,7 +531,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
       {!pc && view === 'liste' && scrolled && (
         <Pressable
           accessibilityLabel="nach oben"
-          style={[styles.toTop, { backgroundColor: c.accent, bottom: barSpace + 12 }, shadow]}
+          style={[styles.toTop, { backgroundColor: c.accent, bottom: barSpace + FLOAT_GAP }, shadow]}
           onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
         >
           <ArrowUp size={22} color={c.onAccent} />
@@ -560,10 +575,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 14, paddingVertical: 10, alignItems: 'center' },
   badge: { position: 'absolute', top: 5, left: 5, width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 18, fontWeight: '700' },
-  toTop: { position: 'absolute', right: 16, bottom: 16, width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  toTop: { position: 'absolute', right: FLOAT_GAP, bottom: 16, width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   floating: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22, paddingVertical: 14, borderRadius: radius.pill },
   peakPin: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#8A5A2B', borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  fitBtn: { position: 'absolute', top: 68, right: 12 },
   mapTop: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', gap: 10, alignItems: 'center' },
   carouselWrap: { position: 'absolute', left: 0, right: 0, bottom: 16, gap: 8 },
   carouselHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },

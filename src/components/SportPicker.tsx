@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { OptionSheet } from '@/components/OptionSheet';
 import { sportOptions, SportSymbol } from '@/components/SportSymbol';
 import type { Sport } from '@/lib/db';
-import { mapShadow, radius, useColors } from '@/theme/colors';
+import { MAP_BUTTON, mapShadow, radius, useColors } from '@/theme/colors';
 
 type Props = { sports: Sport[]; value: string | null; onChange: (id: string) => void; compact?: boolean; small?: boolean; /** kleiner Knopf nur mit Symbol (z. B. im Bereich des Höhenprofils) */ chip?: boolean; /** runder Knopf auf der Karte, wie die anderen Kartenknöpfe */ mapButton?: boolean; style?: object };
 
@@ -19,7 +19,7 @@ export function SportPicker({ sports, value, onChange, compact, small, chip, map
     <>
       {mapButton ? (
         <Pressable accessibilityLabel={`Sportart: ${current?.name ?? ''}`} style={[styles.mapBtn, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, mapShadow, style]} onPress={() => setOpen(true)}>
-          <SportSymbol icon={current?.icon} />
+          <SportSymbol icon={current?.icon} size={20} />
         </Pressable>
       ) : chip ? (
         <Pressable accessibilityLabel={`Sportart: ${current?.name ?? ''}`} hitSlop={6} style={[styles.chip, { backgroundColor: c.surface2 }]} onPress={() => setOpen(true)}>
@@ -42,7 +42,7 @@ export function SportPicker({ sports, value, onChange, compact, small, chip, map
 }
 
 const styles = StyleSheet.create({
-  mapBtn: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  mapBtn: { width: MAP_BUTTON, height: MAP_BUTTON, borderRadius: MAP_BUTTON / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6, paddingHorizontal: 8, borderRadius: radius.pill },
   field: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.m, paddingVertical: 10, paddingHorizontal: 14 },
 });
