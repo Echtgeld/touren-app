@@ -122,68 +122,6 @@ export default function FilmScreen() {
     }
   }
 
-  if (!tour || !enough) return null;
-    return buildFilm({
-      tour, sport: getSport(tour.sport)?.name ?? 'Tour', profile, peaks, mapType: mapType.id, wide, seconds: parseInt(length, 10),
-      photos: photos.filter((p) => picked.includes(p.id)),
-      colors: { track: '#2F6FDE', elevation: '#88AD3C', start: POINT.start, end: POINT.end },
-    });
-  }, [tour, enough, profile, peaks, mapType.id, wide, length, photos, picked]);
-
-  // Im Hintergrund keine Karte offen halten, außer der Film wird gerade erstellt (siehe useAppActive)
-  const show = enough && (appActive || busy);
-
-  // Jede Änderung setzt die Vorschau neu auf, solange die Fotoauswahl offen ist erst danach
-  const waiting = sheet === 'fotos';
-  useEffect(() => {
-    if (!ready || !data || !show || waiting) return;
-    setPhase({ is: 'laden' });
-    setPlaying(false);
-    film.current?.start(data);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, data, show, waiting]);
-
-  useEffect(() => () => { deactivateKeepAwake(AWAKE).catch(() => {}); }, []);
-
-  function onEvent(e: FilmEvent) {
-    if (e.type === 'bereit') setPhase((p) => (p.is === 'laden' ? { is: 'vorschau' } : p));
-    if (e.type === 'laeuft') setPlaying(e.on);
-    if (e.type === 'fortschritt') setPhase((p) => (p.is === 'erstellen' ? { is: 'erstellen', part: e.part } : p));
-    if (e.type === 'fertig') {
-      if (e.codec !== 'avc') Alert.alert('Film eingeschränkt nutzbar', 'Dieser Browser kann nur das Format VP9 erstellen. WhatsApp und iPhone spielen es oft nicht ab. Nimm dafür Chrome oder Edge.');
-      else if (e.missing > 0) Alert.alert('Karte unvollständig', 'Einige Kartenteile konnten nicht geladen werden. Fehlen sie im Film, erstelle ihn noch einmal.');
-    }
-    if (e.type === 'abgebrochen' || e.type === 'fehler') {
-      deactivateKeepAwake(AWAKE).catch(() => {});
-      setPhase({ is: 'vorschau' });
-    }
-    if (e.type === 'fehler') Alert.alert('Film nicht möglich', e.text);
-  }
-
-  function create() {
-    // Karte und Video brauchen viel Speicher, das soll keine Aufzeichnung gefährden
-    if (getRecordingState()) return Alert.alert('Aufzeichnung läuft', 'Beende zuerst die Aufzeichnung, danach kannst du den Film erstellen.');
-    activateKeepAwakeAsync(AWAKE).catch(() => {});
-    setPhase({ is: 'erstellen', part: 0 });
-    film.current?.render();
-  }
-
-  async function share(uri: string) {
-    try {
-      await Sharing.shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4', dialogTitle: 'Film teilen' });
-    } catch (e) {
-      Alert.alert('Teilen nicht möglich', String(e));
-    }
-  }
-
-  function leave() {
-    if (!busy) return router.back();
-    Alert.alert('Film abbrechen?', 'Der Film ist noch nicht fertig.', [
-      { text: 'Weiter erstellen', style: 'cancel' },
-      { text: 'Abbrechen', style: 'destructive', onPress: () => { film.current?.cancel(); router.back(); } },
-    ]);
-  }
-
   if (!tour || !enough) {
     return (
       <View style={[styles.center, { backgroundColor: c.bg }]}>

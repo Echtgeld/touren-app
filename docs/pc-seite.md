@@ -22,7 +22,7 @@ Alle Karten laufen über `src/components/AppMap.tsx` (Kompass und eigener Maßst
 
 ## Nur am iPhone
 
-Aufzeichnen, Nachfahren, Offline-Karten, Fotos, Spracheingabe. „Teilen“ lädt am PC eine Datei herunter.
+Aufzeichnen, Nachfahren, Offline-Karten, Fotos, Spracheingabe. „Teilen“ lädt am PC eine Datei herunter. Für „Als Film teilen“ wählt man die Fotos am PC selbst aus.
 
 ## Abgleich über WLAN
 

@@ -74,6 +74,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • „Fotos suchen“: deine Fotos von unterwegs, auch auf der Karte
 • Drei Punkte → Bearbeiten: Name, Sportart, Sammlungen, Sterne und Notiz. Neue Sammlungen legst du hier an
 • Drei Punkte: auch Als Planung speichern, GPX teilen, Übersicht als Bild teilen
+• Drei Punkte → Als Film teilen: Die Route läuft auf der Karte ab, mit Höhenprofil, Gipfeln und Fotos. Format, Länge, Karte und Fotos sind wählbar, der Film hat keinen Ton
 • „Original-Spur verwenden“ macht die Anpassung an die Wege rückgängig
 • Drei Punkte → Zuschneiden: Griffe über dem Diagramm ziehen. Die Fahnen auf der Karte zeigen, wo die Tour dann beginnt und endet
 • Zuschneiden und Löschen sind endgültig
@@ -97,6 +98,13 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Kommst du näher als 50 m an einem Gipfel vorbei, sammelt ihn die App von selbst
 • „Verschiedene Gipfel“ zählt jeden Gipfel einmal, „Gipfelbesuche gesamt“ jeden Besuch
 • Enthalten sind Deutschland, Österreich, die Schweiz und Südtirol, auch ohne Internet
+
+*Gipfel in deiner Nähe*
+• Planen → „Gipfel in deiner Nähe“, auch über Statistik → Gipfel
+• Weißer Kreis mit orangem Rand: Der Gipfel fehlt dir noch. Brauner Kreis mit Berg: schon erreicht. Oben wählst du, welche zu sehen sind
+• Weit herausgezoomt erscheinen nur die höchsten Gipfel. Näher heranzoomen zeigt alle
+• „Als Liste zeigen“: Gipfel im Ausschnitt nach Distanz oder Höhe. Verschiebst du die Karte, ändert sich auch die Liste
+• Gipfel antippen, dann „Tour hierher planen“: Die App sucht den Weg von deinem Standort. Mit „Anderer Start“ beginnt die Tour woanders, z. B. an einem Parkplatz
 
 *Namen per Sprache*
 • Beim Namen auf das Mikrofon tippen und sprechen

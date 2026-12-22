@@ -470,6 +470,12 @@ export default function StatsScreen() {
             </Pressable>
           </>
         )}
+        {!shooting && (
+          <Pressable onPress={() => router.push('/gipfelkarte')} style={[styles.linkRow, { borderTopColor: c.line }]}>
+            <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: c.text }}>Welche fehlen dir in der Nähe?</Text>
+            <ChevronRight size={20} color={c.muted} />
+          </Pressable>
+        )}
       </Card>
 
       {allTours.length > 0 && (!shooting || !!routes?.length) && (

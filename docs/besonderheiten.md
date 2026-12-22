@@ -199,3 +199,24 @@ Geprüft an den GPX-Dateien vom Dezember 2026. Die Zeit jeder Tour wurde nur aus
 | 18.12., 3,3 km, 46 Hm (gleiche Tour, zweite Datei) | 29 | 59 | 40 |
 
 Das sind nur drei verschiedene Touren. Die bergige war dabei die einzige mit Höhenmetern, bergauf und bergab galt dort also der angepasste Durchschnitt.
+
+## Gipfel in deiner Nähe
+
+Code: `src/app/gipfelkarte.tsx`, `src/lib/peakMap.ts`.
+
+- **Fehlt** ist jeder benannte Gipfel der eingebauten Liste, den noch keine Tour erreicht hat (näher als 50 m, alle Sportarten und Jahre).
+- **Ausdünnen:** Unter Zoomstufe 13 steht je Feld von etwa 46 Bildschirmpunkten nur der höchste Gipfel. Die Felder hängen an der Erde, damit beim Verschieben keine Gipfel verschwinden. Die Zahlen und die Liste zählen trotzdem alle im Ausschnitt.
+- **Liste:** höchstens 60 Gipfel. Distanz ist Luftlinie vom Standort, ohne Standort von der Kartenmitte.
+- **Tour dorthin:** Planen öffnet sich mit dem Gipfel als Ziel (`ziel=lon,lat`). Ohne Standort oder mit „Anderer Start“ fragt das Fenster zuerst nach dem Start.
+
+## Tour als Film
+
+Code: `src/film/engine.ts` (Zeichnen und Video), `src/film/filmData.ts` (Inhalt), `src/app/film.tsx` (Seite).
+
+- **Ein Code für iPhone und PC.** Der Film entsteht mit Browser-Technik (MapLibre GL JS, WebCodecs, mp4-muxer). Am PC läuft das direkt in der Seite, am iPhone in einem WebView. Dessen Seite baut `scripts/film-page.mjs` nach jedem `npm ci` als `src/film/page.ts`. Nach Änderungen an `engine.ts` oder `bridge.js` das Skript von Hand starten.
+- **Bild:** 1080 × 1920 oder 1920 × 1080, 30 Bilder je Sekunde, MP4 mit H.264, 8 Mbit/s, ohne Ton. Kann ein Browser kein H.264, entsteht VP9 mit einem Hinweis. Am iPhone ist iOS 16.4 nötig.
+- **Bild für Bild:** Jedes Bild hängt nur vom Zeitpunkt ab. Beim Erstellen wartet der Film, bis die Karte vollständig geladen ist, deshalb ruckelt er nicht. Die Vorschau läuft in Echtzeit, dort können Kartenteile später erscheinen.
+- **Linie:** wird nicht als Kartenebene, sondern selbst über das Kartenbild gezeichnet. Eine Kartenebene hinge ein paar Bilder hinterher. Die Umrechnung entspricht der von MapLibre (geprüft: Abweichung 0,000 Bildpunkte).
+- **Ablauf:** 3,8 s Übersicht und Anflug, dann die Strecke mit gleichmäßigem Tempo, am Ende 5,2 s Schlussbild. Jedes Foto verlängert den Film um 2,6 s. Der Zoom ist so gewählt, dass die Spitze der Linie je Sekunde gut ein Fünftel der kurzen Bildseite zurücklegt.
+- **Fotos** erscheinen dort, wo man zur Aufnahmezeit war. Am PC wählt man die Dateien selbst, die Zeit kommt aus den EXIF-Daten. Ohne passende Zeit kommt das Foto am Ziel.
+- **Während einer Aufzeichnung** lässt sich kein Film erstellen, weil iOS die App bei zu viel Speicherverbrauch beenden könnte.
