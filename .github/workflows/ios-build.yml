@@ -11,6 +11,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Läuft auf Linux und zeigt früh, ob der Code in Ordnung ist, auch wenn kein Mac frei ist
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx expo prebuild --platform ios --no-install
+        env:
+          CI: 1
+
   build-ios:
     # GitHub hat oft keinen Mac-Rechner frei. Deshalb auf drei Rechnertypen gleichzeitig anfragen, einer genügt.
     strategy:
