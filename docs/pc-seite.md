@@ -10,6 +10,10 @@ Die Seite ist dieselbe App, übersetzt mit react-native-web. Es gibt keinen zwei
 - `src/components/AppShell.web.tsx`: Seitenleiste (PC-Ansicht) oder Handy-Rahmen.
 - `scripts/web-file.mjs` packt den Bau in eine Datei. Auf `file://` darf eine Seite ihre Adresse nicht ändern, deshalb liest der Router sie aus `window.summitLocation` (siehe `public/index.html`). Nach einem Update von expo-router prüfen, ob „Zurück“ im Browser noch geht.
 
+## Version
+
+`scripts/web-vendor.mjs` schreibt vor jedem Bau Datum und Uhrzeit nach `src/buildInfo.web.ts` (nicht in Git). Angezeigt wird die Version unten in der Seitenleiste und ganz unten in den Einstellungen.
+
 ## Karten
 
 Alle Karten laufen über `src/components/AppMap.tsx` (Kompass und eigener Maßstab, überall gleich). Plus und Minus gibt es nur in der PC-Ansicht. Die Quellenangabe steht am PC 5 Sekunden als Text da und klappt dann zum i-Knopf ein. Der i-Knopf muss bleiben: OpenStreetMap und Esri verlangen, dass die Quelle auffindbar ist.

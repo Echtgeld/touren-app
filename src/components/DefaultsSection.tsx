@@ -61,7 +61,7 @@ export function DefaultsSection({ sports }: { sports: Sport[] }) {
   return (
     <Section icon={SlidersHorizontal} title="Voreinstellungen" hint={IS_WEB ? 'Womit Statistik, Touren und Planen starten.' : 'Womit Statistik, Touren, Aufzeichnen und Planen starten.'}>
       <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
-        Auf der Seite selbst kannst du jederzeit umstellen. Das gilt dann bis zur nächsten Änderung hier. Kartentyp und „Summen oben“ stehen bei Karten und bei deinem Profil.
+        Auf der Seite selbst kannst du jederzeit umstellen. Das gilt dann bis zur nächsten Änderung hier. Den Kartentyp stellst du unter „Karten“ ein.
       </Text>
       {groups.map((g) => (
         <View key={g.title} style={{ gap: 2 }}>
