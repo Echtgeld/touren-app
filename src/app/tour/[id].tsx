@@ -31,6 +31,7 @@ import { bounds, buildProfile, gradeColors, toLineString } from '@/lib/geo';
 import { planFromTour, shareTourGpx } from '@/lib/importExport';
 import { BottomSheet } from '@/components/BottomSheet';
 import { SportSymbol } from '@/components/SportSymbol';
+import { Tiles } from '@/components/Tiles';
 import { IS_WEB, SCROLLBAR, usePcLayout } from '@/lib/platform';
 import { fitBox } from '@/lib/mapFit';
 import { FLOAT_GAP, MAP_BUTTON, radius, useColors } from '@/theme/colors';
@@ -278,17 +279,14 @@ export default function TourDetail() {
             )}
           </View>
 
-          <Card>
-            <ValueGrid
-              columns={2}
-              items={[
-                { label: 'Zeit', value: duration(tour.moving_time) },
-                { label: 'Distanz', value: kmExact(tour.distance) },
-                { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
-                { label: 'Aufstieg', value: meters(tour.ascent) },
-              ]}
-            />
-          </Card>
+          <Tiles
+            items={[
+              { label: 'Zeit', value: duration(tour.moving_time) },
+              { label: 'Distanz', value: kmExact(tour.distance) },
+              { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
+              { label: 'Aufstieg', value: meters(tour.ascent) },
+            ]}
+          />
 
           {tour.notes ? (
             <Card style={{ gap: 6 }}>

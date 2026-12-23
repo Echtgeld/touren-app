@@ -97,28 +97,6 @@ export function SectionTitle({ children, icon: Icon }: { children: ReactNode; ic
   );
 }
 
-export type Stat = { label: string; value: string };
-
-/** Kacheln mit großen Zahlen, zweispaltig wie in der Einkaufsliste */
-export function StatTiles({ stats, columns = 2 }: { stats: Stat[]; columns?: 2 | 3 }) {
-  const c = useColors();
-  return (
-    <View style={styles.tiles}>
-      {stats.map((s) => (
-        <View
-          key={s.label}
-          style={[styles.tile, { flexBasis: columns === 3 ? '30%' : '46%', backgroundColor: c.surface, borderColor: c.line }]}
-        >
-          <Text style={[styles.tileNum, { color: c.text, fontSize: columns === 3 ? 20 : 26 }]} numberOfLines={1}>
-            {s.value}
-          </Text>
-          <Text style={{ color: c.muted, fontSize: 13 }}>{s.label}</Text>
-        </View>
-      ))}
-    </View>
-  );
-}
-
 export type Value = { label: string; value: string };
 
 /** Werte in gleich breiten Spalten, mittig und alle in derselben Schriftgröße. Eine unvollständige Zeile steht auch mittig. */
@@ -147,9 +125,6 @@ const styles = StyleSheet.create({
   button: { minHeight: BUTTON_HEIGHT, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   round: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tile: { flexGrow: 1, borderRadius: radius.card, borderWidth: 1, padding: 14, gap: 4 },
-  tileNum: { fontWeight: '800', letterSpacing: -0.4 },
 });
 
 /** Kennung für die Leiste „Fertig“ über der Tastatur (inputAccessoryViewID an TextInput) */
