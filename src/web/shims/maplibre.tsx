@@ -273,7 +273,7 @@ export function Map({ ref, style, mapStyle, attributionPosition, children, ...pr
     if (el) Object.assign(el.style, { bottom: `${attributionPosition?.bottom ?? 0}px`, left: `${attributionPosition?.left ?? 0}px`, right: `${attributionPosition?.right ?? 0}px` });
     // i-Knopf wie die anderen Kartenknöpfe
     const info = el?.querySelector<HTMLElement>('.maplibregl-ctrl-attrib');
-    if (info) Object.assign(info.style, { background: c.mapButton, color: c.text });
+    if (info) Object.assign(info.style, { background: c.mapButton, color: c.text, margin: '0' });
     const icon = info?.querySelector<HTMLElement>('.maplibregl-ctrl-attrib-button');
     if (icon) Object.assign(icon.style, { backgroundColor: 'transparent', filter: dark ? 'invert(1)' : 'none' });
   });
