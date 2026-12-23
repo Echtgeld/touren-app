@@ -1163,7 +1163,7 @@ export default function PlanEditor() {
           { id: 'mine', label: showMine ? 'Meine Touren ausblenden' : 'Meine Touren einblenden', icon: showMine ? <EyeOff size={22} color={c.text} /> : <Eye size={22} color={c.text} /> },
           ...(route && !IS_WEB ? [{ id: 'offline', label: 'Karte offline speichern', icon: <CloudDownload size={22} color={c.text} /> }] : []),
           ...(planId && route ? [{ id: 'copy', label: 'Als neue Planung speichern', icon: <Copy size={22} color={c.text} /> }] : []),
-          ...(route ? [{ id: 'gpx', label: 'GPX teilen', icon: <Share2 size={22} color={c.text} /> }] : []),
+          ...(route ? [{ id: 'gpx', label: IS_WEB ? 'GPX speichern' : 'GPX teilen', icon: <Share2 size={22} color={c.text} /> }] : []),
           ...(planId ? [{ id: 'delete', label: 'Löschen', icon: <Trash size={22} color={c.danger} /> }] : []),
         ]}
         onSelect={(id) => {

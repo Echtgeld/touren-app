@@ -22,7 +22,7 @@ Alle Karten laufen über `src/components/AppMap.tsx` (Kompass und eigener Maßst
 
 ## Nur am iPhone
 
-Aufzeichnen, Nachfahren, Offline-Karten, Fotos, Spracheingabe. „Teilen“ lädt am PC eine Datei herunter. Für „Als Film teilen“ wählt man die Fotos am PC selbst aus.
+Aufzeichnen, Nachfahren, Offline-Karten, Fotos, Spracheingabe. „Teilen“ öffnet am PC für Bilder und Filme den Teilen-Dialog von Windows (`navigator.share`), sonst wird heruntergeladen. GPX lässt Chromium beim Teilen nicht zu (feste Liste in `share_service_impl.cc`), deshalb wird es gespeichert. Für „Als Film teilen“ wählt man die Fotos am PC selbst aus.
 
 ## Abgleich über WLAN
 

@@ -605,7 +605,7 @@ export default function TourDetail() {
           { id: 'edit', label: 'Bearbeiten', icon: <Pencil size={22} color={c.text} /> },
           ...(IS_WEB ? [] : [{ id: 'follow', label: 'Nachfahren', icon: <Navigation size={22} color={c.text} /> }]),
           { id: 'plan', label: 'Als Planung speichern', icon: <Signpost size={22} color={c.text} /> },
-          { id: 'gpx', label: 'GPX teilen', icon: <Share2 size={22} color={c.text} /> },
+          { id: 'gpx', label: IS_WEB ? 'GPX speichern' : 'GPX teilen', icon: <Share2 size={22} color={c.text} /> },
           { id: 'image', label: 'Übersicht als Bild teilen', icon: <ImageIcon size={22} color={c.text} /> },
           { id: 'film', label: 'Als Film teilen', icon: <Film size={22} color={c.text} /> },
           matched

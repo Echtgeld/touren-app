@@ -128,7 +128,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Nimm immer denselben Browser und öffne Summit nur in einem Fenster
 • Das Menü steht links, darunter die Version. Am PC ist sie ein Datum mit Uhrzeit, am iPhone eine Nummer wie 00.00.50
 • „Handy-Ansicht“ unten links zeigt Summit wie am iPhone. Zurück geht es mit „PC-Ansicht“ oben rechts
-• Teilen lädt am PC eine Datei herunter
+• Teilen öffnet am PC für Bilder und Filme den Teilen-Dialog von Windows, z. B. für WhatsApp (die App muss installiert sein). GPX-Dateien werden nur gespeichert, Chrome und Edge können sie nicht teilen
 • Neue Version: altes Fenster schließen, die neue Datei öffnen und die alte löschen. In Chrome und Edge bleiben deine Touren erhalten
 • In Firefox gehören die Touren zum Dateinamen. Dort vorher in der alten Datei eine Sicherung erstellen und sie in der neuen wiederherstellen
 • Nur am iPhone: Aufzeichnen, Nachfahren, Offline-Karten, Fotos und Spracheingabe
