@@ -102,7 +102,7 @@ function Compare({ own, average }: { own: Speeds; average: Speeds }) {
     <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
       <Text style={{ flex: 1.1, fontSize: 12, color: c.muted }} numberOfLines={1}>{label}</Text>
       {cells.map((x, i) => (
-        <Text key={i} style={{ flex: 1, fontSize: head ? 12 : 15, fontWeight: head ? '400' : '700', color: head ? c.muted : c.text }} numberOfLines={1}>{x}</Text>
+        <Text key={i} style={{ flex: 1, fontSize: head ? 12 : 15, fontWeight: head ? '400' : '700', color: head ? c.muted : c.text, textAlign: 'center' }} numberOfLines={1}>{x}</Text>
       ))}
     </View>
   );

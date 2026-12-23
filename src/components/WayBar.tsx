@@ -16,7 +16,7 @@ export function WayBar({ ways }: { ways: WayMix }) {
           <View key={k.key} style={{ flex: ways[k.key], backgroundColor: k.color }} />
         ))}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 10, rowGap: 4 }}>
         {shown.map((k) => (
           <Text key={k.key} style={{ fontSize: 11, color: c.muted }}>
             <Text style={{ color: k.color, fontWeight: '800' }}>■ </Text>

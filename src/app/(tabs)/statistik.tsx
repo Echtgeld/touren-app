@@ -13,6 +13,7 @@ import { defaultsVersion, getDefault, STATS_METRICS } from '@/lib/defaults';
 import { Section } from '@/components/Section';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { type Bar, BarChart } from '@/components/BarChart';
+import { ChartLegend } from '@/components/ChartLegend';
 import { getSetting, setSetting, listPeakVisits, listSports, listTours, type PeakVisitRow, type Sport, type Tour } from '@/lib/db';
 import { PAGE } from '@/lib/platform';
 import { summarizePeaks } from '@/lib/peakStats';
@@ -389,16 +390,7 @@ export default function StatsScreen() {
           <Chip label={metric} onPress={() => setSheet('metric')} />
         </ChipRow>
         <BarChart bars={bars} unit="" axis={false} valueLabel={barLabel} selected={sel} onSelect={setSel} />
-        {chartSports.length > 1 && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 }}>
-            {chartSports.map((sp) => (
-              <View key={sp.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: colorOf(sp.id) }} />
-                <Text style={{ fontSize: 13, color: c.muted }}>{sp.name}</Text>
-              </View>
-            ))}
-          </View>
-        )}
+        {chartSports.length > 1 && <ChartLegend mark="punkt" items={chartSports.map((sp) => ({ color: colorOf(sp.id), label: sp.name }))} />}
       </Card>
 
       {bySport.list.length > 0 && (
@@ -610,7 +602,7 @@ export default function StatsScreen() {
 
 const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '48.5%', flexGrow: 1, borderRadius: radius.card, paddingVertical: 12, paddingHorizontal: 14, gap: 2 },
+  tile: { width: '48.5%', flexGrow: 1, borderRadius: radius.card, paddingVertical: 12, paddingHorizontal: 10, gap: 2, alignItems: 'center' },
   mini: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 4 },
   peakPin: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#8A5A2B', alignItems: 'center', justifyContent: 'center' },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },

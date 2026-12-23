@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ChartLegend } from '@/components/ChartLegend';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { type MapLine, RoutesMap } from '@/components/RoutesMap';
 import { Card, SectionTitle } from '@/components/ui';
@@ -101,7 +102,7 @@ export default function CompareScreen() {
                   label={(i) => `${speed(samples[i].a.speed)} / ${speed(samples[i].b.speed)} km/h`}
                   {...chart}
                 />
-                <Legend items={[{ color: colorA, label: 'ältere' }, { color: colorB, label: 'neuere' }, { color: c.muted, label: 'Höhe (zum Vergleich)' }]} />
+                <ChartLegend items={[{ color: colorA, label: 'ältere' }, { color: colorB, label: 'neuere' }, { color: c.muted, label: 'Höhe (zum Vergleich)' }]} />
               </Card>
 
               <Card style={{ gap: 12 }}>
@@ -163,20 +164,6 @@ function RideLabel({ tour, color }: { tour: Tour; color: string }) {
       <Text style={{ flex: 1, fontSize: 14, color: c.text }} numberOfLines={1}>
         {dateLong(tour.started_at)} · {time(tour.started_at)} · {tour.name}
       </Text>
-    </View>
-  );
-}
-
-function Legend({ items }: { items: { color: string; label: string }[] }) {
-  const c = useColors();
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 }}>
-      {items.map((x) => (
-        <View key={x.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          <Swatch color={x.color} />
-          <Text style={{ fontSize: 13, color: c.muted }}>{x.label}</Text>
-        </View>
-      ))}
     </View>
   );
 }

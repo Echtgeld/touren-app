@@ -121,7 +121,7 @@ export function StatTiles({ stats, columns = 2 }: { stats: Stat[]; columns?: 2 |
 
 export type Value = { label: string; value: string };
 
-/** Werte in gleichmäßigen Spalten, alle in derselben Schriftgröße */
+/** Werte in gleich breiten Spalten, mittig und alle in derselben Schriftgröße. Eine unvollständige Zeile steht auch mittig. */
 export function ValueGrid({ items, columns = 3, small, fixed }: { items: Value[]; columns?: number; small?: boolean; /** Schriftgröße des iPhones nicht übernehmen, lange Texte verkleinern (für Fenster mit fester Höhe) */ fixed?: boolean }) {
   const c = useColors();
   const text = fixed ? { allowFontScaling: false, adjustsFontSizeToFit: true, minimumFontScale: 0.75 } : {};
@@ -130,15 +130,11 @@ export function ValueGrid({ items, columns = 3, small, fixed }: { items: Value[]
   return (
     <View style={{ gap: 14 }}>
       {rows.map((row, r) => (
-        <View key={r} style={{ flexDirection: 'row' }}>
-          {Array.from({ length: columns }, (_, k) => row[k]).map((v, k) => (
-            <View key={k} style={{ flex: 1, gap: 2 }}>
-              {v && (
-                <>
-                  <Text style={{ fontSize: small ? 15 : 17, fontWeight: '700', color: c.text }} numberOfLines={1} {...text}>{v.value}</Text>
-                  <Text style={{ fontSize: small ? 12 : 13, color: c.muted }} numberOfLines={1} {...text}>{v.label}</Text>
-                </>
-              )}
+        <View key={r} style={{ flexDirection: 'row', justifyContent: 'center' }}>
+          {row.map((v) => (
+            <View key={v.label} style={{ width: `${100 / columns}%`, gap: 2, paddingHorizontal: 1 }}>
+              <Text style={{ fontSize: small ? 15 : 17, fontWeight: '700', color: c.text, textAlign: 'center' }} numberOfLines={1} {...text}>{v.value}</Text>
+              <Text style={{ fontSize: small ? 12 : 13, color: c.muted, textAlign: 'center' }} numberOfLines={1} {...text}>{v.label}</Text>
             </View>
           ))}
         </View>
