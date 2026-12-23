@@ -131,7 +131,7 @@ export default function RouteScreen() {
       {/* Zurück nur über den Pfeil, wie auf allen Seiten mit Diagramm */}
       <Stack.Screen options={{ gestureEnabled: false }} />
       <View style={{ flex: 1, flexDirection: pc ? 'row' : 'column', backgroundColor: c.bg }}>
-        <RoutesMap lines={mapLines} />
+        <RoutesMap lines={mapLines} height={360} />
         <View style={pc ? { width: 480 } : { flex: 1 }}>
           <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 110 }}>
             <View style={{ gap: 4 }}>
@@ -154,9 +154,14 @@ export default function RouteScreen() {
             </View>
 
             {byAge.length > 1 && best && (
-              <Card style={{ gap: 12 }}>
-                <SectionTitle icon={TrendingUp}>Entwicklung</SectionTitle>
-                <Segmented options={METRICS} value={metric} onChange={setMetric} />
+              // Bewusst flach, damit über der Liste mehr Platz für die Karte bleibt
+              <Card style={{ gap: 8, paddingVertical: 12 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <SectionTitle icon={TrendingUp}>Entwicklung</SectionTitle>
+                  <View style={{ width: 176 }}>
+                    <Segmented options={METRICS} value={metric} onChange={setMetric} />
+                  </View>
+                </View>
                 <RunsChart
                   key={metric}
                   best={bestIdx}
@@ -165,20 +170,22 @@ export default function RouteScreen() {
                   runs={byAge.map((t) => ({ value: valueOf(t), short: shortDate(t.started_at), text: `${dateLong(t.started_at)} · ${durationExact(t.moving_time)} · ${kmh(t.avg_speed)}` }))}
                 />
                 <ValueGrid
-                  columns={2}
+                  columns={4}
+                  small
+                  fixed
                   items={
                     isTime
                       ? [
                           { label: 'Bestzeit', value: durationExact(best.moving_time) },
                           { label: 'Durchschnitt', value: durationExact(totalTime / timed.length) },
                           { label: 'Zuletzt', value: durationExact(timed[0].moving_time) },
-                          { label: 'Seit der ersten Fahrt', value: timeDiff(timed[0].moving_time - byAge[0].moving_time) },
+                          { label: 'Seit Beginn', value: timeDiff(timed[0].moving_time - byAge[0].moving_time) },
                         ]
                       : [
-                          { label: 'Bestes Ø-Tempo', value: kmh(byAge[bestIdx].avg_speed) },
+                          { label: 'Bestes', value: kmh(byAge[bestIdx].avg_speed) },
                           { label: 'Durchschnitt', value: kmh(timed.reduce((a, t) => a + t.distance, 0) / totalTime) },
                           { label: 'Zuletzt', value: kmh(timed[0].avg_speed) },
-                          { label: 'Seit der ersten Fahrt', value: speedDiff(timed[0].avg_speed - byAge[0].avg_speed) },
+                          { label: 'Seit Beginn', value: speedDiff(timed[0].avg_speed - byAge[0].avg_speed) },
                         ]
                   }
                 />

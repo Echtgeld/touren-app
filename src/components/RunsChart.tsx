@@ -1,19 +1,19 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { IS_WEB } from '@/lib/platform';
 import { pressPoint } from '@/lib/pressPoint';
 import { useColors } from '@/theme/colors';
 
-export type RunValue = { value: number; /** Beschriftung an der Achse unten */ short: string; /** Text unter der Maus */ text: string };
+export type RunValue = { value: number; /** Beschriftung an der Achse unten */ short: string; /** Text unter dem Diagramm, solange die Maus auf dem Punkt steht */ text: string };
 
 /** So nah (Punkte) muss ein Tipp an einer Fahrt liegen */
 const REACH = 26;
-const PAD = { left: 62, right: 14, top: 22, bottom: 24 };
+const PAD = { left: 62, right: 14, top: 20, bottom: 22 };
 
 /** Entwicklung über alle Fahrten einer Strecke, älteste links. Antippen öffnet die Tour, am PC zeigt die Maus darüber Datum und Werte. */
-export function RunsChart({ runs, best, format, onOpen, height = 170 }: { runs: RunValue[]; /** Index der besten Fahrt */ best: number; format: (v: number) => string; /** Fahrt angetippt (Index) */ onOpen: (i: number) => void; height?: number }) {
+export function RunsChart({ runs, best, format, onOpen, height = 126 }: { runs: RunValue[]; /** Index der besten Fahrt */ best: number; format: (v: number) => string; /** Fahrt angetippt (Index) */ onOpen: (i: number) => void; height?: number }) {
   const c = useColors();
   const [w, setW] = useState(0);
   const [sel, setSel] = useState<number | null>(null);
@@ -50,10 +50,6 @@ export function RunsChart({ runs, best, format, onOpen, height = 170 }: { runs: 
       }
     : {};
   return (
-    <View style={{ gap: 6 }}>
-      <Text style={{ fontSize: 13, color: shown != null ? c.text : c.muted, fontWeight: shown != null ? '700' : '400' }} numberOfLines={1} adjustsFontSizeToFit>
-        {shown != null ? runs[shown].text : 'Älteste Fahrt links. Punkt antippen öffnet die Tour'}
-      </Text>
       <Pressable
         onLayout={(e) => setW(e.nativeEvent.layout.width)}
         style={{ height }}
@@ -80,12 +76,18 @@ export function RunsChart({ runs, best, format, onOpen, height = 170 }: { runs: 
             {best >= 0 && (
               <SvgText x={x(best)} y={y(runs[best].value) - 11} fontSize={11} fontWeight="bold" fill={c.text} textAnchor={anchor(best)}>Beste</SvgText>
             )}
-            {[0, runs.length - 1].map((i) => (
-              <SvgText key={`x${i}`} x={x(i)} y={height - 6} fontSize={11} fill={c.muted} textAnchor={anchor(i)}>{runs[i].short}</SvgText>
-            ))}
+            {shown != null ? (
+              <SvgText x={w / 2} y={height - 5} fontSize={12} fontWeight="bold" fill={c.text} textAnchor="middle">{runs[shown].text}</SvgText>
+            ) : (
+              <>
+                {[0, runs.length - 1].map((i) => (
+                  <SvgText key={`x${i}`} x={x(i)} y={height - 5} fontSize={11} fill={c.muted} textAnchor={anchor(i)}>{runs[i].short}</SvgText>
+                ))}
+                <SvgText x={PAD.left + iw / 2} y={height - 5} fontSize={11} fill={c.muted} textAnchor="middle">Punkt öffnet die Tour</SvgText>
+              </>
+            )}
           </Svg>
         )}
       </Pressable>
-    </View>
   );
 }
