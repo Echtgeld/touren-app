@@ -21,6 +21,8 @@ export const DEFAULTS = {
   /** Planen */
   planFollow: 'an',
   planSport: 'zuletzt',
+  /** Zeit beim Planen: 'durchschnitt', 'persoenlich' oder 'beide' (siehe planTime.ts) */
+  planTime: 'persoenlich',
 } as const;
 
 export type DefaultKey = keyof typeof DEFAULTS;

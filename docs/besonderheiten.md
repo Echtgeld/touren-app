@@ -174,3 +174,29 @@ Code: `src/lib/sameRoute.ts` (Einteilung), `src/lib/routeCompare.ts` (Abweichung
 - **Vorbild** ist die Fahrt, deren Weg die anderen am ehesten folgen, nicht die neueste. Sonst wäre nach einem Umweg der übliche Weg die Abweichung.
 - **Anderer Weg** auf der Karte: mehr als 30 m neben dem Vorbild und mindestens 100 m lang. Kürzeres ist meist GPS-Schwankung.
 - **Vorsprung:** 400 Stellen der älteren Fahrt werden der nächstgelegenen Stelle der neueren zugeordnet, nur vorwärts und nahe der erwarteten Distanz. Verglichen wird die Bewegungszeit, am Ende steht deshalb genau der Unterschied der Bewegungszeiten.
+
+## Persönliche Zeit beim Planen
+
+Code: `src/lib/pace.ts` (Berechnung), `src/lib/planTime.ts` (Touren auswerten, Einstellung). Einstellung „Zeit beim Planen“: Durchschnitt, Persönlich (voreingestellt) oder Beides.
+
+- **Eigenes Tempo:** Die letzten 30 Touren einer Sportart werden in Stücke von etwa 200 m zerlegt. Bis 4 % Steigung zählt ein Stück als eben, sonst als bergauf oder bergab. Daraus entstehen drei Werte: Tempo in der Ebene und zusätzliche Zeit je Höhenmeter bergauf und bergab. Gerechnet wird mit der Bewegungszeit, Pausen sind nicht enthalten.
+- **Geplante Strecke:** wird genauso zerlegt, damit Tour und Planung zusammenpassen. Gerade Linien ohne Höhen rechnen mit dem Tempo in der Ebene.
+- **Mindestmenge:** 5 km je Sportart. Fehlen ebene Stücke (unter 2 km) oder Höhenmeter (unter 100 m bergauf bzw. bergab), gilt dafür der Durchschnitt, angepasst daran, wie schnell man insgesamt ist.
+- **Weggelassen:** Stücke mit unmöglichem Tempo oder Steigtempo, z. B. Seilbahn oder Autofahrt.
+- **Durchschnitt:** wie bisher DIN 33466 zu Fuß, 15 km/h (Rennrad 25 km/h) plus 10 Minuten je 100 Hm auf dem Rad. In der Planung gespeichert ist immer der Durchschnitt, die persönliche Zeit wird beim Anzeigen berechnet und passt sich neuen Touren an.
+- **Tempo in den Einstellungen:** zeigt die Werte der gewählten Auswahl. Beim Durchschnitt bergauf und bergab wird die mittlere Steigung der eigenen Touren eingesetzt (ohne Touren 10 %), damit beide Zeilen vergleichbar sind.
+- **Beim Nachfahren** nutzt die Ankunftszeit die persönliche Zeit, wenn sie eingestellt ist.
+- **Zwischenspeicher:** Tabelle `tour_pace`, je Tour. Ändern sich Distanz, Zeit, Höhenmeter oder Radfahren/zu Fuß, wird die Tour neu ausgewertet. Bei Änderungen an `tourSums` muss `PACE_VERSION` hochgezählt werden.
+
+Geprüft an den GPX-Dateien vom Dezember 2026. Die Zeit jeder Tour wurde nur aus den jeweils anderen Touren berechnet (Bewegungszeit in Minuten):
+
+| Tour | wirklich | Durchschnitt | persönlich |
+|---|---|---|---|
+| 05.12., 12,7 km, 326 Hm | 159 | 247 | 193 |
+| 05.12., 13,8 km, 328 Hm (gleiche Tour, zweite Datei) | 152 | 259 | 209 |
+| 12.12., 6,1 km, flach | 66 | 91 | 62 |
+| 12.12., 5,5 km, flach (gleiche Tour, zweite Datei) | 71 | 99 | 66 |
+| 18.12., 3,2 km, 34 Hm | 29 | 54 | 38 |
+| 18.12., 3,3 km, 46 Hm (gleiche Tour, zweite Datei) | 29 | 59 | 40 |
+
+Das sind nur drei verschiedene Touren. Die bergige war dabei die einzige mit Höhenmetern, bergauf und bergab galt dort also der angepasste Durchschnitt.

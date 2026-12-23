@@ -40,6 +40,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Punkt antippen: verschieben, entfernen oder den Weg bis dorthin umstellen. Beim Startpunkt auch Rundtour
 • „Wegen folgen“ aus: gerade, gestrichelte Linie. Das geht auch ohne Internet
 • Leiste unten: Zurück und Vorwärts (Schritte rückgängig machen oder wiederholen), Rundtour, Umkehren, Speichern, Nachfahren
+• Zeit: aus deinem eigenen Tempo berechnet, sobald du mit der Sportart mindestens 5 km aufgezeichnet hast. In den Einstellungen unter „Zeit beim Planen“ wählst du Durchschnitt, Persönlich oder Beides
 • Diagramm-Knopf neben den Werten: Höhenprofil, Wegarten (z. B. Asphalt oder Schotter), höchster und tiefster Punkt
 • Runder Knopf mit Sportart-Symbol: Sportart ändern. „Rennrad“ plant auf Asphalt
 • Näher heranzoomen: Gipfel erscheinen mit Name und Höhe
@@ -105,6 +106,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Profil, Sportarten, Sammlungen, Ziele und Darstellung (hell oder dunkel)
 • Karten: Kartentyp für alle Karten. Planen beginnt immer mit „Standard“
 • Voreinstellungen: womit Statistik, Touren, Aufzeichnen und Planen starten
+• Zeit beim Planen: welche Zeit angezeigt wird, dazu dein Tempo je Sportart in der Ebene, bergauf und bergab
 • Ganz unten steht die Version
 
 *GPX-Dateien vom PC aufs iPhone*

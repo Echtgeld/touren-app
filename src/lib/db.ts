@@ -110,6 +110,9 @@ db.execSync(`
 // Höhen aus dem Geländemodell je Tour als JSON [[t, Höhe], …] (siehe dem.ts), '' = nicht verfügbar
 db.execSync('CREATE TABLE IF NOT EXISTS tour_dem (tour_id INTEGER PRIMARY KEY, data TEXT NOT NULL)');
 
+// Eigenes Tempo je Tour als Zwischenspeicher (siehe planTime.ts), stamp = Stand der Tour bei der Auswertung
+db.execSync('CREATE TABLE IF NOT EXISTS tour_pace (tour_id INTEGER PRIMARY KEY, stamp TEXT NOT NULL, data TEXT NOT NULL)');
+
 // Spalten, die später dazugekommen sind
 for (const col of ['rating INTEGER', 'source TEXT', 'ways TEXT']) {
   try {
@@ -291,6 +294,15 @@ export function setDem(tourId: number, dem: [number, number][] | null) {
   if (tour?.ended_at) finishTour(tourId, tour.ended_at);
 }
 
+/** Eigenes Tempo einer Tour aus dem Zwischenspeicher */
+export function getTourPace(tourId: number): { stamp: string; data: string } | null {
+  return db.getFirstSync<{ stamp: string; data: string }>('SELECT stamp, data FROM tour_pace WHERE tour_id = ?', tourId);
+}
+
+export function setTourPace(tourId: number, stamp: string, data: string) {
+  db.runSync('INSERT OR REPLACE INTO tour_pace (tour_id, stamp, data) VALUES (?, ?, ?)', tourId, stamp, data);
+}
+
 /** Tempo-Glättung je Sportart: Rad oder zu Fuß */
 export function speedKindOf(sportId: string | null | undefined): SpeedKind {
   const sp = sportId ? getSport(sportId) : null;
@@ -451,6 +463,7 @@ export function deleteTour(id: number) {
     db.runSync('DELETE FROM points WHERE tour_id = ?', id);
     db.runSync('DELETE FROM matched_points WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tour_dem WHERE tour_id = ?', id);
+    db.runSync('DELETE FROM tour_pace WHERE tour_id = ?', id);
     db.runSync('DELETE FROM markers WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tour_peaks WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tour_collections WHERE tour_id = ?', id);

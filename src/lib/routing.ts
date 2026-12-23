@@ -76,6 +76,9 @@ export function hikingTime(distance: number, ascent: number, descent: number) {
   return (Math.max(h, v) + Math.min(h, v) / 2) * 3600;
 }
 
+/** Durchschnittstempo in der Ebene (km/h) je BRouter-Profil */
+export const bikeSpeed = (profile: string) => (profile === 'fastbike' ? 25 : 15);
+
 /** Fahrzeit grob: 15 km/h (Rennrad 25 km/h) plus 10 Minuten je 100 Hm */
 export function bikeTime(distance: number, ascent: number, kmh = 15) {
   return (distance / 1000 / kmh) * 3600 + (ascent / 100) * 600;
@@ -132,7 +135,7 @@ export async function brouterRoute(points: LngLat[], profile: string, kind: 'fus
   const distance = Number(props['track-length']) || lengthOf(line);
   const { up, down } = climb(line);
   const ascent = Number(props['filtered ascend']) || up;
-  const duration = kind === 'rad' ? bikeTime(distance, ascent, profile === 'fastbike' ? 25 : 15) : hikingTime(distance, ascent, down);
+  const duration = kind === 'rad' ? bikeTime(distance, ascent, bikeSpeed(profile)) : hikingTime(distance, ascent, down);
   const result: RouteResult = { line, distance, ascent, descent: down, duration, routed: true, ways };
   recentRoutes.set(`${kind} ${url}`, result);
   if (recentRoutes.size > 20) recentRoutes.delete(recentRoutes.keys().next().value!);
@@ -230,6 +233,6 @@ export async function mixedRoute(
       for (const key of Object.keys(res.ways) as (keyof WayMix)[]) ways[key] += res.ways[key];
     }
   });
-  const duration = kind === 'rad' ? bikeTime(distance, ascent, profile === 'fastbike' ? 25 : 15) : hikingTime(distance, ascent, descent);
+  const duration = kind === 'rad' ? bikeTime(distance, ascent, bikeSpeed(profile)) : hikingTime(distance, ascent, descent);
   return { line, distance, ascent, descent, duration, routed: results.some((r) => r.routed), ways, parts, failed };
 }
