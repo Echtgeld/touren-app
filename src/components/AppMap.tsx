@@ -43,8 +43,9 @@ function createView() {
 }
 type ViewStore = ReturnType<typeof createView>;
 
-const GAP = 8;
-const SCALE_HEIGHT = 36;
+/** So weit auseinander, dass sich die Tippflächen der Knöpfe nicht überdecken */
+const GAP = 2 * MAP_BUTTON_SLOP;
+const SCALE_HEIGHT = 32;
 const INFO = 24;
 /** Mitte des i unter der Mitte des Zurück-Knopfs */
 const INFO_LEFT = FLOAT_GAP + (MAP_BUTTON - INFO) / 2;
@@ -124,7 +125,7 @@ function Compass({ view, onPress }: { view: ViewStore; onPress: () => void }) {
   return (
     <Pressable accessibilityLabel="Karte nach Norden drehen" hitSlop={MAP_BUTTON_SLOP} onPress={onPress} style={[mapButtonBox, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }]}>
       <View style={{ transform: [{ rotate: `${-bearing}deg` }] }}>
-        <Svg width={22} height={22} viewBox="0 0 26 26">
+        <Svg width={20} height={20} viewBox="0 0 26 26">
           <Path d="M13 2 L17.5 13 H8.5 Z" fill="#E03131" />
           <Path d="M13 24 L17.5 13 H8.5 Z" fill={c.muted} />
         </Svg>
@@ -133,7 +134,7 @@ function Compass({ view, onPress }: { view: ViewStore; onPress: () => void }) {
   );
 }
 
-const SCALE_WIDTH = 104;
+const SCALE_WIDTH = 92;
 /** Platz für den Umriss der Schrift am Rand */
 const EDGE = 2;
 
@@ -161,11 +162,11 @@ function MapScale({ view }: { view: ViewStore }) {
   const width = Number(w);
   const outline = dark ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.9)';
   const label = (text: string, x: number, y: number, anchor: 'start' | 'middle' | 'end') => {
-    const at = { x, y, textAnchor: anchor, fontSize: 12, fontWeight: '600', fontFamily: IS_WEB ? 'system-ui, sans-serif' : undefined } as const;
+    const at = { x, y, textAnchor: anchor, fontSize: 10.5, fontWeight: '600', fontFamily: IS_WEB ? 'system-ui, sans-serif' : undefined } as const;
     // Umriss zuerst, damit er die Schrift nicht dünner macht
     return (
       <G key={`${text}${y}${anchor}`}>
-        <SvgText {...at} fill={outline} stroke={outline} strokeWidth={2.5} strokeLinejoin="round">{text}</SvgText>
+        <SvgText {...at} fill={outline} stroke={outline} strokeWidth={2} strokeLinejoin="round">{text}</SvgText>
         <SvgText {...at} fill={c.text}>{text}</SvgText>
       </G>
     );
@@ -173,19 +174,19 @@ function MapScale({ view }: { view: ViewStore }) {
   return (
     <View pointerEvents="none" style={{ marginRight: -EDGE }}>
       <Svg width={width + 2 * EDGE} height={SCALE_HEIGHT}>
-        {label('0', EDGE, 12, 'start')}
-        {label(half, EDGE + width / 2, 12, 'middle')}
-        {label(full, EDGE + width, 12, 'end')}
-        <Rect x={EDGE} y={17} width={width} height={4} rx={2} fill={outline} stroke={outline} strokeWidth={1.5} />
-        <Path d={`M${EDGE + width / 2} 17 H${EDGE + 2} a2 2 0 0 0 0 4 H${EDGE + width / 2} Z`} fill={c.text} />
-        {label(unit, EDGE + width, 33, 'end')}
+        {label('0', EDGE, 11, 'start')}
+        {label(half, EDGE + width / 2, 11, 'middle')}
+        {label(full, EDGE + width, 11, 'end')}
+        <Rect x={EDGE} y={15.5} width={width} height={3} rx={1.5} fill={outline} stroke={outline} strokeWidth={1.2} />
+        <Path d={`M${EDGE + width / 2} 15.5 H${EDGE + 1.5} a1.5 1.5 0 0 0 0 3 H${EDGE + width / 2} Z`} fill={c.text} />
+        {label(unit, EDGE + width, 29, 'end')}
       </Svg>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  corner: { position: 'absolute', right: FLOAT_GAP, alignItems: 'flex-end', gap: GAP },
+  corner: { position: 'absolute', right: FLOAT_GAP, alignItems: 'flex-end', gap: 8 },
   columns: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP },
   info: { position: 'absolute', left: INFO_LEFT, width: INFO, height: INFO, borderRadius: INFO / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

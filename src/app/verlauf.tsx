@@ -152,7 +152,7 @@ export default function ProfileView() {
       {/* schwebendes Fenster wie bei Komoot */}
       <View style={[styles.panel, { backgroundColor: c.surface, height: PANEL_HEIGHT }, shadow]}>
         <View style={styles.head}>
-          <Chip fit label={kind.label} onPress={() => setPick(true)} />
+          <Chip fit small label={kind.label} onPress={() => setPick(true)} />
           <View style={{ flex: 1 }} />
           <RoundButton icon={ChevronLeft} label="Vorheriges Diagramm" onPress={() => setKindIdx((k) => (k + PROFILE_KINDS.length - 1) % PROFILE_KINDS.length)} />
           <RoundButton icon={ChevronRight} label="Nächstes Diagramm" onPress={() => setKindIdx((k) => (k + 1) % PROFILE_KINDS.length)} />
@@ -229,7 +229,7 @@ function fmtGrade(g: number | null) {
 /** Schwebendes Fenster, immer gleich hoch */
 const PAD = 14;
 const ROW_GAP = 10;
-const HEAD_HEIGHT = 36;
+const HEAD_HEIGHT = 32;
 const VALUES_HEIGHT = 40;
 const CHART_HEIGHT = 130;
 const LEGEND_HEIGHT = 16;

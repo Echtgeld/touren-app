@@ -20,7 +20,7 @@ export function SportPicker({ sports, value, onChange, compact, mapButton, style
     <>
       {mapButton ? (
         <Pressable accessibilityLabel={`Sportart: ${current?.name ?? ''}`} hitSlop={MAP_BUTTON_SLOP} style={[mapButtonBox, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, style]} onPress={() => setOpen(true)}>
-          <SportSymbol icon={current?.icon} size={18} />
+          <SportSymbol icon={current?.icon} size={16} />
         </Pressable>
       ) : (
       <Pressable accessibilityRole="button" accessibilityLabel={`Sportart: ${current?.name ?? ''}`} style={[styles.field, { backgroundColor: c.surface2 }, compact && styles.compact]} onPress={() => setOpen(true)}>

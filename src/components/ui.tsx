@@ -77,12 +77,12 @@ export function RoundButton({ icon: Icon, label, onPress, variant = 'secondary',
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      hitSlop={4}
+      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ pressed }) => [styles.round, { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }, style]}
     >
-      <Icon size={20} color={variant === 'primary' || variant === 'danger' ? c.onAccent : c.text} />
+      <Icon size={18} color={variant === 'primary' || variant === 'danger' ? c.onAccent : c.text} />
     </Pressable>
   );
 }
@@ -145,7 +145,7 @@ export function ValueGrid({ items, columns = 3, small, fixed }: { items: Value[]
 
 const styles = StyleSheet.create({
   button: { minHeight: BUTTON_HEIGHT, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  round: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tile: { flexGrow: 1, borderRadius: radius.card, borderWidth: 1, padding: 14, gap: 4 },
