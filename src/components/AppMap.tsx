@@ -1,12 +1,12 @@
 import { type CameraRef, Map, type MapProps, type MapRef } from '@maplibre/maplibre-react-native';
 import { Info, Minus, Plus } from 'lucide-react-native';
 import { Children, type ReactNode, type Ref, type RefObject, useImperativeHandle, useRef, useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { MapRoundButton } from '@/components/MapTypeButton';
 import { IS_WEB, usePcLayout } from '@/lib/platform';
-import { FLOAT_GAP, MAP_BUTTON, mapShadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, MAP_BUTTON, MAP_BUTTON_SLOP, mapButtonBox, useColors, useDark } from '@/theme/colors';
 
 type Props = Omit<MapProps, 'ref' | 'logo' | 'compass' | 'compassPosition' | 'compassHiddenFacingNorth' | 'scaleBar' | 'scaleBarPosition' | 'attribution' | 'attributionPosition' | 'onRegionIsChanging'> & {
   ref?: Ref<MapRef>;
@@ -44,7 +44,7 @@ function createView() {
 type ViewStore = ReturnType<typeof createView>;
 
 const GAP = 8;
-const SCALE_HEIGHT = 27;
+const SCALE_HEIGHT = 36;
 
 /**
  * Karte mit Knöpfen, Kompass und Maßstab, auf jeder Seite gleich angeordnet: alles unten rechts,
@@ -97,9 +97,9 @@ export function AppMap({ ref, cameraRef, controls, controlsBottom = FLOAT_GAP, c
           accessibilityLabel="Quellen der Karte"
           hitSlop={8}
           onPress={() => map.current?.showAttribution()}
-          style={[styles.info, { bottom: controlsBottom, backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, mapShadow]}
+          style={[styles.info, { bottom: controlsBottom, backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }]}
         >
-          <Info size={16} color={c.text} />
+          <Info size={14} color={c.text} strokeWidth={1.8} />
         </Pressable>
       )}
       <View pointerEvents="box-none" style={[styles.corner, { bottom: controlsBottom }]}>
@@ -119,9 +119,9 @@ function Compass({ view, onPress }: { view: ViewStore; onPress: () => void }) {
   const c = useColors();
   const bearing = useSyncExternalStore(view.subscribe, () => Math.round(view.get()?.bearing ?? 0));
   return (
-    <Pressable accessibilityLabel="Karte nach Norden drehen" onPress={onPress} style={[styles.compass, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, mapShadow]}>
+    <Pressable accessibilityLabel="Karte nach Norden drehen" hitSlop={MAP_BUTTON_SLOP} onPress={onPress} style={[mapButtonBox, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }]}>
       <View style={{ transform: [{ rotate: `${-bearing}deg` }] }}>
-        <Svg width={26} height={26} viewBox="0 0 26 26">
+        <Svg width={22} height={22} viewBox="0 0 26 26">
           <Path d="M13 2 L17.5 13 H8.5 Z" fill="#E03131" />
           <Path d="M13 24 L17.5 13 H8.5 Z" fill={c.muted} />
         </Svg>
@@ -130,27 +130,53 @@ function Compass({ view, onPress }: { view: ViewStore; onPress: () => void }) {
   );
 }
 
-const MAX_WIDTH = 72;
+const SCALE_WIDTH = 104;
+/** Platz für den Umriss der Schrift am Rand */
+const EDGE = 2;
 
-/** Größte runde Strecke (1, 2 oder 5 × 10ⁿ), die in den Maßstab passt */
+/** Größte runde Strecke, die in den Maßstab passt. Die Hälfte davon ist auch rund und steht in der Mitte. */
 function scaleFor({ center, zoom }: MapView) {
   const perPoint = (40_075_016.686 * Math.cos((center[1] * Math.PI) / 180)) / (512 * 2 ** zoom);
-  const max = perPoint * MAX_WIDTH;
+  const max = perPoint * SCALE_WIDTH;
   const base = 10 ** Math.floor(Math.log10(max));
-  const m = [5, 2, 1].map((f) => f * base).find((v) => v <= max) ?? base;
-  return `${m >= 1000 ? `${(m / 1000).toLocaleString('de-DE')} km` : `${m.toLocaleString('de-DE')} m`}|${Math.round(m / perPoint)}`;
+  const m = [8, 6, 5, 4, 3, 2, 1.5, 1].map((f) => f * base).find((v) => v <= max) ?? base;
+  const km = m >= 1000;
+  const text = (v: number) => (km ? v / 1000 : v).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+  return [text(m / 2), text(m), km ? 'km' : 'm', Math.round(m / perPoint)].join('|');
 }
 
+/** Maßstab wie bei Komoot: ohne Kästchen, Schrift mit Umriss, Balken in zwei Hälften */
 function MapScale({ view }: { view: ViewStore }) {
+  const c = useColors();
+  const dark = useDark();
   const scale = useSyncExternalStore(view.subscribe, () => {
     const v = view.get();
     return v ? scaleFor(v) : '';
   });
-  const [label, width] = scale.split('|');
+  if (!scale) return <View style={{ height: SCALE_HEIGHT }} />;
+  const [half, full, unit, w] = scale.split('|');
+  const width = Number(w);
+  const outline = dark ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.9)';
+  const label = (text: string, x: number, y: number, anchor: 'start' | 'middle' | 'end') => {
+    const at = { x, y, textAnchor: anchor, fontSize: 12, fontWeight: '600', fontFamily: IS_WEB ? 'system-ui, sans-serif' : undefined } as const;
+    // Umriss zuerst, damit er die Schrift nicht dünner macht
+    return (
+      <G key={`${text}${y}${anchor}`}>
+        <SvgText {...at} fill={outline} stroke={outline} strokeWidth={2.5} strokeLinejoin="round">{text}</SvgText>
+        <SvgText {...at} fill={c.text}>{text}</SvgText>
+      </G>
+    );
+  };
   return (
-    <View pointerEvents="none" style={[styles.scale, !scale && { opacity: 0 }]}>
-      <Text style={styles.label} allowFontScaling={false} numberOfLines={1}>{label}</Text>
-      <View style={[styles.bar, { width: Number(width) || 0 }]} />
+    <View pointerEvents="none" style={{ marginRight: -EDGE }}>
+      <Svg width={width + 2 * EDGE} height={SCALE_HEIGHT}>
+        {label('0', EDGE, 12, 'start')}
+        {label(half, EDGE + width / 2, 12, 'middle')}
+        {label(full, EDGE + width, 12, 'end')}
+        <Rect x={EDGE} y={17} width={width} height={4} rx={2} fill={outline} stroke={outline} strokeWidth={1.5} />
+        <Path d={`M${EDGE + width / 2} 17 H${EDGE + 2} a2 2 0 0 0 0 4 H${EDGE + width / 2} Z`} fill={c.text} />
+        {label(unit, EDGE + width, 33, 'end')}
+      </Svg>
     </View>
   );
 }
@@ -158,10 +184,5 @@ function MapScale({ view }: { view: ViewStore }) {
 const styles = StyleSheet.create({
   corner: { position: 'absolute', right: FLOAT_GAP, alignItems: 'flex-end', gap: GAP },
   columns: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP },
-  compass: { width: MAP_BUTTON, height: MAP_BUTTON, borderRadius: MAP_BUTTON / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   info: { position: 'absolute', left: FLOAT_GAP, width: 26, height: 26, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  // Immer dunkel auf hellem Grund, damit der Maßstab auch auf Satellitenbildern lesbar ist
-  scale: { height: SCALE_HEIGHT, alignItems: 'center', gap: 2, paddingHorizontal: 7, paddingTop: 2, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.88)' },
-  label: { fontSize: 12, lineHeight: 15, fontWeight: '700', color: '#1B1D1F' },
-  bar: { height: 5, borderWidth: 2, borderTopWidth: 0, borderColor: '#1B1D1F' },
 });

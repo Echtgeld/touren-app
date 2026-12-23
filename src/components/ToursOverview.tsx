@@ -485,14 +485,15 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
 
       {!pc && !(view === 'karte' && !heat && pickedTours.length > 0) && !(view === 'liste' && scrolled) && (
       <Pressable
-        style={[styles.floating, { backgroundColor: c.accent, bottom: barSpace + FLOAT_GAP }, shadow]}
+        // über der Karte klein und nicht grün
+        style={[styles.floating, { bottom: barSpace + FLOAT_GAP }, view === 'karte' ? { backgroundColor: c.surface, paddingHorizontal: 16, paddingVertical: 9 } : { backgroundColor: c.accent }, shadow]}
         onPress={() => {
           setPicked([]);
           setView(view === 'liste' ? 'karte' : 'liste');
         }}
       >
-        {view === 'liste' ? <MapIcon size={20} color={c.onAccent} /> : <List size={20} color={c.onAccent} />}
-        <Text style={{ color: c.onAccent, fontSize: 17, fontWeight: '700' }}>{view === 'liste' ? 'Kartenansicht' : 'Liste'}</Text>
+        {view === 'liste' ? <MapIcon size={20} color={c.onAccent} /> : <List size={18} color={c.text} strokeWidth={1.8} />}
+        <Text style={view === 'karte' ? { color: c.text, fontSize: 15, fontWeight: '600' } : { color: c.onAccent, fontSize: 17, fontWeight: '700' }}>{view === 'liste' ? 'Kartenansicht' : 'Liste'}</Text>
       </Pressable>
       )}
 

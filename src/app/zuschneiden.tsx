@@ -152,9 +152,9 @@ export default function TrimScreen() {
       {/* oben: Bestätigen und Schließen */}
       <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
         {/* Blau wie die Linie, die übrig bleibt: Grün geht auf Satellitenbildern unter */}
-        <Pressable onPress={onSave} disabled={!changed} style={[styles.confirm, changed ? { backgroundColor: c.track, borderColor: '#FFFFFF' } : { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, mapShadow]}>
-          <Scissors size={18} color={changed ? '#FFFFFF' : c.muted} />
-          <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: '700', color: changed ? '#FFFFFF' : c.muted }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
+        <Pressable onPress={onSave} disabled={!changed} style={[styles.confirm, changed ? [{ backgroundColor: c.track, borderColor: '#FFFFFF' }, mapShadow] : { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }]}>
+          <Scissors size={18} color={changed ? '#FFFFFF' : c.text} />
+          <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: '700', color: changed ? '#FFFFFF' : c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
             Zuschneiden bestätigen
           </Text>
         </Pressable>

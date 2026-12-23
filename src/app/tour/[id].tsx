@@ -500,7 +500,7 @@ export default function TourDetail() {
         </View>
       </ScrollView>
       {!pc && pastMap && (
-        <View style={[styles.topBar, { height: top + 48, paddingTop: insets.top, backgroundColor: c.bg, borderBottomColor: c.line }]}>
+        <View style={[styles.topBar, { height: top + MAP_BUTTON + 8, paddingTop: insets.top, backgroundColor: c.bg, borderBottomColor: c.line }]}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1}>{tour.name}</Text>
         </View>
       )}

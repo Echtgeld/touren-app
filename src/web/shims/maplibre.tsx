@@ -4,6 +4,8 @@ import { Children, createContext, isValidElement, type ReactNode, type Ref, useC
 import { createPortal } from 'react-dom';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
+import { useColors, useDark } from '@/theme/colors';
+
 import { register } from './fileSystem';
 
 /**
@@ -178,6 +180,8 @@ function toBlob(map: GL.Map): Promise<Blob> {
 }
 
 export function Map({ ref, style, mapStyle, attributionPosition, children, ...props }: MapProps) {
+  const c = useColors();
+  const dark = useDark();
   const box = useRef<HTMLDivElement>(null);
   const order = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<MapState | null>(null);
@@ -267,6 +271,11 @@ export function Map({ ref, style, mapStyle, attributionPosition, children, ...pr
   useEffect(() => {
     const el = box.current!.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-left');
     if (el) Object.assign(el.style, { bottom: `${attributionPosition?.bottom ?? 0}px`, left: `${attributionPosition?.left ?? 0}px` });
+    // i-Knopf wie die anderen Kartenknöpfe
+    const info = el?.querySelector<HTMLElement>('.maplibregl-ctrl-attrib');
+    if (info) Object.assign(info.style, { background: c.mapButton, color: c.text });
+    const icon = info?.querySelector<HTMLElement>('.maplibregl-ctrl-attrib-button');
+    if (icon) Object.assign(icon.style, { backgroundColor: 'transparent', filter: dark ? 'invert(1)' : 'none' });
   });
 
   useImperativeHandle(ref, () => ({
