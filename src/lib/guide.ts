@@ -89,7 +89,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Gleiche Touren vergleichen*
 • Statistik → „Meine Strecken“ listet alle Strecken, die du mindestens zweimal gemacht hast. Der Pfeil zeigt, ob du zuletzt schneller oder langsamer warst
-• Strecke antippen: Karte mit allen Fahrten, Entwicklung von Zeit und Ø-Tempo, Abstand zur Bestzeit
+• Strecke antippen: Karte mit allen Fahrten, Entwicklung von Zeit und Ø-Tempo, Abstand zur Bestzeit. Ein Tipp auf einen Punkt im Diagramm öffnet die Tour
 • Karte: Blau ist der übliche Weg. Farbige Stücke zeigen, wo eine Fahrt anders verlief. Gleiche Umwege haben dieselbe Farbe
 • Fahrt antippen: Sie wird auf der Karte hervorgehoben. Zwei anhaken und „Diese zwei vergleichen“ tippen: Tempo übereinander und wo du Zeit gewonnen oder verloren hast
 • Hin- und Rückrichtung zählen als zwei Strecken. „In Gegenrichtung“ wechselt dazwischen
