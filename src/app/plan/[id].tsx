@@ -1,4 +1,4 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, OfflineManager, UserLocation } from '@maplibre/maplibre-react-native';
+import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, OfflineManager, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, ArrowLeftRight, ChevronDown, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, useWindo
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
+import { MapCamera } from '@/components/MapCamera';
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { GradeLegend } from '@/components/GradeLegend';
 import { WayBar } from '@/components/WayBar';
@@ -20,7 +21,7 @@ import { peaksInBounds } from '@/lib/peaks';
 import type { Place } from '@/lib/placeSearch';
 import { brouterProfile, type LngLat, mixedRoute, type RouteResult, routeFromLine, type RoutePoint, straightRoute, type WayMix } from '@/lib/routing';
 import { boxOf, fitBox } from '@/lib/mapFit';
-import { FLOAT_GAP, floatPanel, MAP_BUTTON, POINT, radius, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, floatPanel, MAP_BUTTON, mapTop, POINT, radius, shadow, useColors } from '@/theme/colors';
 import { MAP_TYPES, useMapType } from '@/theme/map';
 import { BottomSheet } from '@/components/BottomSheet';
 import { OptionSheet } from '@/components/OptionSheet';
@@ -203,7 +204,7 @@ export default function PlanEditor() {
   const [nameDialog, setNameDialog] = useState<null | { title: string; preset: string; onDone: (n: string) => void }>(null);
   const cameraRef = useRef<CameraRef>(null);
   const mapSize = { width: win.width, height: win.height };
-  const top = insets.top + 8;
+  const top = mapTop(insets.top);
   const fit = { top: top + MAP_BUTTON + 24, bottom: FLOAT_GAP + (pc ? 0 : panelH) + 30, left: 50, right: 70 };
   const loop = isLoop(points);
   const noGoal = points.length > 1 && !loop && stops.has(pointKey(points[points.length - 1]));
@@ -964,9 +965,9 @@ export default function PlanEditor() {
           }}
         >
           {existing && bbox ? (
-            <Camera ref={cameraRef} initialViewState={{ bounds: fitBox(bbox, mapSize, fit), padding: fit }} />
+            <MapCamera ref={cameraRef} initialViewState={{ bounds: fitBox(bbox, mapSize, fit), padding: fit }} />
           ) : (
-            <Camera ref={cameraRef} initialViewState={{ center: center ?? FALLBACK, zoom: 13 }} />
+            <MapCamera ref={cameraRef} initialViewState={{ center: center ?? FALLBACK, zoom: 13 }} />
           )}
           <UserLocation />
           {peakData && (

@@ -1,4 +1,4 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
+import { type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, ChevronLeft, ChevronRight, Expand, ZoomOut } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip } from '@/components/Chip';
 import { AppMap } from '@/components/AppMap';
+import { MapCamera } from '@/components/MapCamera';
 import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { SpeedLegend } from '@/components/ChartLegend';
@@ -20,7 +21,7 @@ import { bounds, buildProfile, climbOf, gradeColors, gradeAt, toLineString } fro
 import { fitBox } from '@/lib/mapFit';
 import { IS_WEB } from '@/lib/platform';
 import { PROFILE_KINDS } from '@/lib/profiles';
-import { FLOAT_GAP, floatPanel, radius, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, floatPanel, mapTop, radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
 
@@ -120,7 +121,7 @@ export default function ProfileView() {
         style={StyleSheet.absoluteFill}
         mapStyle={mapStyle}
         cameraRef={cameraRef}
-        controlsTop={insets.top + 8}
+        controlsTop={mapTop(insets.top)}
         controlsBottom={FLOAT_GAP + PANEL_HEIGHT + 8}
         controls={[
           <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={showAll} />,
@@ -128,7 +129,7 @@ export default function ProfileView() {
           <MapTypeButton key="typ" scope="verlauf" />,
         ]}
       >
-        {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: fitBox(bbox, win, PADDING), padding: PADDING }} />}
+        {bbox && <MapCamera ref={cameraRef} initialViewState={{ bounds: fitBox(bbox, win, PADDING), padding: PADDING }} />}
         <RouteLayer shape={shape} />
         {rangeShape && (
           <GeoJSONSource id="bereich" data={rangeShape}>
@@ -147,7 +148,7 @@ export default function ProfileView() {
 
       {/* Wischen vom Rand zurück ausschalten, sonst bewegt sich beim Ziehen im Diagramm die ganze Seite */}
       <Stack.Screen options={{ gestureEnabled: false }} />
-      <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} style={{ position: 'absolute', top: insets.top + 8, left: FLOAT_GAP }} />
+      <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} style={{ position: 'absolute', top: mapTop(insets.top), left: FLOAT_GAP }} />
 
       {/* schwebendes Fenster wie bei Komoot */}
       <View style={[styles.panel, { backgroundColor: c.surface, height: PANEL_HEIGHT }, shadow]}>

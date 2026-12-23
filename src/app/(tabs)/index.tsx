@@ -1,4 +1,4 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
+import { type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Expand, Flag, LocateFixed, MapPinPlus, Navigation, Pause, Play, Route as RouteIcon, Settings, Signpost, Square, Undo2, X } from 'lucide-react-native';
@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
 import { PlaceSheet } from '@/components/PlaceSheet';
+import { MapCamera } from '@/components/MapCamera';
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -517,7 +518,7 @@ export default function RecordScreen() {
           if (e.nativeEvent.userInteraction) setFollow(false);
         }}
       >
-        <Camera
+        <MapCamera
           ref={cameraRef}
           initialViewState={lastView.current ?? { center: [10.45, 51.16], zoom: 5 }}
           trackUserLocation={hasPermission && follow ? 'default' : undefined}

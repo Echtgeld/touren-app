@@ -1,4 +1,4 @@
-import { Camera, type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
+import { type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { ArrowUp, Expand, Mountain, CloudUpload, List, Map as MapIcon, Search, X } from 'lucide-react-native';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { IS_WEB, usePcLayout } from '@/lib/platform';
 import { GpxImportSheet } from '@/components/GpxImportSheet';
+import { MapCamera } from '@/components/MapCamera';
 import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { RouteThumb } from '@/components/RouteThumb';
@@ -368,7 +369,7 @@ export function ToursOverview({ header, onChanged }: { header?: ReactNode; onCha
             ]}
             onPress={onMapPress as never}
           >
-            <Camera ref={cameraRef} initialViewState={bbox ? { bounds: bbox, padding: FIT_PADDING } : undefined} />
+            <MapCamera ref={cameraRef} initialViewState={bbox ? { bounds: bbox, padding: FIT_PADDING } : undefined} />
             {heat ? (
               <GeoJSONSource id="tours" data={collection}>
                 <Layer

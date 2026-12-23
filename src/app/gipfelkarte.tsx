@@ -1,4 +1,4 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
+import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { ArrowLeft, List, LocateFixed, Mountain, Navigation, Signpost, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
 import { BottomSheet } from '@/components/BottomSheet';
+import { MapCamera } from '@/components/MapCamera';
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { SortButton } from '@/components/SortButton';
 import { Button, Segmented } from '@/components/ui';
@@ -20,7 +21,7 @@ import { NO_LOCATION, SCROLLBAR, usePcLayout } from '@/lib/platform';
 import { currentPosition, startCenter } from '@/lib/position';
 import type { LngLat } from '@/lib/routing';
 import { useAppActive } from '@/lib/useAppActive';
-import { FLOAT_GAP, floatPanel, MAP_BUTTON, radius, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, floatPanel, MAP_BUTTON, mapTop, radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
 const SHOW = ['Fehlende', 'Erreichte', 'Alle'] as const;
@@ -52,7 +53,7 @@ export default function PeakMap() {
   const [listOpen, setListOpen] = useState(false);
   const [panelH, setPanelH] = useState(170);
   const markerHit = useRef(0);
-  const top = insets.top + 8;
+  const top = mapTop(insets.top);
   // Startansicht. Nach einer Pause der App (die Karte wird neu angelegt) wieder dieselbe Stelle zeigen.
   const lastView = useRef(view);
   lastView.current = view;
@@ -234,7 +235,7 @@ export default function PeakMap() {
             }}
             onPress={(e) => onMapPress(e.nativeEvent.lngLat as LngLat)}
           >
-            <Camera ref={cameraRef} initialViewState={start} />
+            <MapCamera ref={cameraRef} initialViewState={start} />
             <UserLocation />
             <GeoJSONSource id="fehlende" data={missingData}>
               <Layer id="fehlende-punkt" type="circle" paint={{ 'circle-radius': 6, 'circle-color': '#ffffff', 'circle-stroke-color': '#D9480F', 'circle-stroke-width': 3 }} />

@@ -6,7 +6,7 @@ import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { MapRoundButton } from '@/components/MapTypeButton';
 import { IS_WEB, usePcLayout } from '@/lib/platform';
-import { FLOAT_GAP, MAP_BUTTON, MAP_BUTTON_SLOP, mapButtonBox, useColors, useDark } from '@/theme/colors';
+import { FLOAT_GAP, MAP_BUTTON, MAP_BUTTON_SLOP, MAP_ICON, mapButtonBox, useColors, useDark } from '@/theme/colors';
 
 type Props = Omit<MapProps, 'ref' | 'logo' | 'compass' | 'compassPosition' | 'compassHiddenFacingNorth' | 'scaleBar' | 'scaleBarPosition' | 'attribution' | 'attributionPosition' | 'onRegionIsChanging'> & {
   ref?: Ref<MapRef>;
@@ -125,7 +125,7 @@ function Compass({ view, onPress }: { view: ViewStore; onPress: () => void }) {
   return (
     <Pressable accessibilityLabel="Karte nach Norden drehen" hitSlop={MAP_BUTTON_SLOP} onPress={onPress} style={[mapButtonBox, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }]}>
       <View style={{ transform: [{ rotate: `${-bearing}deg` }] }}>
-        <Svg width={20} height={20} viewBox="0 0 26 26">
+        <Svg width={MAP_ICON + 4} height={MAP_ICON + 4} viewBox="0 0 26 26">
           <Path d="M13 2 L17.5 13 H8.5 Z" fill="#E03131" />
           <Path d="M13 24 L17.5 13 H8.5 Z" fill={c.muted} />
         </Svg>

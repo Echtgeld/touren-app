@@ -115,7 +115,7 @@ export function ValueGrid({ items, columns = 3, small, gap = 14, fixed }: { item
   const [width, setWidth] = useState(0);
   const cell = fixed ? width / columns - 2 : 0;
   const valueSize = commonFontSize(items.map((v) => v.value), cell, small ? 15 : 17);
-  const labelSize = commonFontSize(items.map((v) => v.label), cell, small ? 12 : 13);
+  const labelSize = commonFontSize(items.map((v) => v.label), cell, small ? 11 : 12);
   const rows: Value[][] = [];
   for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
   return (

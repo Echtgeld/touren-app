@@ -5,7 +5,7 @@ import { type RefObject, useState } from 'react';
 import { Pressable } from 'react-native';
 
 import { OptionSheet } from '@/components/OptionSheet';
-import { MAP_BUTTON_SLOP, mapButtonBox, useColors } from '@/theme/colors';
+import { MAP_BUTTON_SLOP, MAP_ICON, mapButtonBox, useColors } from '@/theme/colors';
 import { MAP_TYPES, type MapScope, useMapType } from '@/theme/map';
 
 /** Runder Knopf auf der Karte, öffnet die Auswahl des Kartentyps */
@@ -17,7 +17,7 @@ export function MapTypeButton({ style, scope }: { style?: object; scope: MapScop
   return (
     <>
       <Pressable accessibilityLabel="Kartentyp" hitSlop={MAP_BUTTON_SLOP} style={[mapButtonBox, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, style]} onPress={() => setOpen(true)}>
-        <Layers size={16} color={c.text} strokeWidth={1.8} />
+        <Layers size={MAP_ICON} color={c.text} strokeWidth={1.8} />
       </Pressable>
       <OptionSheet
         visible={open}
@@ -36,7 +36,7 @@ export function MapRoundButton({ icon: Icon, onPress, style, label, active }: { 
   const c = useColors();
   return (
     <Pressable accessibilityLabel={label} hitSlop={MAP_BUTTON_SLOP} style={[mapButtonBox, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, style]} onPress={onPress}>
-      <Icon size={16} color={active ? c.mapButtonActive : c.text} strokeWidth={active ? 2.2 : 1.8} />
+      <Icon size={MAP_ICON} color={active ? c.mapButtonActive : c.text} strokeWidth={active ? 2.2 : 1.8} />
     </Pressable>
   );
 }
