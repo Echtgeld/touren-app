@@ -45,6 +45,9 @@ type ViewStore = ReturnType<typeof createView>;
 
 const GAP = 8;
 const SCALE_HEIGHT = 36;
+const INFO = 24;
+/** Mitte des i unter der Mitte des Zurück-Knopfs */
+const INFO_LEFT = FLOAT_GAP + (MAP_BUTTON - INFO) / 2;
 
 /**
  * Karte mit Knöpfen, Kompass und Maßstab, auf jeder Seite gleich angeordnet: alles unten rechts,
@@ -85,7 +88,7 @@ export function AppMap({ ref, cameraRef, controls, controlsBottom = FLOAT_GAP, c
         logo={false}
         compass={false}
         attribution={IS_WEB}
-        attributionPosition={{ bottom: controlsBottom, left: FLOAT_GAP, right: FLOAT_GAP + SCALE_WIDTH + GAP }}
+        attributionPosition={{ bottom: controlsBottom, left: INFO_LEFT, right: FLOAT_GAP + SCALE_WIDTH + GAP }}
         onRegionIsChanging={(e) => view.set(e.nativeEvent)}
         onRegionDidChange={(e) => {
           view.set(e.nativeEvent);
@@ -184,5 +187,5 @@ function MapScale({ view }: { view: ViewStore }) {
 const styles = StyleSheet.create({
   corner: { position: 'absolute', right: FLOAT_GAP, alignItems: 'flex-end', gap: GAP },
   columns: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP },
-  info: { position: 'absolute', left: FLOAT_GAP, width: 26, height: 26, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  info: { position: 'absolute', left: INFO_LEFT, width: INFO, height: INFO, borderRadius: INFO / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

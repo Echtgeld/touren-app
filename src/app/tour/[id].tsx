@@ -31,7 +31,7 @@ import { bounds, buildProfile, gradeColors, toLineString } from '@/lib/geo';
 import { planFromTour, shareTourGpx } from '@/lib/importExport';
 import { BottomSheet } from '@/components/BottomSheet';
 import { SportSymbol } from '@/components/SportSymbol';
-import { IS_WEB, usePcLayout } from '@/lib/platform';
+import { IS_WEB, SCROLLBAR, usePcLayout } from '@/lib/platform';
 import { fitBox } from '@/lib/mapFit';
 import { FLOAT_GAP, MAP_BUTTON, radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
@@ -222,7 +222,8 @@ export default function TourDetail() {
   const mapButtons = (
     <>
       <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} style={{ position: 'absolute', top, left: FLOAT_GAP }} />
-      <MapRoundButton icon={Ellipsis} label="Mehr" onPress={() => setMenu(true)} style={{ position: 'absolute', top, right: FLOAT_GAP }} />
+      {/* am PC liegt der Scrollbalken neben der Karte, der Knopf soll trotzdem über den Kartenknöpfen stehen */}
+      <MapRoundButton icon={Ellipsis} label="Mehr" onPress={() => setMenu(true)} style={{ position: 'absolute', top, right: FLOAT_GAP + (pc ? 0 : SCROLLBAR) }} />
     </>
   );
 
