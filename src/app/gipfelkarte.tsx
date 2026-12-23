@@ -14,7 +14,7 @@ import { dateLong, km, meters } from '@/lib/format';
 import { peakDist, thinPeaks } from '@/lib/peakMap';
 import { type Peak, peaksInBounds } from '@/lib/peaks';
 import { summarizePeaks } from '@/lib/peakStats';
-import { NO_LOCATION, usePcLayout } from '@/lib/platform';
+import { NO_LOCATION, SCROLLBAR, usePcLayout } from '@/lib/platform';
 import { currentPosition, startCenter } from '@/lib/position';
 import type { LngLat } from '@/lib/routing';
 import { useAppActive } from '@/lib/useAppActive';
@@ -276,6 +276,8 @@ export default function PeakMap() {
           <View pointerEvents="box-none" style={[styles.top, { top }]}>
             {back}
             <View style={{ flex: 1 }}>{filter}</View>
+            {/* so breit wie der Zurück-Knopf, damit die Leiste mittig steht */}
+            <View style={{ width: MAP_BUTTON }} />
           </View>
         )}
         {(!pc || picked) && card}
@@ -292,7 +294,7 @@ export default function PeakMap() {
             {`${missing.length.toLocaleString('de-DE')} fehlen dir noch · ${done.length.toLocaleString('de-DE')} erreicht`}
           </Text>
           {sorter}
-          <ScrollView style={{ flex: 1 }}>{rows}</ScrollView>
+          <ScrollView style={styles.sideList} contentContainerStyle={{ paddingRight: 16 - SCROLLBAR }}>{rows}</ScrollView>
         </View>
       ) : (
         <BottomSheet visible={listOpen} title={show === 'Alle' ? 'Alle Gipfel' : `${show} Gipfel`} onClose={() => setListOpen(false)}>
@@ -338,4 +340,6 @@ const styles = StyleSheet.create({
   pin: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   ring: { padding: 4, borderRadius: 21, borderWidth: 3, borderColor: '#E03131', backgroundColor: 'rgba(255,255,255,0.7)' },
   side: { width: 420, padding: 16, gap: 14 },
+  // Scrollbalken am Rand neben den Höhenangaben
+  sideList: { flex: 1, marginRight: -16, ...({ scrollbarGutter: 'stable' } as object) },
 });
