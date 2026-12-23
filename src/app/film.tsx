@@ -1,5 +1,4 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import * as Sharing from 'expo-sharing';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Check, Clapperboard, Download, Images, Layers, Play, Share2 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -12,6 +11,7 @@ import { Button, Segmented } from '@/components/ui';
 import { type FilmEvent, filmSeconds } from '@/film/engine';
 import { buildFilm, FILM_LENGTHS, MAX_PHOTOS } from '@/film/filmData';
 import { FilmView } from '@/film/FilmView';
+import { saveFilm, shareFilm } from '@/film/deliver';
 import { useFilmPhotos } from '@/film/photos';
 import type { FilmViewRef } from '@/film/types';
 import { getPoints, getRecordingState, getSetting, getSport, getTour, listTourPeaks, setSetting, speedKindOf } from '@/lib/db';
@@ -114,13 +114,7 @@ export default function FilmScreen() {
     film.current?.render();
   }
 
-  async function share(uri: string) {
-    try {
-      await Sharing.shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4', dialogTitle: 'Film teilen' });
-    } catch (e) {
-      Alert.alert('Teilen nicht möglich', String(e));
-    }
-  }
+  const deliver = (action: Promise<void>, title: string) => action.catch((e) => Alert.alert(title, e instanceof Error ? e.message : String(e)));
 
   if (!tour || !enough) {
     return (
@@ -208,7 +202,10 @@ export default function FilmScreen() {
               {total} Sekunden · {Math.max(1, Math.round(phase.bytes / 1e6))} MB · ohne Ton
             </Text>
             <View style={{ flex: 1 }} />
-            <Button icon={IS_WEB ? Download : Share2} title={IS_WEB ? 'Film speichern' : 'Film teilen'} onPress={() => share(phase.uri)} />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button style={{ flex: 1 }} icon={Share2} title="Teilen" onPress={() => deliver(shareFilm(phase.uri), 'Teilen nicht möglich')} />
+              <Button style={{ flex: 1 }} icon={Download} title="Speichern" onPress={() => deliver(saveFilm(phase.uri), 'Speichern nicht möglich')} />
+            </View>
             <Button variant="secondary" title="Film ändern" onPress={() => setPhase({ is: 'vorschau' })} />
           </View>
         ) : (

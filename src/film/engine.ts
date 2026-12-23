@@ -48,6 +48,8 @@ const SCALE = 2;
 const INTRO = 3.8;
 const OUTRO = 5.2;
 export const PHOTO_SECONDS = 2.6;
+/** Größer nimmt der Teilen-Dialog von Chrome und Edge keine Datei an (Grenze 50 MB), lange Filme werden deshalb etwas stärker komprimiert */
+const MAX_BYTES = 44e6;
 const FONT = '-apple-system, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const PEAK = '#8A5A2B';
 const TEXT = '#FFFFFF';
@@ -656,9 +658,10 @@ export function createFilm(box: HTMLElement, { maplibregl, Mp4Muxer }: Deps, dat
   async function findCodec() {
     if (typeof VideoEncoder === 'undefined') return null;
     // H.264 spielt überall. VP9 nur als Notlösung für Browser ohne H.264
+    const bitrate = Math.round(Math.min(8_000_000, (MAX_BYTES * 8) / seconds));
     const list = [['avc1.640028', 'avc'], ['avc1.4d0028', 'avc'], ['avc1.42e028', 'avc'], ['vp09.00.40.08', 'vp9']] as const;
     for (const [codec, kind] of list) {
-      const config: VideoEncoderConfig = { codec, width: canvas.width, height: canvas.height, bitrate: 8_000_000, framerate: FPS, ...(kind === 'avc' ? { avc: { format: 'avc' as const } } : {}) };
+      const config: VideoEncoderConfig = { codec, width: canvas.width, height: canvas.height, bitrate, framerate: FPS, ...(kind === 'avc' ? { avc: { format: 'avc' as const } } : {}) };
       try {
         if ((await VideoEncoder.isConfigSupported(config)).supported) return { config, kind };
       } catch {

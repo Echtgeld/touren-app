@@ -74,7 +74,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • „Fotos suchen“: deine Fotos von unterwegs, auch auf der Karte
 • Drei Punkte → Bearbeiten: Name, Sportart, Sammlungen, Sterne und Notiz. Neue Sammlungen legst du hier an
 • Drei Punkte: auch Als Planung speichern, GPX teilen, Übersicht als Bild teilen
-• Drei Punkte → Als Film teilen: Die Route läuft auf der Karte ab, mit Höhenprofil, Gipfeln und Fotos. Format, Länge, Karte und Fotos sind wählbar, der Film hat keinen Ton
+• Drei Punkte → Als Film teilen: Die Route läuft auf der Karte ab, mit Höhenprofil, Gipfeln und Fotos. Format, Länge, Karte und Fotos sind wählbar, der Film hat keinen Ton. Danach teilen (z. B. über WhatsApp) oder speichern
 • „Original-Spur verwenden“ macht die Anpassung an die Wege rückgängig
 • Drei Punkte → Zuschneiden: Griffe über dem Diagramm ziehen. Die Fahnen auf der Karte zeigen, wo die Tour dann beginnt und endet
 • Zuschneiden und Löschen sind endgültig
