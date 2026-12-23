@@ -1,11 +1,13 @@
 import { getPoints, getSport, getTourPace, listTours, setTourPace, speedKindOf, type Tour } from './db';
 import { getDefault } from './defaults';
 import { buildProfile } from './geo';
-import { addSums, averageRates, emptySums, type PaceRates, type PaceSums, personalTime, ratesFrom, totalDistance, tourSums } from './pace';
-import { bikeSpeed, brouterProfile, type RoutePoint } from './routing';
+import { addSums, averageRates, emptySums, type PaceRates, type PaceSums, personalTime, ratesFrom, tourSums } from './pace';
+import { bikeSpeed, bikeTime, brouterProfile, hikingTime, type RoutePoint } from './routing';
 
 /** So viele der neuesten Touren je Sportart zählen, damit die Werte zur aktuellen Form passen */
 const RECENT = 30;
+/** Meter, ab denen ein Tempo in den Einstellungen angezeigt wird */
+const MIN_SHOWN = 1000;
 // Bei Änderungen an tourSums hochzählen, dann werden die Touren neu ausgewertet
 const PACE_VERSION = 1;
 
@@ -32,10 +34,24 @@ export function ownPace(sportId: string, all: Tour[] = listTours()): OwnPace {
   return { rates: ratesFrom(sums, averageRates(kind, kind === 'rad' ? bikeSpeed(profile) : 4)), sums, tours: tours.length };
 }
 
+export type Speeds = { flat: number | null; up: number | null; down: number | null };
+
 /** Tempo (m/s) für die Anzeige, null = dafür noch zu wenig aufgezeichnet */
-export function shownSpeeds({ sums }: OwnPace) {
-  const v = (s: { d: number; t: number }) => (s.d >= 1000 && s.t > 0 ? s.d / s.t : null);
-  return { flat: v(sums.flat), up: v(sums.up), down: v(sums.down), distance: totalDistance(sums) };
+export function ownSpeeds({ sums, rates }: OwnPace): Speeds {
+  const v = (s: { d: number; t: number }) => (rates && s.d >= MIN_SHOWN && s.t > 0 ? s.d / s.t : null);
+  return { flat: v(sums.flat), up: v(sums.up), down: v(sums.down) };
+}
+
+/**
+ * Tempo (m/s), mit dem die Durchschnittszeit rechnet. Bergauf und bergab hängt es von der Steigung ab. Genommen wird
+ * die mittlere Steigung der eigenen Touren, damit es mit dem eigenen Tempo vergleichbar ist, sonst 10 %.
+ */
+export function averageSpeeds(sportId: string, { sums }: OwnPace): Speeds {
+  const sp = getSport(sportId);
+  const { kind, profile } = brouterProfile(sp?.icon, sp?.name);
+  const time = (d: number, up: number, down: number) => (kind === 'rad' ? bikeTime(d, up, bikeSpeed(profile)) : hikingTime(d, up, down));
+  const climb = (s: { d: number; h: number }) => 1000 * (s.d >= MIN_SHOWN ? s.h / s.d : 0.1);
+  return { flat: 1000 / time(1000, 0, 0), up: 1000 / time(1000, climb(sums.up), 0), down: 1000 / time(1000, 0, climb(sums.down)) };
 }
 
 /** Einstellung „Zeit beim Planen“ */
