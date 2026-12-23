@@ -1,13 +1,13 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Gauge, Scale, Timer } from 'lucide-react-native';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChartLegend } from '@/components/ChartLegend';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { type MapLine, RoutesMap } from '@/components/RoutesMap';
-import { Card, SectionTitle } from '@/components/ui';
+import { Card, commonFontSize, SectionTitle } from '@/components/ui';
 import { getPoints, getTour, speedKindOf, type Tour } from '@/lib/db';
 import { dateLong, durationExact, km, kmExact, kmh, meters, time, timeDiff } from '@/lib/format';
 import { buildProfile } from '@/lib/geo';
@@ -42,6 +42,7 @@ export default function CompareScreen() {
     [a, b, colorA, colorB],
   );
   const [cur, setCur, releaseCur] = useFadingCursor<number>();
+  const [tableWidth, setTableWidth] = useState(0);
   const at = cur != null ? samples[cur] : null;
   const dots = useMemo(
     () => (at ? [{ at: [at.a.lon, at.a.lat] as [number, number], color: colorA }, { at: [at.b.lon, at.b.lat] as [number, number], color: colorB }] : []),
@@ -70,6 +71,8 @@ export default function CompareScreen() {
     { label: 'Max. Tempo', a: kmh(a.max_speed), b: kmh(b.max_speed), d: signed(b.max_speed - a.max_speed, kmh(Math.abs(b.max_speed - a.max_speed))) },
     { label: 'Aufstieg', a: meters(a.ascent), b: meters(b.ascent), d: signed(Math.round(b.ascent - a.ascent), meters(Math.abs(b.ascent - a.ascent))) },
   ];
+  // alle Werte der Tabelle gleich groß, auch lange Zeiten
+  const valueSize = commonFontSize(rows.flatMap((r) => [r.a, r.b, r.d]), ((tableWidth - 3 * ROW_GAP) * CELL_FLEX) / (1 + 3 * CELL_FLEX), 15);
   const stretch = (s: Stretch) => `km ${de(s.from)} bis ${de(s.to)}`;
   const chart = { cursor: cur, onCursor: setCur, onRelease: releaseCur };
 
@@ -128,7 +131,7 @@ export default function CompareScreen() {
 
           <Card style={{ gap: 2 }}>
             <SectionTitle icon={Scale}>Werte</SectionTitle>
-            <View style={styles.row}>
+            <View style={styles.row} onLayout={(e) => setTableWidth(e.nativeEvent.layout.width)}>
               <Text style={styles.label} />
               <Head color={colorA} label="ältere" />
               <Head color={colorB} label="neuere" />
@@ -136,10 +139,10 @@ export default function CompareScreen() {
             </View>
             {rows.map((r) => (
               <View key={r.label} style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-                <Text style={[styles.label, { color: c.muted }]} numberOfLines={1} adjustsFontSizeToFit>{r.label}</Text>
-                <Text style={[styles.cell, { color: c.text, fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit>{r.a}</Text>
-                <Text style={[styles.cell, { color: c.text, fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit>{r.b}</Text>
-                <Text style={[styles.cell, { color: c.muted }]} numberOfLines={1} adjustsFontSizeToFit>{r.d}</Text>
+                <Text style={[styles.label, { color: c.muted }]} numberOfLines={1} allowFontScaling={false}>{r.label}</Text>
+                <Text style={[styles.cell, { color: c.text, fontWeight: '700', fontSize: valueSize }]} numberOfLines={1} allowFontScaling={false}>{r.a}</Text>
+                <Text style={[styles.cell, { color: c.text, fontWeight: '700', fontSize: valueSize }]} numberOfLines={1} allowFontScaling={false}>{r.b}</Text>
+                <Text style={[styles.cell, { color: c.muted, fontSize: valueSize }]} numberOfLines={1} allowFontScaling={false}>{r.d}</Text>
               </View>
             ))}
           </Card>
@@ -191,8 +194,12 @@ function Gain({ label, where, value }: { label: string; where: string; value: st
   );
 }
 
+/** Tabelle „Werte“: Abstand und Breite der Spalten im Verhältnis zur Beschriftung */
+const ROW_GAP = 6;
+const CELL_FLEX = 1.03;
+
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38 },
-  label: { flex: 1.25, fontSize: 13 },
-  cell: { flex: 1.15, fontSize: 14, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, minHeight: 38 },
+  label: { flex: 1, fontSize: 13 },
+  cell: { flex: CELL_FLEX, fontSize: 15, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });
