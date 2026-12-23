@@ -33,15 +33,15 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 *Planen*
 1. „Planen“ öffnen und „Neue Tour planen“ tippen
 2. Ziel auf der Karte antippen oder unten im Fenster einen Ort oder Gipfel suchen. Die App zeigt gleich den Weg von deinem Standort dorthin
-3. „Als Ziel“ oder „Zwischenstopp“ wählen und „Zur Tour hinzufügen“ tippen. Ein Zwischenstopp als erster Punkt führt wieder zurück zum Start. Soll die Tour woanders beginnen, setzt du den ersten Punkt mit „Als Start“
-4. Weitere Punkte antippen, „Ans Ende“ oder „Zwischenstopp“ wählen und „Zur Tour hinzufügen“ tippen
+3. „Ziel“ oder „Zwischenstopp“ wählen und „Zur Tour hinzufügen“ tippen. Ohne Standort oder für einen anderen Anfang wählst du „Start“
+4. Weitere Punkte antippen: „Ans Ende“ verlängert die Route, „Zwischenstopp“ fügt den Punkt dazwischen ein. Gibt es noch kein Ziel, hängt auch ein Zwischenstopp hinten an
 5. „Speichern“ tippen
 • Auf die Route tippen: Zwischenstopp genau dort
 • Punkt antippen: verschieben, entfernen oder den Weg bis dorthin umstellen. Beim Startpunkt auch Rundtour
 • „Wegen folgen“ aus: gerade, gestrichelte Linie. Das geht auch ohne Internet
-• Leiste unten: Zurück und Vorwärts (Schritte rückgängig machen oder wiederholen), Rundtour, Umkehren, Speichern, Nachfahren
+• Leiste unten: Zurück und Vorwärts (Schritte rückgängig machen oder wiederholen), Rundtour (zurück zum Start, nochmal tippen schaltet sie aus), Umkehren, Speichern, Nachfahren
 • Zeit: aus deinem eigenen Tempo berechnet, sobald du mit der Sportart mindestens 5 km aufgezeichnet hast. In den Einstellungen unter „Zeit beim Planen“ wählst du Durchschnitt, Persönlich oder Beides
-• Diagramm-Knopf neben den Werten: Höhenprofil, Wegarten (z. B. Asphalt oder Schotter), höchster und tiefster Punkt
+• Strich oben am Fenster antippen oder nach oben wischen: Höhenprofil, Wegarten (z. B. Asphalt oder Schotter), höchster und tiefster Punkt
 • Runder Knopf mit Sportart-Symbol: Sportart ändern. „Rennrad“ plant auf Asphalt
 • Näher heranzoomen: Gipfel erscheinen mit Name und Höhe
 • Drei Punkte: Umbenennen, Bewerten, Wegpunkte als Liste, Meine Touren einblenden, GPX teilen, Löschen
