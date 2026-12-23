@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleShee
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IS_WEB, SCROLLBAR } from '@/lib/platform';
+import { Button } from '@/components/ui';
 import { radius, useColors } from '@/theme/colors';
 
 const PAD = 20;
@@ -78,12 +79,7 @@ export function SheetFooter({ children }: { children: ReactNode }) {
 }
 
 export function SheetButton({ title, primary, disabled, onPress }: { title: string; primary?: boolean; disabled?: boolean; onPress: () => void }) {
-  const c = useColors();
-  return (
-    <Pressable style={[styles.btn, { backgroundColor: primary ? c.accent : c.surface2, opacity: disabled ? 0.4 : 1 }]} onPress={onPress} disabled={disabled} accessibilityRole="button">
-      <Text style={[styles.btnText, { color: primary ? c.onAccent : c.text }]} numberOfLines={2}>{title}</Text>
-    </Pressable>
-  );
+  return <Button style={{ flex: 1, paddingHorizontal: 12 }} variant={primary ? 'primary' : 'secondary'} title={title} disabled={disabled} onPress={onPress} />;
 }
 
 const styles = StyleSheet.create({
@@ -99,6 +95,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 50, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   box: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   foot: { flexDirection: 'row', gap: 10, paddingTop: 12 },
-  btn: { flex: 1, minHeight: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  btnText: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
 });

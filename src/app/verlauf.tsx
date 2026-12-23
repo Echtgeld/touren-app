@@ -1,10 +1,11 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Expand, ZoomOut } from 'lucide-react-native';
+import { ArrowLeft, ChevronLeft, ChevronRight, Expand, ZoomOut } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Chip } from '@/components/Chip';
 import { AppMap } from '@/components/AppMap';
 import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
@@ -12,7 +13,7 @@ import { SpeedLegend } from '@/components/ChartLegend';
 import { GradeLegend } from '@/components/GradeLegend';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
-import { ValueGrid } from '@/components/ui';
+import { RoundButton, ValueGrid } from '@/components/ui';
 import { getPoints, getTour, speedKindOf } from '@/lib/db';
 import { clock, duration, km, kmh, meters, kmExact } from '@/lib/format';
 import { bounds, buildProfile, climbOf, gradeColors, gradeAt, toLineString } from '@/lib/geo';
@@ -151,20 +152,10 @@ export default function ProfileView() {
       {/* schwebendes Fenster wie bei Komoot */}
       <View style={[styles.panel, { backgroundColor: c.surface, height: PANEL_HEIGHT }, shadow]}>
         <View style={styles.head}>
-          <Pressable onPress={() => setPick(true)} style={[styles.select, { backgroundColor: c.surface2 }]}>
-            <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>{kind.label}</Text>
-            <ChevronDown size={18} color={c.text} />
-          </Pressable>
+          <Chip fit label={kind.label} onPress={() => setPick(true)} />
           <View style={{ flex: 1 }} />
-          <Pressable
-            style={[styles.arrow, { backgroundColor: c.surface2 }]}
-            onPress={() => setKindIdx((k) => (k + PROFILE_KINDS.length - 1) % PROFILE_KINDS.length)}
-          >
-            <ChevronLeft size={20} color={c.text} />
-          </Pressable>
-          <Pressable style={[styles.arrow, { backgroundColor: c.surface2 }]} onPress={() => setKindIdx((k) => (k + 1) % PROFILE_KINDS.length)}>
-            <ChevronRight size={20} color={c.text} />
-          </Pressable>
+          <RoundButton icon={ChevronLeft} label="Vorheriges Diagramm" onPress={() => setKindIdx((k) => (k + PROFILE_KINDS.length - 1) % PROFILE_KINDS.length)} />
+          <RoundButton icon={ChevronRight} label="Nächstes Diagramm" onPress={() => setKindIdx((k) => (k + 1) % PROFILE_KINDS.length)} />
         </View>
 
         <View style={{ height: VALUES_HEIGHT }}>
@@ -238,7 +229,7 @@ function fmtGrade(g: number | null) {
 /** Schwebendes Fenster, immer gleich hoch */
 const PAD = 14;
 const ROW_GAP = 10;
-const HEAD_HEIGHT = 40;
+const HEAD_HEIGHT = 36;
 const VALUES_HEIGHT = 40;
 const CHART_HEIGHT = 130;
 const LEGEND_HEIGHT = 16;
@@ -250,7 +241,5 @@ const styles = StyleSheet.create({
   legend: { height: LEGEND_HEIGHT, justifyContent: 'center' },
   foot: { height: FOOT_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
   head: { height: HEAD_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  select: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill },
   reset: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, height: FOOT_HEIGHT, borderRadius: radius.pill },
-  arrow: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });

@@ -59,7 +59,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Für eine Gegend: Einstellungen → Karten → Offline-Karten verwalten
 
 *Touren*
-• Nach Name oder Ort suchen, nach Sportart oder Sammlung filtern, sortieren
+• Nach Name oder Ort suchen, nach Sportart oder Sammlung filtern, sortieren (der Pfeil dreht die Reihenfolge um)
 • ▲ in der Liste: Anzahl der Gipfel auf dieser Tour
 • „Kartenansicht“: Die Zahlen zeigen, wie viele Touren dort starten. Zahl antippen, dann unten die Tour wählen
 • „Heatmap“ in der Kartenansicht: alle gefahrenen Wege auf einen Blick

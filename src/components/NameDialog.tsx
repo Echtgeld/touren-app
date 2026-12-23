@@ -1,8 +1,9 @@
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { Mic, MicOff } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Button, RoundButton } from '@/components/ui';
 import { applySpeech, getVoiceWords } from '@/lib/voice';
 import { IS_WEB } from '@/lib/platform';
 import { radius, useColors } from '@/theme/colors';
@@ -131,13 +132,7 @@ export function NameDialog({
               style={{ flex: 1, fontSize: 17, color: c.text, paddingVertical: 10 }}
             />
             {!IS_WEB && (
-            <Pressable
-              onPress={toggleMic}
-              accessibilityLabel={listening ? 'Spracheingabe beenden' : 'Spracheingabe'}
-              style={[styles.mic, { backgroundColor: listening ? c.danger : c.accent }]}
-            >
-              {listening ? <MicOff size={20} color="#fff" /> : <Mic size={20} color={c.onAccent} />}
-            </Pressable>
+            <RoundButton icon={listening ? MicOff : Mic} label={listening ? 'Spracheingabe beenden' : 'Spracheingabe'} variant={listening ? 'danger' : 'primary'} onPress={toggleMic} />
             )}
           </View>
           {!IS_WEB && (
@@ -148,12 +143,8 @@ export function NameDialog({
           )}
           {hint && <Text style={{ fontSize: 13, color: c.danger }}>{hint}</Text>}
           <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end' }}>
-            <Pressable onPress={onCancel} style={styles.btn}>
-              <Text style={{ fontSize: 16, color: c.text }}>Abbrechen</Text>
-            </Pressable>
-            <Pressable onPress={() => onDone(text.trim())} style={[styles.btn, { backgroundColor: c.accent }]}>
-              <Text style={{ fontSize: 16, fontWeight: '700', color: c.onAccent }}>OK</Text>
-            </Pressable>
+            <Button style={{ flex: 1 }} variant="secondary" title="Abbrechen" onPress={onCancel} />
+            <Button style={{ flex: 1 }} title="OK" onPress={() => onDone(text.trim())} />
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -165,6 +156,4 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 20 },
   box: { borderRadius: radius.l, padding: 18, gap: 12 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: radius.m, paddingLeft: 12, paddingRight: 6 },
-  mic: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  btn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: radius.m },
 });

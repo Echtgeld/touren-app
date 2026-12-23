@@ -11,7 +11,7 @@ import { GradeLegend } from '@/components/GradeLegend';
 import { WayBar } from '@/components/WayBar';
 import { ProfileChart } from '@/components/ProfileChart';
 import { SportPicker } from '@/components/SportPicker';
-import { ValueGrid } from '@/components/ui';
+import { Button, RoundButton, ValueGrid } from '@/components/ui';
 import { deletePlan, getLastSport, getPlan, getSetting, getSport, listSports, listTours, renamePlan, sportWord, savePlan, setPlanRating, setSetting } from '@/lib/db';
 import { duration, km, kmh, meters, kmExact } from '@/lib/format';
 import { gradeColors, haversine, type ProfilePoint } from '@/lib/geo';
@@ -862,14 +862,7 @@ export default function PlanEditor() {
         />
       </View>
       {/* Knopf: Höhenprofil und Details zusätzlich einblenden */}
-      <Pressable
-        hitSlop={6}
-        onPress={() => setProfileOpen((v) => !v)}
-        accessibilityLabel={profileOpen ? 'Höhenprofil ausblenden' : 'Höhenprofil einblenden'}
-        style={[styles.chartBtn, { backgroundColor: profileOpen ? c.accent : c.surface2 }]}
-      >
-        <TrendingUp size={18} color={profileOpen ? c.onAccent : c.text} />
-      </Pressable>
+      <RoundButton icon={TrendingUp} label={profileOpen ? 'Höhenprofil ausblenden' : 'Höhenprofil einblenden'} variant={profileOpen ? 'primary' : 'secondary'} onPress={() => setProfileOpen((v) => !v)} />
     </View>
   );
   const details = route && (
@@ -1073,9 +1066,7 @@ export default function PlanEditor() {
             )}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               {points.length === 0 && !pinIsStart && (
-                <Pressable onPress={() => (goal ? (setPin(null), setPreview(null)) : addPin(true))} style={[styles.hintRow, { backgroundColor: c.surface2 }]}>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }}>{goal ? 'Anderer Start' : 'Als Start'}</Text>
-                </Pressable>
+                <Button variant="secondary" title={goal ? 'Anderer Start' : 'Als Start'} onPress={() => (goal ? (setPin(null), setPreview(null)) : addPin(true))} />
               )}
               {points.length > 0 && (
                 <>
@@ -1083,12 +1074,7 @@ export default function PlanEditor() {
                   <Text style={{ flex: 1, fontSize: 14, color: c.text }} numberOfLines={2}>{pin.follow ? 'Wegen folgen' : 'Gerade Linie'}</Text>
                 </>
               )}
-              <Pressable disabled={pinWaits} onPress={() => addPin()} style={[styles.hintRow, { backgroundColor: c.accent, marginLeft: points.length > 0 ? 0 : 'auto', opacity: pinWaits ? 0.5 : 1 }]}>
-                <Plus size={18} color={c.onAccent} />
-                <Text style={{ fontSize: 15, fontWeight: '700', color: c.onAccent }}>
-                  {pinIsStart ? 'Als Start setzen' : 'Zur Tour hinzufügen'}
-                </Text>
-              </Pressable>
+              <Button icon={Plus} title={pinIsStart ? 'Als Start setzen' : 'Zur Tour hinzufügen'} disabled={pinWaits} style={{ marginLeft: points.length > 0 ? 0 : 'auto' }} onPress={() => addPin()} />
             </View>
           </View>
         )}
@@ -1286,11 +1272,10 @@ function partsFeature(route: RouteResult, routed: boolean | null): GeoJSON.Featu
 }
 
 const styles = StyleSheet.create({
-  chartBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   // Mindesthöhe: gleich hoch, auch wenn „Als Ziel“ und „Zwischenstopp“ nicht zur Wahl stehen
   pinCard: { ...floatPanel, minHeight: 180, padding: 14, gap: 10, justifyContent: 'space-between' },
   sheet: { left: FLOAT_GAP, right: FLOAT_GAP, bottom: FLOAT_GAP, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 },
-  radio: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 10, borderRadius: radius.m },
+  radio: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.pill },
   radioDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   tool: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 7, borderRadius: radius.m },
   hintRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.m },

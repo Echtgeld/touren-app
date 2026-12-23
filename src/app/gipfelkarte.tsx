@@ -8,9 +8,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppMap } from '@/components/AppMap';
 import { BottomSheet } from '@/components/BottomSheet';
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
-import { Segmented } from '@/components/ui';
+import { SortButton } from '@/components/SortButton';
+import { Button, Segmented } from '@/components/ui';
 import { getSetting, listPeakVisits, setSetting } from '@/lib/db';
 import { dateLong, km, meters } from '@/lib/format';
+import { parseSort, PEAK_SORTS, sorter, type Sorting, sortText } from '@/lib/sort';
 import { peakDist, thinPeaks } from '@/lib/peakMap';
 import { type Peak, peaksInBounds } from '@/lib/peaks';
 import { summarizePeaks } from '@/lib/peakStats';
@@ -23,8 +25,6 @@ import { useMapType } from '@/theme/map';
 
 const SHOW = ['Fehlende', 'Erreichte', 'Alle'] as const;
 type Show = (typeof SHOW)[number];
-const SORT = ['Nächste zuerst', 'Höchste zuerst'] as const;
-type Sort = (typeof SORT)[number];
 type View_ = { center: LngLat; zoom: number; bounds: [number, number, number, number] };
 
 const LIST_MAX = 60;
@@ -43,7 +43,11 @@ export default function PeakMap() {
   const [view, setView] = useState<View_ | null>(null);
   const [visits, setVisits] = useState(listPeakVisits);
   const [show, setShowState] = useState<Show>(() => SHOW.find((x) => x === getSetting('peakMapShow')) ?? 'Fehlende');
-  const [sort, setSort] = useState<Sort>('Nächste zuerst');
+  const [sort, setSortState] = useState(() => parseSort(getSetting('peakMapSort'), PEAK_SORTS));
+  const setSort = (s: Sorting) => {
+    setSortState(s);
+    setSetting('peakMapSort', sortText(s));
+  };
   const [picked, setPicked] = useState<Peak | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [panelH, setPanelH] = useState(170);
@@ -105,7 +109,9 @@ export default function PeakMap() {
   const ref = me ?? view?.center ?? null;
   const list = useMemo(() => {
     const all = [...(show === 'Erreichte' ? [] : missing), ...(show === 'Fehlende' ? [] : done)].map((p) => ({ p, d: ref ? peakDist(ref, p) : 0 }));
-    all.sort(sort === 'Nächste zuerst' ? (a, b) => a.d - b.d : (a, b) => (b.p.ele ?? -1) - (a.p.ele ?? -1));
+    if (sort.by === 'distanz') all.sort(sorter(sort.dir, (a, b) => a.d - b.d));
+    // Gipfel ohne Höhenangabe stehen in beiden Richtungen am Ende
+    else all.sort((a, b) => Number(a.p.ele == null) - Number(b.p.ele == null) || sorter<typeof a>(sort.dir, (x, y) => (x.p.ele ?? 0) - (y.p.ele ?? 0))(a, b));
     return { rows: all.slice(0, LIST_MAX), total: all.length };
   }, [missing, done, show, sort, ref]);
 
@@ -170,11 +176,11 @@ export default function PeakMap() {
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {picked ? (
           <>
-            {been && <PanelButton icon={Navigation} title="Letzte Tour" onPress={() => router.push(`/tour/${been.lastTour}`)} />}
-            <PanelButton icon={Signpost} title={been ? 'Tour planen' : 'Tour hierher planen'} primary onPress={() => plan(picked)} />
+            {been && <Button style={{ flex: 1 }} icon={Navigation} title="Letzte Tour" variant="secondary" onPress={() => router.push(`/tour/${been.lastTour}`)} />}
+            <Button style={{ flex: 1 }} icon={Signpost} title={been ? 'Tour planen' : 'Tour hierher planen'} onPress={() => plan(picked)} />
           </>
         ) : (
-          <PanelButton icon={List} title="Als Liste zeigen" onPress={() => setListOpen(true)} />
+          <Button style={{ flex: 1 }} icon={List} title="Als Liste zeigen" variant="secondary" onPress={() => setListOpen(true)} />
         )}
       </View>
     </View>
@@ -206,7 +212,7 @@ export default function PeakMap() {
       </Text>
     </>
   );
-  const sorter = <Segmented options={SORT} value={sort} onChange={setSort} />;
+  const sortButton = <SortButton fields={PEAK_SORTS} value={sort} onChange={setSort} fit />;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, flexDirection: pc ? 'row' : 'column' }}>
@@ -293,12 +299,12 @@ export default function PeakMap() {
           <Text style={{ fontSize: 15, color: c.text }}>
             {`${missing.length.toLocaleString('de-DE')} fehlen dir noch · ${done.length.toLocaleString('de-DE')} erreicht`}
           </Text>
-          {sorter}
+          {sortButton}
           <ScrollView style={styles.sideList} contentContainerStyle={{ paddingRight: 16 - SCROLLBAR }}>{rows}</ScrollView>
         </View>
       ) : (
         <BottomSheet visible={listOpen} title={show === 'Alle' ? 'Alle Gipfel' : `${show} Gipfel`} onClose={() => setListOpen(false)}>
-          <View style={{ paddingVertical: 6 }}>{sorter}</View>
+          <View style={{ paddingVertical: 6 }}>{sortButton}</View>
           {rows}
         </BottomSheet>
       )}
@@ -319,23 +325,11 @@ function PeakPin({ done }: { done: boolean }) {
   );
 }
 
-function PanelButton({ icon: Icon, title, primary, onPress }: { icon: typeof List; title: string; primary?: boolean; onPress: () => void }) {
-  const c = useColors();
-  const fg = primary ? c.onAccent : c.text;
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.btn, { backgroundColor: primary ? c.accent : c.surface2 }]}>
-      <Icon size={18} color={fg} />
-      <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: '700', color: fg }} numberOfLines={1} adjustsFontSizeToFit>{title}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   top: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, flexDirection: 'row', alignItems: 'center', gap: 10 },
   panel: { ...floatPanel, padding: 16, gap: 14 },
   pcPanel: { right: undefined, width: 420, borderRadius: radius.l },
   title: { fontSize: 20, lineHeight: 26, fontWeight: '800' },
-  btn: { flex: 1, height: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.pill, paddingHorizontal: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth },
   pin: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   ring: { padding: 4, borderRadius: 21, borderWidth: 3, borderColor: '#E03131', backgroundColor: 'rgba(255,255,255,0.7)' },

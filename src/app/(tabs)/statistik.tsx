@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
-import { Card, SectionTitle } from '@/components/ui';
+import { Card, RoundButton, SectionTitle } from '@/components/ui';
 import { Chip, ChipRow } from '@/components/Chip';
 import { OptionSheet } from '@/components/OptionSheet';
 import { ALL_SPORTS, sportOptions } from '@/components/SportSymbol';
@@ -355,17 +355,11 @@ export default function StatsScreen() {
           {shown.label}
         </Text>
         {shooting ? null : sel != null ? (
-          <Pressable hitSlop={8} onPress={() => setSel(null)} style={[styles.reset, { backgroundColor: c.surface2 }]}>
-            <Text style={{ fontSize: 14, fontWeight: '600', color: c.text }}>Ganzer Zeitraum</Text>
-          </Pressable>
+          <Chip fit plain label="Ganzer Zeitraum" onPress={() => setSel(null)} />
         ) : period !== 'Alle' ? (
           <>
-            <Pressable hitSlop={8} onPress={() => setOffset((o) => o - 1)} style={[styles.arrow, { backgroundColor: c.surface2 }]}>
-              <ChevronLeft size={22} color={c.text} />
-            </Pressable>
-            <Pressable hitSlop={8} disabled={offset === 0} onPress={() => setOffset((o) => Math.min(0, o + 1))} style={[styles.arrow, { backgroundColor: c.surface2 }]}>
-              <ChevronRight size={22} color={offset === 0 ? c.line : c.text} />
-            </Pressable>
+            <RoundButton icon={ChevronLeft} label="Früherer Zeitraum" onPress={() => setOffset((o) => o - 1)} />
+            <RoundButton icon={ChevronRight} label="Späterer Zeitraum" disabled={offset === 0} style={{ marginLeft: 8 }} onPress={() => setOffset((o) => Math.min(0, o + 1))} />
           </>
         ) : null}
       </View>
@@ -534,12 +528,8 @@ export default function StatsScreen() {
           <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: c.text }}>
             {month.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}
           </Text>
-          <Pressable hitSlop={8} onPress={() => setMonth((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))} style={styles.navBtn}>
-            <ChevronLeft size={22} color={c.text} />
-          </Pressable>
-          <Pressable hitSlop={8} onPress={() => setMonth((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1))} style={styles.navBtn}>
-            <ChevronRight size={22} color={c.text} />
-          </Pressable>
+          <RoundButton icon={ChevronLeft} label="Voriger Monat" onPress={() => setMonth((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))} />
+          <RoundButton icon={ChevronRight} label="Nächster Monat" style={{ marginLeft: 8 }} onPress={() => setMonth((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1))} />
         </View>
         <View style={styles.calRow}>
           {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d) => (
@@ -619,15 +609,11 @@ export default function StatsScreen() {
 
 
 const styles = StyleSheet.create({
-  review: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.card },
-  arrow: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
-  reset: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { width: '48.5%', flexGrow: 1, borderRadius: radius.card, paddingVertical: 12, paddingHorizontal: 14, gap: 2 },
   mini: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 4 },
   peakPin: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#8A5A2B', alignItems: 'center', justifyContent: 'center' },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  navBtn: { padding: 6 },
   calRow: { flexDirection: 'row' },
   calHead: { width: `${100 / 7}%`, textAlign: 'center', fontSize: 12 },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
@@ -636,6 +622,5 @@ const styles = StyleSheet.create({
   track: { height: 10, borderRadius: 5, overflow: 'hidden' },
   fill: { height: 10, borderRadius: 5 },
   mark: { position: 'absolute', top: 0, width: 2, height: 10 },
-  recChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, maxWidth: 180 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
 });

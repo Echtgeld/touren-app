@@ -9,22 +9,27 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[{ backgroundColor: c.surface, borderRadius: radius.card, padding: 16 }, shadow, style]}>{children}</View>;
 }
 
-export function Segmented<T extends string>({ options, value, onChange }: { options: readonly T[]; value: T; onChange: (v: T) => void }) {
+/** Umschalter zwischen wenigen Möglichkeiten. `small` steht neben einer Überschrift und ist nur so breit wie nötig. */
+export function Segmented<T extends string>({ options, value, onChange, small }: { options: readonly T[]; value: T; onChange: (v: T) => void; small?: boolean }) {
   const c = useColors();
   return (
-    <View style={{ flexDirection: 'row', gap: 2, padding: 3, backgroundColor: c.surface2, borderRadius: radius.m }}>
+    <View style={{ flexDirection: 'row', gap: 2, padding: 2, backgroundColor: c.surface2, borderRadius: radius.pill }}>
       {options.map((o) => {
         const on = o === value;
         return (
           <Pressable
             key={o}
             onPress={() => onChange(o)}
+            hitSlop={small ? { top: 9, bottom: 9 } : 4}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
             style={[
-              { flex: 1, paddingVertical: 8, borderRadius: radius.s, alignItems: 'center' },
+              { borderRadius: radius.pill, alignItems: 'center' },
+              small ? { paddingVertical: 3, paddingHorizontal: 10 } : { flex: 1, paddingVertical: 7, paddingHorizontal: 4 },
               on && { backgroundColor: c.surface, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
             ]}
           >
-            <Text style={{ fontSize: 15, fontWeight: '600', color: on ? c.text : c.muted }}>{o}</Text>
+            <Text style={{ fontSize: small ? 12 : 14, fontWeight: '600', color: on ? c.text : c.muted }} numberOfLines={1} maxFontSizeMultiplier={1.2}>{o}</Text>
           </Pressable>
         );
       })}
@@ -36,24 +41,48 @@ type ButtonProps = {
   title: string;
   icon?: LucideIcon;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger' | 'dark';
+  /** surface: über Karten, nicht farbig */
+  variant?: 'primary' | 'secondary' | 'danger' | 'dark' | 'surface';
+  disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ title, icon: Icon, onPress, variant = 'primary', style }: ButtonProps) {
+/** Höhe aller Knöpfe mit Text */
+export const BUTTON_HEIGHT = 44;
+
+export function Button({ title, icon: Icon, onPress, variant = 'primary', disabled, style }: ButtonProps) {
   const c = useColors();
-  const bg = { primary: c.accent, secondary: c.surface2, danger: c.danger, dark: c.text }[variant];
-  const fg = variant === 'secondary' ? c.text : variant === 'dark' ? c.bg : c.onAccent;
+  const bg = { primary: c.accent, secondary: c.surface2, danger: c.danger, dark: c.text, surface: c.surface }[variant];
+  const fg = variant === 'secondary' || variant === 'surface' ? c.text : variant === 'dark' ? c.bg : c.onAccent;
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [
-        { backgroundColor: bg, borderRadius: 14, paddingVertical: 15, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: pressed ? 0.85 : 1 },
-        style,
-      ]}
+      disabled={disabled}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.85 : 1 }, style]}
     >
-      {Icon && <Icon size={20} color={fg} strokeWidth={2.2} />}
-      <Text style={{ color: fg, fontSize: 17, fontWeight: '600' }}>{title}</Text>
+      {Icon && <Icon size={18} color={fg} strokeWidth={2.2} />}
+      <Text style={{ flexShrink: 1, color: fg, fontSize: 15, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}>{title}</Text>
+    </Pressable>
+  );
+}
+
+/** Runder Knopf nur mit Symbol, z. B. Pfeile zum Blättern. Für Karten gibt es `MapRoundButton`. */
+export function RoundButton({ icon: Icon, label, onPress, variant = 'secondary', disabled, style }: {
+  icon: LucideIcon; label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'surface' | 'danger'; disabled?: boolean; style?: StyleProp<ViewStyle>;
+}) {
+  const c = useColors();
+  const bg = { primary: c.accent, secondary: c.surface2, surface: c.surface, danger: c.danger }[variant];
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.round, { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }, style]}
+    >
+      <Icon size={20} color={variant === 'primary' || variant === 'danger' ? c.onAccent : c.text} />
     </Pressable>
   );
 }
@@ -119,6 +148,8 @@ export function ValueGrid({ items, columns = 3, small, fixed }: { items: Value[]
 }
 
 const styles = StyleSheet.create({
+  button: { minHeight: BUTTON_HEIGHT, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  round: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tile: { flexGrow: 1, borderRadius: radius.card, borderWidth: 1, padding: 14, gap: 4 },

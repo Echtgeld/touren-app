@@ -20,7 +20,7 @@ import { ShareCard, shareTourImage } from '@/components/ShareCard';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
-import { Button, Card, KEYBOARD_DONE_ID, KeyboardDoneBar, ValueGrid } from '@/components/ui';
+import { Button, Card, KEYBOARD_DONE_ID, KeyboardDoneBar, RoundButton, ValueGrid } from '@/components/ui';
 import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, hasMatchedPoints, listCollections, listTours, listMarkers, listSports, listTourPeaks, setMatchedPoints, setSetting, setTourCollections, speedKindOf, updateTourInfo } from '@/lib/db';
 import { autoDem } from '@/lib/dem';
 import { matchTour } from '@/lib/mapMatch';
@@ -518,13 +518,7 @@ export default function TourDetail() {
             style={[styles.input, { flex: 1, backgroundColor: c.surface2, color: c.text }]}
           />
           {!IS_WEB && (
-          <Pressable
-            accessibilityLabel="Name per Sprache"
-            onPress={() => setVoice(true)}
-            style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Mic size={20} color={c.onAccent} />
-          </Pressable>
+          <RoundButton icon={Mic} label="Name per Sprache" variant="primary" onPress={() => setVoice(true)} />
           )}
         </View>
         <NameDialog

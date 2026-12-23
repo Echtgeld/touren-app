@@ -25,7 +25,7 @@ const FORMATS = ['Hochformat', 'Querformat'] as const;
 const LENGTHS = FILM_LENGTHS.map((s) => `${s} s`);
 const AWAKE = 'film';
 /** Das Feld unter dem Film bleibt in jedem Zustand gleich hoch */
-const PANEL_HEIGHT = 250;
+const PANEL_HEIGHT = 232;
 
 type Phase = { is: 'laden' } | { is: 'vorschau' } | { is: 'erstellen'; part: number } | { is: 'fertig'; uri: string; bytes: number };
 
@@ -217,7 +217,7 @@ export default function FilmScreen() {
               {tile(Images, 'Fotos', photos.length ? `${count} von ${photos.length}` : 'Keine', () => setSheet('fotos'))}
             </View>
             <View style={{ flex: 1 }} />
-            <Button icon={Clapperboard} title={`Film erstellen (${total} s)`} onPress={create} style={phase.is === 'laden' && { opacity: 0.5 }} />
+            <Button icon={Clapperboard} title={`Film erstellen (${total} s)`} onPress={create} disabled={phase.is === 'laden'} />
           </View>
         )}
       </View>
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
   screen: { borderRadius: radius.card, overflow: 'hidden' },
   play: { width: 64, height: 64, borderRadius: 32, paddingLeft: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   panel: { borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, padding: 14 },
-  side: { width: 360, height: 276, alignSelf: 'center', marginRight: 24, borderRadius: radius.l, padding: 18 },
+  side: { width: 360, height: 258, alignSelf: 'center', marginRight: 24, borderRadius: radius.l, padding: 18 },
   body: { flex: 1, gap: 10 },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
   tile: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, paddingHorizontal: 12, borderRadius: radius.m },

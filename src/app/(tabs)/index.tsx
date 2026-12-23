@@ -18,7 +18,7 @@ import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { type SheetStage, SwipeSheet } from '@/components/SwipeSheet';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
-import { Button } from '@/components/ui';
+import { Button, RoundButton } from '@/components/ui';
 import { addMarker, deletePlan, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, speedKindOf, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
 import { clock, distanceParts, meterParts, type Parts, speedParts } from '@/lib/format';
 import { avgSpeedReady, buildProfile, computeStats, type ProfilePoint, toLineString, type TourStats } from '@/lib/geo';
@@ -690,20 +690,18 @@ export default function RecordScreen() {
                 <Text style={[styles.time, { color: c.text }]}>{clock(stats?.totalTime ?? 0)}</Text>
                 <Text style={[styles.label, { color: c.muted, textAlign: 'right' }]}>Gesamtzeit</Text>
               </View>
-              <Pressable onPress={() => setStage(stage === 0 ? 1 : 0)} accessibilityLabel={stage === 0 ? 'Werte aufklappen' : 'Fenster zuklappen'} style={[styles.collapse, { backgroundColor: c.surface }]} hitSlop={6}>
-                {stage === 0 ? <ChevronUp size={20} color={c.text} /> : <ChevronDown size={20} color={c.text} />}
-              </Pressable>
+              <RoundButton variant="surface" icon={stage === 0 ? ChevronUp : ChevronDown} label={stage === 0 ? 'Werte aufklappen' : 'Fenster zuklappen'} onPress={() => setStage(stage === 0 ? 1 : 0)} />
             </View>
             <View style={styles.buttons}>
               {/* wie bei Komoot: „Fortsetzen“ zeigt schon, dass pausiert ist */}
               <Button
-                style={{ flex: 1, paddingVertical: 11 }}
+                style={{ flex: 1 }}
                 variant={rec?.paused ? 'primary' : 'dark'}
                 icon={rec?.paused ? Play : Pause}
                 title={rec?.paused ? 'Fortsetzen' : 'Pause'}
                 onPress={onPauseToggle}
               />
-              <Button style={{ flex: 1, paddingVertical: 11 }} variant="danger" icon={Square} title="Beenden" onPress={onStop} />
+              <Button style={{ flex: 1 }} variant="danger" icon={Square} title="Beenden" onPress={onStop} />
             </View>
           </View>
         ) : (
@@ -780,6 +778,5 @@ const styles = StyleSheet.create({
   fixed: { borderRadius: radius.card, padding: 10, gap: 6 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   time: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-  collapse: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   buttons: { flexDirection: 'row', gap: 10 },
 });

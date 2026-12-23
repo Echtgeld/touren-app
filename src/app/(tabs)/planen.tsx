@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowDownUp, CloudUpload, Mountain, Plus, Signpost } from 'lucide-react-native';
+import { CloudUpload, Mountain, Plus, Signpost } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -8,14 +8,14 @@ import { EmptyState } from '@/components/EmptyState';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { GpxImportSheet } from '@/components/GpxImportSheet';
 import { Stars } from '@/components/Stars';
-import { OptionSheet } from '@/components/OptionSheet';
 import { RouteThumb } from '@/components/RouteThumb';
+import { SortButton } from '@/components/SortButton';
 import { Button } from '@/components/ui';
 import { getLastSport, getSetting, listPlans, listSports, type Plan, type Sport, setSetting } from '@/lib/db';
-import { PLAN_SORTS } from '@/lib/defaults';
 import { duration, km, meters } from '@/lib/format';
 import { type OwnPace, ownPace, planTime, type PlanTime } from '@/lib/planTime';
 import { IS_WEB, PAGE } from '@/lib/platform';
+import { parseSort, sorter, type Sorting, sortText, TOUR_SORTS } from '@/lib/sort';
 import { SportSymbol } from '@/components/SportSymbol';
 import { useColors } from '@/theme/colors';
 
@@ -25,8 +25,12 @@ export default function PlansScreen() {
   const barSpace = useTabBarSpace();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [sports, setSports] = useState<Sport[]>([]);
-  const [sort, setSort] = useState(getSetting('planSort') ?? 'neu');
-  const [sheet, setSheet] = useState<'sort' | 'import' | null>(null);
+  const [sort, setSortState] = useState(() => parseSort(getSetting('planSort'), TOUR_SORTS));
+  const setSort = (s: Sorting) => {
+    setSortState(s);
+    setSetting('planSort', sortText(s));
+  };
+  const [sheet, setSheet] = useState<'import' | null>(null);
   // Zeit je Planung nach der Einstellung „Zeit beim Planen“
   const times = useMemo(() => {
     const paces = new Map<string, OwnPace>();
@@ -38,17 +42,16 @@ export default function PlansScreen() {
     return out;
   }, [plans]);
   const sorted = useMemo(() => {
+    const newest = (a: Plan, b: Plan) => b.created_at - a.created_at;
     const by: Record<string, (a: Plan, b: Plan) => number> = {
-      neu: (a, b) => b.created_at - a.created_at,
-      alt: (a, b) => a.created_at - b.created_at,
+      datum: (a, b) => a.created_at - b.created_at,
       name: (a, b) => a.name.localeCompare(b.name, 'de'),
-      'name-za': (a, b) => b.name.localeCompare(a.name, 'de'),
       distanz: (a, b) => a.distance - b.distance,
       dauer: (a, b) => times.get(a.id)!.main - times.get(b.id)!.main,
       aufstieg: (a, b) => a.ascent - b.ascent,
-      sterne: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.created_at - a.created_at,
+      sterne: (a, b) => (a.rating ?? 0) - (b.rating ?? 0),
     };
-    return [...plans].sort(by[sort] ?? by.neu);
+    return [...plans].sort(sorter(sort.dir, by[sort.by], newest));
   }, [plans, sort, times]);
 
   useFocusEffect(
@@ -68,21 +71,10 @@ export default function PlansScreen() {
         <View style={{ gap: 12, marginBottom: 4 }}>
           <Button icon={Plus} title="Neue Tour planen" onPress={() => router.push('/plan/neu')} />
           <Button icon={Mountain} title="Gipfel in deiner Nähe" variant="secondary" onPress={() => router.push('/gipfelkarte')} />
-          <ChipRow count={2}>
-            <Chip label="Sortieren" icon={<ArrowDownUp size={15} color={c.text} />} onPress={() => setSheet('sort')} />
-            <Chip wide label="GPX importieren" icon={<CloudUpload size={15} color={c.text} />} onPress={() => setSheet('import')} />
+          <ChipRow count={3}>
+            <SortButton fields={TOUR_SORTS} value={sort} onChange={setSort} fit />
+            <Chip fit label="GPX importieren" icon={<CloudUpload size={15} color={c.text} />} onPress={() => setSheet('import')} />
           </ChipRow>
-          <OptionSheet
-            visible={sheet === 'sort'}
-            title="Sortieren nach"
-            value={sort}
-            options={PLAN_SORTS}
-            onSelect={(v) => {
-              setSort(v);
-              setSetting('planSort', v);
-            }}
-            onClose={() => setSheet(null)}
-          />
           <GpxImportSheet
             visible={sheet === 'import'}
             kind="planungen"

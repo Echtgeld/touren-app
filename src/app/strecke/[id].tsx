@@ -8,13 +8,13 @@ import { CheckBox } from '@/components/BottomSheet';
 import { type MapLine, RoutesMap } from '@/components/RoutesMap';
 import { RunsChart } from '@/components/RunsChart';
 import { SportSymbol } from '@/components/SportSymbol';
-import { Button, Card, SectionTitle, Segmented, ValueGrid } from '@/components/ui';
+import { Button, BUTTON_HEIGHT, Card, SectionTitle, Segmented, ValueGrid } from '@/components/ui';
 import { getSport, listTours, type Tour } from '@/lib/db';
 import { dateLong, durationExact, km, kmh, speedDiff, time, timeDiff } from '@/lib/format';
 import { usePcLayout } from '@/lib/platform';
 import { deviations, loadTrack, sameWay } from '@/lib/routeCompare';
 import { fastest, routeName, routeOf } from '@/lib/sameRoute';
-import { FLOAT_GAP, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, radius, shadow, useColors } from '@/theme/colors';
 
 const METRICS = ['Zeit', 'Ø-Tempo'] as const;
 /** Farben abweichender Wege, auch bei Farbsehschwäche untereinander und vom Blau der Strecke zu unterscheiden */
@@ -158,9 +158,7 @@ export default function RouteScreen() {
               <Card style={{ gap: 8, paddingVertical: 12 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <SectionTitle icon={TrendingUp}>Entwicklung</SectionTitle>
-                  <View style={{ width: 176 }}>
-                    <Segmented options={METRICS} value={metric} onChange={setMetric} />
-                  </View>
+                  <Segmented small options={METRICS} value={metric} onChange={setMetric} />
                 </View>
                 <RunsChart
                   key={metric}
@@ -259,7 +257,7 @@ export default function RouteScreen() {
                 />
               ) : (
                 <View style={[styles.hint, shadow, { backgroundColor: c.surface, borderColor: c.line }]}>
-                  <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>Noch eine Fahrt anhaken</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }}>Noch eine Fahrt anhaken</Text>
                 </View>
               )}
             </View>
@@ -275,5 +273,5 @@ const styles = StyleSheet.create({
   pick: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   open: { paddingLeft: 10, paddingVertical: 14 },
   bar: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP },
-  hint: { height: 52, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  hint: { height: BUTTON_HEIGHT, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
 });
