@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { type LayoutChangeEvent, Pressable, Text, View } from 'react-native';
 import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
+import { pressPoint } from '@/lib/pressPoint';
 import { useDark, useColors } from '@/theme/colors';
 
 export type Bar = { label: string; parts: { color: string; value: number }[]; strong?: boolean };
@@ -92,7 +93,7 @@ export function BarChart({ bars, unit, height = 180, valueLabel, axis = true, se
     <Pressable
       onPress={(e) => {
         if (bw <= 0) return;
-        const i = Math.floor((e.nativeEvent.locationX - PAD.left) / bw);
+        const i = Math.floor((pressPoint(e).x - PAD.left) / bw);
         if (i < 0 || i >= bars.length) return;
         onSelect(selected === i ? null : i);
       }}

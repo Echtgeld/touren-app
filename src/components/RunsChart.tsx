@@ -2,14 +2,18 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
+import { IS_WEB } from '@/lib/platform';
+import { pressPoint } from '@/lib/pressPoint';
 import { useColors } from '@/theme/colors';
 
-export type RunValue = { value: number; /** Beschriftung an der Achse unten */ short: string; /** Text beim Antippen */ text: string };
+export type RunValue = { value: number; /** Beschriftung an der Achse unten */ short: string; /** Text unter der Maus */ text: string };
 
+/** So nah (Punkte) muss ein Tipp an einer Fahrt liegen */
+const REACH = 26;
 const PAD = { left: 62, right: 14, top: 22, bottom: 24 };
 
-/** Entwicklung über alle Fahrten einer Strecke, älteste links. Antippen zeigt Datum und Wert einer Fahrt. */
-export function RunsChart({ runs, best, format, height = 170 }: { runs: RunValue[]; /** Index der besten Fahrt */ best: number; format: (v: number) => string; height?: number }) {
+/** Entwicklung über alle Fahrten einer Strecke, älteste links. Antippen öffnet die Tour, am PC zeigt die Maus darüber Datum und Werte. */
+export function RunsChart({ runs, best, format, onOpen, height = 170 }: { runs: RunValue[]; /** Index der besten Fahrt */ best: number; format: (v: number) => string; /** Fahrt angetippt (Index) */ onOpen: (i: number) => void; height?: number }) {
   const c = useColors();
   const [w, setW] = useState(0);
   const [sel, setSel] = useState<number | null>(null);
@@ -26,19 +30,39 @@ export function RunsChart({ runs, best, format, height = 170 }: { runs: RunValue
   const shown = sel != null && runs[sel] ? sel : null;
   const r = runs.length > 40 ? 2.5 : 4.5;
   const anchor = (i: number) => (i === 0 ? 'start' : i === runs.length - 1 ? 'end' : 'middle');
+  /** Fahrt, deren Punkt der Stelle am nächsten liegt, null wenn keiner in der Nähe ist */
+  const nearest = (px: number, py: number) => {
+    let best: number | null = null;
+    let dist = REACH;
+    runs.forEach((run, i) => {
+      const d = Math.hypot(x(i) - px, y(run.value) - py);
+      if (d <= dist) [best, dist] = [i, d];
+    });
+    return best as number | null;
+  };
+  const mouse = IS_WEB
+    ? {
+        onMouseMove: (e: { currentTarget: Element; clientX: number; clientY: number }) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          setSel(nearest(e.clientX - box.left, e.clientY - box.top));
+        },
+        onMouseLeave: () => setSel(null),
+      }
+    : {};
   return (
     <View style={{ gap: 6 }}>
       <Text style={{ fontSize: 13, color: shown != null ? c.text : c.muted, fontWeight: shown != null ? '700' : '400' }} numberOfLines={1} adjustsFontSizeToFit>
-        {shown != null ? runs[shown].text : 'Älteste Fahrt links. Punkt antippen zeigt die Fahrt'}
+        {shown != null ? runs[shown].text : 'Älteste Fahrt links. Punkt antippen öffnet die Tour'}
       </Text>
       <Pressable
         onLayout={(e) => setW(e.nativeEvent.layout.width)}
         style={{ height }}
         onPress={(e) => {
-          if (runs.length < 2 || iw <= 0) return;
-          const i = Math.max(0, Math.min(runs.length - 1, Math.round(((e.nativeEvent.locationX - PAD.left) / iw) * (runs.length - 1))));
-          setSel(i === sel ? null : i);
+          const p = pressPoint(e);
+          const i = nearest(p.x, p.y);
+          if (i != null) onOpen(i);
         }}
+        {...mouse}
       >
         {w > 0 && (
           <Svg width={w} height={height} pointerEvents="none">

@@ -159,6 +159,7 @@ export default function RouteScreen() {
                 <RunsChart
                   key={metric}
                   best={bestIdx}
+                  onOpen={(i) => router.push(`/tour/${byAge[i].id}`)}
                   format={(v) => (isTime ? duration(v) : kmh(v))}
                   runs={byAge.map((t) => ({ value: valueOf(t), short: shortDate(t.started_at), text: `${dateLong(t.started_at)} · ${duration(t.moving_time)} · ${kmh(t.avg_speed)}` }))}
                 />
