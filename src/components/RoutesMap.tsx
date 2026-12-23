@@ -16,21 +16,22 @@ import { useMapType } from '@/theme/map';
 export type MapLine = { lines: number[][][]; color: string; width: number; opacity?: number };
 export type MapDot = { at: [number, number]; color: string };
 
-const HEIGHT = 270;
+/** Höchstens dieser Anteil des Bildschirms, damit auf kleinen iPhones genug für den Inhalt bleibt */
+const MAX_SHARE = 0.42;
 
 /** Karte mit mehreren Touren übereinander, spätere Linien liegen oben. Am iPhone oben fest, am PC groß daneben. */
-export function RoutesMap({ lines, dots = [] }: { lines: MapLine[]; dots?: MapDot[] }) {
+export function RoutesMap({ lines, dots = [], height: wanted = 270 }: { lines: MapLine[]; dots?: MapDot[]; /** Höhe am iPhone, ohne Statusleiste */ height?: number }) {
   const c = useColors();
   const pc = usePcLayout();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height: screen } = useWindowDimensions();
   const appActive = useAppActive();
   const { mapStyle } = useMapType('strecke');
   const cameraRef = useRef<CameraRef>(null);
   const [showMe, setShowMe] = useState(false);
 
   const top = insets.top + 8;
-  const height = insets.top + HEIGHT;
+  const height = insets.top + Math.min(wanted, screen * MAX_SHARE);
   const padding = { top: insets.top + 24, bottom: 30, left: 60, right: 70 };
   const box = useMemo(() => boxOf(lines.flatMap((l) => l.lines.flat())), [lines]);
   const view = box && fitBox(box, { width, height }, padding);
