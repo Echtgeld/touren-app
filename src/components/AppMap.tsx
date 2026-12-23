@@ -85,7 +85,7 @@ export function AppMap({ ref, cameraRef, controls, controlsBottom = FLOAT_GAP, c
         logo={false}
         compass={false}
         attribution={IS_WEB}
-        attributionPosition={{ bottom: controlsBottom, left: FLOAT_GAP }}
+        attributionPosition={{ bottom: controlsBottom, left: FLOAT_GAP, right: FLOAT_GAP + SCALE_WIDTH + GAP }}
         onRegionIsChanging={(e) => view.set(e.nativeEvent)}
         onRegionDidChange={(e) => {
           view.set(e.nativeEvent);
