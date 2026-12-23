@@ -252,7 +252,7 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
           ))}
           {ticksY.map((t) => (
             <SvgText key={`t${t}`} x={PAD.left - 6} y={sy(t) + 4} fontSize={11} fill={colors.muted} textAnchor="end">
-              {`${fmt(t)} ${unit === 'km/h' ? '' : unit}`.trim()}
+              {`${fmt(t)} ${unit}`}
             </SvgText>
           ))}
           {ticksX.map((f, k) => (
@@ -289,14 +289,12 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
           </Text>
         </View>
       )}
-      {unit === 'km/h' && <Text style={[styles.unit, { color: colors.muted }]}>km/h</Text>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   tip: { position: 'absolute', top: -30, width: 160, paddingVertical: 4, borderRadius: 8 },
-  unit: { position: 'absolute', top: -4, left: 0, fontSize: 11 },
 });
 
 /**

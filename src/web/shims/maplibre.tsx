@@ -107,8 +107,8 @@ function fitPadding(map: GL.Map, p?: Partial<Padding>): Padding {
   return { top: full.top * fy, bottom: full.bottom * fy, left: full.left * fx, right: full.right * fx };
 }
 
-// Maßstab steht dann auf 100 m, wie MIN_METERS_PER_POINT in mapFit.ts
-const MAX_FIT_ZOOM = 15;
+// Maßstab steht dann auf 50 m, wie MIN_METERS_PER_POINT in mapFit.ts
+const MAX_FIT_ZOOM = 16.4;
 
 /* ---------- Karte ---------- */
 
@@ -145,11 +145,11 @@ type CameraProps = {
   trackUserLocation?: string;
 };
 
-/** Startansicht steht im Kind <Camera>, die Karte braucht sie aber schon beim Anlegen */
+/** Startansicht steht im Kind <MapCamera>, die Karte braucht sie aber schon beim Anlegen */
 function startView(children: ReactNode): CameraProps['initialViewState'] {
   let found: CameraProps['initialViewState'];
   Children.forEach(children, (ch) => {
-    if (isValidElement<CameraProps>(ch) && ch.type === Camera) found = ch.props.initialViewState;
+    if (isValidElement<CameraProps>(ch) && 'initialViewState' in ch.props) found = ch.props.initialViewState;
   });
   return found;
 }
@@ -307,7 +307,7 @@ export type CameraRef = {
   fitBounds: (b: Bounds, o?: { padding?: Partial<Padding>; duration?: number }) => void;
   flyTo: (o: { center: LngLat; zoom?: number; duration?: number }) => void;
   zoomTo: (zoom: number, o?: { duration?: number }) => void;
-  setStop: (o: { bearing?: number; duration?: number; easing?: string }) => void;
+  setStop: (o: { bearing?: number; padding?: Partial<Padding>; duration?: number; easing?: string }) => void;
 };
 
 export function Camera({ ref }: CameraProps) {
@@ -316,6 +316,7 @@ export function Camera({ ref }: CameraProps) {
     fitBounds: (b, o) => state?.map.fitBounds(b, { padding: fitPadding(state.map, o?.padding), duration: o?.duration ?? 0, maxZoom: MAX_FIT_ZOOM }),
     flyTo: ({ center, zoom, duration }) => state?.map.flyTo({ center, zoom, duration }),
     zoomTo: (zoom, o) => state?.map.zoomTo(zoom, { duration: o?.duration }),
+    // Der Randabstand bleibt hier nie bestehen: Maus und Kompass drehen beide um die Bildschirmmitte
     setStop: ({ bearing, duration }) => state?.map.easeTo({ bearing, duration }),
   }), [state]);
   return null;

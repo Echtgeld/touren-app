@@ -18,8 +18,9 @@ import { getSetting, setSetting, listPeakVisits, listSports, listTours, type Pea
 import { PAGE } from '@/lib/platform';
 import { summarizePeaks } from '@/lib/peakStats';
 import { RouteRow } from '@/components/RouteRow';
+import { Tiles } from '@/components/Tiles';
 import { useRepeatedRoutes } from '@/lib/useRoutes';
-import { radius, sportColors } from '@/theme/colors';
+import { sportColors } from '@/theme/colors';
 import { dateLong, duration, km, kmh, meters } from '@/lib/format';
 import { useColors } from '@/theme/colors';
 
@@ -365,24 +366,20 @@ export default function StatsScreen() {
         ) : null}
       </View>
 
-      <View style={styles.tiles}>
-        {tiles.map((x) => (
-          <View key={x.label} style={[styles.tile, { backgroundColor: c.surface }]}>
-            <Text style={{ fontSize: 14, color: c.muted }}>{x.label}</Text>
-            <Text style={{ fontSize: 24, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
-            {x.sub != null ? (
-              <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{x.sub || ' '}</Text>
-            ) : prevShown && (
-              <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
-                <Text style={{ fontWeight: '700', color: x.pct != null && x.pct > 0 ? '#9BB53A' : c.muted }}>
-                  {x.pct == null ? '–' : `${x.pct > 0 ? '+' : ''}${x.pct} %`}
-                </Text>
-                {` gegen ${shown.prev}`}
+      <Tiles
+        items={tiles.map((x) => ({
+          label: x.label,
+          value: x.value,
+          sub: x.sub != null ? x.sub || ' ' : prevShown ? (
+            <>
+              <Text style={{ fontWeight: '700', color: x.pct != null && x.pct > 0 ? '#9BB53A' : c.muted }}>
+                {x.pct == null ? '–' : `${x.pct > 0 ? '+' : ''}${x.pct} %`}
               </Text>
-            )}
-          </View>
-        ))}
-      </View>
+              {` gegen ${shown.prev}`}
+            </>
+          ) : undefined,
+        }))}
+      />
 
       <Card style={{ gap: 10 }}>
         <ChipRow count={2}>
@@ -601,8 +598,6 @@ export default function StatsScreen() {
 
 
 const styles = StyleSheet.create({
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '48.5%', flexGrow: 1, borderRadius: radius.card, paddingVertical: 12, paddingHorizontal: 10, gap: 2, alignItems: 'center' },
   mini: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 4 },
   peakPin: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#8A5A2B', alignItems: 'center', justifyContent: 'center' },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },

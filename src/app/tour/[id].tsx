@@ -1,4 +1,4 @@
-import { Camera, type CameraRef, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
+import { type CameraRef, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Check, ChevronRight, Ellipsis, Expand, Film, Image as ImageIcon, Images, Mic, Mountain, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, TrendingUp, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -6,6 +6,7 @@ import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
+import { MapCamera } from '@/components/MapCamera';
 import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { OptionSheet } from '@/components/OptionSheet';
@@ -31,9 +32,10 @@ import { bounds, buildProfile, gradeColors, toLineString } from '@/lib/geo';
 import { planFromTour, shareTourGpx } from '@/lib/importExport';
 import { BottomSheet } from '@/components/BottomSheet';
 import { SportSymbol } from '@/components/SportSymbol';
+import { Tiles } from '@/components/Tiles';
 import { IS_WEB, SCROLLBAR, usePcLayout } from '@/lib/platform';
 import { fitBox } from '@/lib/mapFit';
-import { FLOAT_GAP, MAP_BUTTON, radius, useColors } from '@/theme/colors';
+import { FLOAT_GAP, MAP_BUTTON, mapTop, radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
 
@@ -178,7 +180,7 @@ export default function TourDetail() {
     setVersion((v) => v + 1);
   }
 
-  const top = insets.top + 8;
+  const top = mapTop(insets.top);
   const mapHeight = insets.top + 356;
   const mapPadding = { top: insets.top + 64, bottom: 44, left: 40, right: 70 };
   const box = bbox && fitBox(bbox, { width, height: mapHeight }, mapPadding);
@@ -198,7 +200,7 @@ export default function TourDetail() {
           <MapTypeButton key="typ" scope="tour" />,
         ]}
       >
-        {box && <Camera ref={cameraRef} initialViewState={{ bounds: box, padding: mapPadding }} />}
+        {box && <MapCamera ref={cameraRef} initialViewState={{ bounds: box, padding: mapPadding }} />}
         <RouteLayer shape={shape} />
         {peaks.map((p) => (
           <MapMarker key={`g${p.id}`} id={`g${p.id}`} lngLat={[p.lon, p.lat]} onPress={() => Alert.alert(p.name, [p.ele != null ? meters(p.ele) : null, time(p.t)].filter(Boolean).join(' · '))}>
@@ -278,17 +280,14 @@ export default function TourDetail() {
             )}
           </View>
 
-          <Card>
-            <ValueGrid
-              columns={2}
-              items={[
-                { label: 'Zeit', value: duration(tour.moving_time) },
-                { label: 'Distanz', value: kmExact(tour.distance) },
-                { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
-                { label: 'Aufstieg', value: meters(tour.ascent) },
-              ]}
-            />
-          </Card>
+          <Tiles
+            items={[
+              { label: 'Zeit', value: duration(tour.moving_time) },
+              { label: 'Distanz', value: kmExact(tour.distance) },
+              { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
+              { label: 'Aufstieg', value: meters(tour.ascent) },
+            ]}
+          />
 
           {tour.notes ? (
             <Card style={{ gap: 6 }}>
@@ -501,7 +500,7 @@ export default function TourDetail() {
         </View>
       </ScrollView>
       {!pc && pastMap && (
-        <View style={[styles.topBar, { height: top + MAP_BUTTON + 8, paddingTop: insets.top, backgroundColor: c.bg, borderBottomColor: c.line }]}>
+        <View style={[styles.topBar, { height: top + MAP_BUTTON + 8, paddingTop: top, paddingBottom: 8, backgroundColor: c.bg, borderBottomColor: c.line }]}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1}>{tour.name}</Text>
         </View>
       )}

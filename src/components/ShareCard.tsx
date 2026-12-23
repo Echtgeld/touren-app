@@ -10,6 +10,7 @@ import type { WayMix } from '@/lib/routing';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteThumb } from '@/components/RouteThumb';
 import { Card, ValueGrid } from '@/components/ui';
+import { Tiles } from '@/components/Tiles';
 import type { Tour } from '@/lib/db';
 import { dateLong, duration, km, kmh, meters, kmExact } from '@/lib/format';
 import type { ProfilePoint } from '@/lib/geo';
@@ -69,17 +70,14 @@ export function ShareCard({
           )}
         </View>
 
-        <Card>
-          <ValueGrid
-            columns={2}
-            items={[
-              { label: 'Zeit', value: duration(tour.moving_time) },
-              { label: 'Distanz', value: kmExact(tour.distance) },
-              { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
-              { label: 'Aufstieg', value: meters(tour.ascent) },
-            ]}
-          />
-        </Card>
+        <Tiles
+          items={[
+            { label: 'Zeit', value: duration(tour.moving_time) },
+            { label: 'Distanz', value: kmExact(tour.distance) },
+            { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
+            { label: 'Aufstieg', value: meters(tour.ascent) },
+          ]}
+        />
 
         {tour.notes ? (
           <Card>

@@ -1,4 +1,4 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
+import { type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import { router } from 'expo-router';
 import { ArrowLeft, Expand } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
@@ -6,11 +6,12 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
+import { MapCamera } from '@/components/MapCamera';
 import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { boxOf, fitBox } from '@/lib/mapFit';
 import { usePcLayout } from '@/lib/platform';
 import { useAppActive } from '@/lib/useAppActive';
-import { FLOAT_GAP, useColors } from '@/theme/colors';
+import { FLOAT_GAP, mapTop, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
 export type MapLine = { lines: number[][][]; color: string; width: number; opacity?: number };
@@ -30,7 +31,7 @@ export function RoutesMap({ lines, dots = [], height: wanted = 270 }: { lines: M
   const cameraRef = useRef<CameraRef>(null);
   const [showMe, setShowMe] = useState(false);
 
-  const top = insets.top + 8;
+  const top = mapTop(insets.top);
   const height = insets.top + Math.min(wanted, screen * MAX_SHARE);
   const padding = { top: insets.top + 24, bottom: 30, left: 60, right: 70 };
   const box = useMemo(() => boxOf(lines.flatMap((l) => l.lines.flat())), [lines]);
@@ -68,7 +69,7 @@ export function RoutesMap({ lines, dots = [], height: wanted = 270 }: { lines: M
             <MapTypeButton key="typ" scope="strecke" />,
           ]}
         >
-          {view && <Camera ref={cameraRef} initialViewState={{ bounds: view, padding }} />}
+          {view && <MapCamera ref={cameraRef} initialViewState={{ bounds: view, padding }} />}
           <GeoJSONSource id="fahrten" data={shape}>
             <Layer id="fahrten-rand" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': ['+', ['get', 'width'], 3], 'line-opacity': ['get', 'opacity'] }} />
             <Layer id="fahrten-linie" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['get', 'opacity'] }} />

@@ -155,7 +155,7 @@ export default function RouteScreen() {
 
             {byAge.length > 1 && best && (
               // Bewusst flach, damit über der Liste mehr Platz für die Karte bleibt
-              <Card style={{ gap: 8, paddingVertical: 12 }}>
+              <Card style={{ gap: 4, paddingTop: 8, paddingBottom: 12 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <SectionTitle icon={TrendingUp}>Entwicklung</SectionTitle>
                   <Segmented small options={METRICS} value={metric} onChange={setMetric} />
@@ -167,9 +167,10 @@ export default function RouteScreen() {
                   format={(v) => (isTime ? durationExact(v) : kmh(v))}
                   runs={byAge.map((t) => ({ value: valueOf(t), short: shortDate(t.started_at), text: `${dateLong(t.started_at)} · ${durationExact(t.moving_time)} · ${kmh(t.avg_speed)}` }))}
                 />
+                <View style={{ height: 2 }} />
                 <ValueGrid
-                  columns={4}
-                  small
+                  columns={2}
+                  gap={8}
                   fixed
                   items={
                     isTime
@@ -208,7 +209,10 @@ export default function RouteScreen() {
                       <CheckBox on={on} />
                       <View style={{ width: 6, height: 34, borderRadius: 3, backgroundColor: colors.get(t.id) }} />
                       <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={{ fontSize: 15, fontWeight: on ? '700' : '500', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{dateLong(t.started_at)}{twice.has(new Date(t.started_at).toDateString()) ? ` · ${time(t.started_at)}` : ''}</Text>
+                        <Text style={{ fontSize: 15, fontWeight: on ? '700' : '500', color: c.text }} numberOfLines={1}>
+                          {/* bei zwei Fahrten am selben Tag Uhrzeit statt Wochentag, damit alle Zeilen gleich groß bleiben */}
+                          {twice.has(new Date(t.started_at).toDateString()) ? `${dateLong(t.started_at).replace(/^\D+/, '')} · ${time(t.started_at)}` : dateLong(t.started_at)}
+                        </Text>
                         <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
                           {kmh(t.avg_speed)} · {off > 0 ? `${km(off)} anders` : km(t.distance)}
                         </Text>

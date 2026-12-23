@@ -10,10 +10,10 @@ export type RunValue = { value: number; /** Beschriftung an der Achse unten */ s
 
 /** So nah (Punkte) muss ein Tipp an einer Fahrt liegen */
 const REACH = 26;
-const PAD = { left: 62, right: 14, top: 20, bottom: 22 };
+const PAD = { left: 66, right: 14, top: 20, bottom: 22 };
 
 /** Entwicklung über alle Fahrten einer Strecke, älteste links. Antippen öffnet die Tour, am PC zeigt die Maus darüber Datum und Werte. */
-export function RunsChart({ runs, best, format, onOpen, height = 126 }: { runs: RunValue[]; /** Index der besten Fahrt */ best: number; format: (v: number) => string; /** Fahrt angetippt (Index) */ onOpen: (i: number) => void; height?: number }) {
+export function RunsChart({ runs, best, format, onOpen, height = 122 }: { runs: RunValue[]; /** Index der besten Fahrt */ best: number; format: (v: number) => string; /** Fahrt angetippt (Index) */ onOpen: (i: number) => void; height?: number }) {
   const c = useColors();
   const [w, setW] = useState(0);
   const [sel, setSel] = useState<number | null>(null);
@@ -66,7 +66,7 @@ export function RunsChart({ runs, best, format, onOpen, height = 126 }: { runs: 
               <Line key={`l${t}`} x1={PAD.left} x2={w - PAD.right} y1={y(t)} y2={y(t)} stroke={c.line} strokeDasharray="3 4" />
             ))}
             {[lo, (lo + hi) / 2, hi].map((t) => (
-              <SvgText key={`t${t}`} x={PAD.left - 8} y={y(t) + 4} fontSize={11} fill={c.muted} textAnchor="end">{format(t)}</SvgText>
+              <SvgText key={`t${t}`} x={PAD.left - 8} y={y(t) + 4} fontSize={12} fill={c.muted} textAnchor="end">{format(t)}</SvgText>
             ))}
             {shown != null && <Line x1={x(shown)} x2={x(shown)} y1={PAD.top} y2={PAD.top + ih} stroke={c.text} strokeWidth={1.5} />}
             <Path d={path} stroke={c.accent} strokeWidth={2} fill="none" />
@@ -74,16 +74,16 @@ export function RunsChart({ runs, best, format, onOpen, height = 126 }: { runs: 
               <Circle key={i} cx={x(i)} cy={y(runs[i].value)} r={i === shown || i === best ? 6.5 : r} fill={i === best ? c.route : c.accent} stroke={c.surface} strokeWidth={2} />
             ))}
             {best >= 0 && (
-              <SvgText x={x(best)} y={y(runs[best].value) - 11} fontSize={11} fontWeight="bold" fill={c.text} textAnchor={anchor(best)}>Beste</SvgText>
+              <SvgText x={x(best)} y={y(runs[best].value) - 11} fontSize={12} fontWeight="bold" fill={c.text} textAnchor={anchor(best)}>Beste</SvgText>
             )}
             {shown != null ? (
-              <SvgText x={w / 2} y={height - 5} fontSize={12} fontWeight="bold" fill={c.text} textAnchor="middle">{runs[shown].text}</SvgText>
+              <SvgText x={w / 2} y={height - 5} fontSize={13} fontWeight="bold" fill={c.text} textAnchor="middle">{runs[shown].text}</SvgText>
             ) : (
               <>
                 {[0, runs.length - 1].map((i) => (
-                  <SvgText key={`x${i}`} x={x(i)} y={height - 5} fontSize={11} fill={c.muted} textAnchor={anchor(i)}>{runs[i].short}</SvgText>
+                  <SvgText key={`x${i}`} x={x(i)} y={height - 5} fontSize={12} fill={c.muted} textAnchor={anchor(i)}>{runs[i].short}</SvgText>
                 ))}
-                <SvgText x={PAD.left + iw / 2} y={height - 5} fontSize={11} fill={c.muted} textAnchor="middle">Punkt öffnet die Tour</SvgText>
+                <SvgText x={PAD.left + iw / 2} y={height - 5} fontSize={14} fontWeight="600" fill={c.text} textAnchor="middle">Punkt öffnet die Tour</SvgText>
               </>
             )}
           </Svg>

@@ -6,7 +6,7 @@ import { BUTTON_HEIGHT } from '@/components/ui';
 import { OptionSheet } from '@/components/OptionSheet';
 import { sportOptions, SportSymbol } from '@/components/SportSymbol';
 import type { Sport } from '@/lib/db';
-import { MAP_BUTTON_SLOP, mapButtonBox, radius, useColors } from '@/theme/colors';
+import { MAP_BUTTON_SLOP, MAP_ICON, mapButtonBox, radius, useColors } from '@/theme/colors';
 
 type Props = { sports: Sport[]; value: string | null; onChange: (id: string) => void; /** so hoch wie die Knöpfe, z. B. neben „Starten“ */ compact?: boolean; /** runder Knopf auf der Karte, wie die anderen Kartenknöpfe */ mapButton?: boolean; style?: object };
 
@@ -20,7 +20,7 @@ export function SportPicker({ sports, value, onChange, compact, mapButton, style
     <>
       {mapButton ? (
         <Pressable accessibilityLabel={`Sportart: ${current?.name ?? ''}`} hitSlop={MAP_BUTTON_SLOP} style={[mapButtonBox, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, style]} onPress={() => setOpen(true)}>
-          <SportSymbol icon={current?.icon} size={16} />
+          <SportSymbol icon={current?.icon} size={MAP_ICON} />
         </Pressable>
       ) : (
       <Pressable accessibilityRole="button" accessibilityLabel={`Sportart: ${current?.name ?? ''}`} style={[styles.field, { backgroundColor: c.surface2 }, compact && styles.compact]} onPress={() => setOpen(true)}>

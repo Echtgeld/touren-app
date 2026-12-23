@@ -1,5 +1,7 @@
 import { useColorScheme } from 'react-native';
 
+import { IS_WEB } from '@/lib/platform';
+
 // Farben an Komoot angelehnt (dunkel aus Screenshots abgelesen): warmes Grau, gelbgrüner Akzent. Hell/dunkel automatisch.
 // Im hellen Modus ist der Akzent dunkler, damit Schrift und Symbole auf Weiß lesbar bleiben.
 const light = {
@@ -61,10 +63,14 @@ export const radius = { s: 9, m: 12, card: 16, l: 22, pill: 999 };
 
 /** Abstand aller schwebenden Fenster und Knöpfe zum Bildschirmrand, seitlich und unten gleich */
 export const FLOAT_GAP = 12;
-/** Durchmesser der runden Knöpfe auf Karten */
-export const MAP_BUTTON = 32;
-/** Der Finger trifft auch knapp daneben: 44 Punkte Tippfläche */
-export const MAP_BUTTON_SLOP = 6;
+/** Durchmesser der runden Knöpfe auf Karten, für den Finger größer als für die Maus */
+export const MAP_BUTTON = IS_WEB ? 32 : 40;
+/** Symbole in den Kartenknöpfen */
+export const MAP_ICON = IS_WEB ? 16 : 20;
+/** Der Finger trifft auch knapp daneben: mindestens 44 Punkte Tippfläche */
+export const MAP_BUTTON_SLOP = IS_WEB ? 6 : 4;
+/** Oberkante der Knöpfe oben auf der Karte. Der sichere Bereich reicht am iPhone tiefer als Uhr und Akku. */
+export const mapTop = (inset: number) => (inset >= 40 ? inset - 6 : inset + 8);
 /** Form aller runden Kartenknöpfe */
 export const mapButtonBox = { width: MAP_BUTTON, height: MAP_BUTTON, borderRadius: MAP_BUTTON / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' } as const;
 /** Schwebendes Fenster am unteren Bildschirmrand, unten runder, passend zu den Ecken des iPhones */

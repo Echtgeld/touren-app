@@ -33,14 +33,14 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Planen*
 1. „Planen“ öffnen und „Neue Tour planen“ tippen
-2. Ziel auf der Karte antippen oder unten im Fenster einen Ort oder Gipfel suchen. Die App zeigt gleich den Weg von deinem Standort dorthin
-3. „Ziel“ oder „Zwischenstopp“ wählen und „Zur Tour hinzufügen“ tippen. Ohne Standort oder für einen anderen Anfang wählst du „Start“
-4. Weitere Punkte antippen: „Ans Ende“ verlängert die Route, „Zwischenstopp“ fügt den Punkt dazwischen ein. Gibt es noch kein Ziel, hängt auch ein Zwischenstopp hinten an
+2. Punkt auf der Karte antippen oder unten im Fenster einen Ort oder Gipfel suchen. Die App zeigt gleich den Weg von deinem Standort dorthin
+3. „Zur Tour hinzufügen“ tippen. „Zwischenstopp“ ist vorausgewählt, für das Ende der Tour wählst du „Ziel“. Ohne Standort oder für einen anderen Anfang wählst du „Start“
+4. Weitere Punkte antippen: „Ans Ende“ verlängert die Route, „Zwischenstopp“ fügt den Punkt dazwischen ein. Solange es kein Ziel gibt, hängt auch ein Zwischenstopp hinten an
 5. „Speichern“ tippen
 • Auf die Route tippen: Zwischenstopp genau dort
 • Punkt antippen: verschieben, entfernen oder den Weg bis dorthin umstellen. Beim Startpunkt auch Rundtour
 • „Wegen folgen“ aus: gerade, gestrichelte Linie. Das geht auch ohne Internet
-• Leiste unten: Zurück und Vorwärts (Schritte rückgängig machen oder wiederholen), Rundtour (zurück zum Start, nochmal tippen schaltet sie aus), Umkehren, Speichern, Nachfahren
+• Leiste unten, immer sichtbar: Zurück und Vorwärts (Schritte rückgängig machen oder wiederholen), Rundtour (zurück zum Start, nochmal tippen schaltet sie aus), Umkehren, Speichern, Nachfahren
 • Zeit: aus deinem eigenen Tempo berechnet, sobald du mit der Sportart mindestens 5 km aufgezeichnet hast. In den Einstellungen unter „Zeit beim Planen“ wählst du Durchschnitt, Persönlich oder Beides
 • Strich oben am Fenster antippen oder nach oben wischen: Höhenprofil, Wegarten (z. B. Asphalt oder Schotter), höchster und tiefster Punkt
 • Runder Knopf mit Sportart-Symbol: Sportart ändern. „Rennrad“ plant auf Asphalt
