@@ -26,7 +26,7 @@ import { autoDem } from '@/lib/dem';
 import { matchTour } from '@/lib/mapMatch';
 import { markerEmoji, markerLabel } from '@/lib/markers';
 import { useTourPhotos } from '@/lib/photos';
-import { dateLong, duration, km, kmh, meters, time, kmExact } from '@/lib/format';
+import { dateLong, duration, durationExact, km, kmh, meters, time, kmExact } from '@/lib/format';
 import { bounds, buildProfile, gradeColors, toLineString } from '@/lib/geo';
 import { planFromTour, shareTourGpx } from '@/lib/importExport';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -429,7 +429,7 @@ export default function TourDetail() {
                       </View>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ color: c.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{duration(r.tour.moving_time)}</Text>
+                      <Text style={{ color: c.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{durationExact(r.tour.moving_time)}</Text>
                       <Text style={{ color: c.muted, fontSize: 13 }}>{kmh(r.tour.avg_speed)}</Text>
                     </View>
                     {!self && <ChevronRight size={18} color={c.muted} />}

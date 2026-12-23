@@ -8,7 +8,7 @@ import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { type MapLine, RoutesMap } from '@/components/RoutesMap';
 import { Card, SectionTitle } from '@/components/ui';
 import { getPoints, getTour, speedKindOf, type Tour } from '@/lib/db';
-import { dateLong, duration, km, kmExact, kmh, meters, time, timeDiff } from '@/lib/format';
+import { dateLong, durationExact, km, kmExact, kmh, meters, time, timeDiff } from '@/lib/format';
 import { buildProfile } from '@/lib/geo';
 import { usePcLayout } from '@/lib/platform';
 import { align, bestAndWorst, loadTrack, type Stretch } from '@/lib/routeCompare';
@@ -62,8 +62,8 @@ export default function CompareScreen() {
   const lead = a.moving_time - b.moving_time;
   const signed = (v: number, text: string) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${text}`;
   const rows = [
-    { label: 'Zeit', a: duration(a.moving_time), b: duration(b.moving_time), d: timeDiff(-lead) },
-    { label: 'Gesamtzeit', a: duration(a.total_time), b: duration(b.total_time), d: timeDiff(b.total_time - a.total_time) },
+    { label: 'Zeit', a: durationExact(a.moving_time), b: durationExact(b.moving_time), d: timeDiff(-lead) },
+    { label: 'Gesamtzeit', a: durationExact(a.total_time), b: durationExact(b.total_time), d: timeDiff(b.total_time - a.total_time) },
     { label: 'Distanz', a: kmExact(a.distance), b: kmExact(b.distance), d: signed(b.distance - a.distance, kmExact(Math.abs(b.distance - a.distance))) },
     { label: 'Ø-Tempo', a: kmh(a.avg_speed), b: kmh(b.avg_speed), d: signed(b.avg_speed - a.avg_speed, kmh(Math.abs(b.avg_speed - a.avg_speed))) },
     { label: 'Max. Tempo', a: kmh(a.max_speed), b: kmh(b.max_speed), d: signed(b.max_speed - a.max_speed, kmh(Math.abs(b.max_speed - a.max_speed))) },
@@ -81,7 +81,7 @@ export default function CompareScreen() {
         <ScrollView style={pc ? { width: 480, flexGrow: 0 } : { flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 24 }}>
           <View style={{ gap: 6 }}>
             <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }}>
-              {!timed ? 'Vergleich' : Math.abs(lead) < 1 ? 'Gleich schnell' : `Neuere Fahrt ${duration(Math.abs(lead))} ${lead > 0 ? 'schneller' : 'langsamer'}`}
+              {!timed ? 'Vergleich' : Math.abs(lead) < 1 ? 'Gleich schnell' : `Neuere Fahrt ${durationExact(Math.abs(lead))} ${lead > 0 ? 'schneller' : 'langsamer'}`}
             </Text>
             <RideLabel tour={a} color={colorA} />
             <RideLabel tour={b} color={colorB} />
@@ -119,8 +119,8 @@ export default function CompareScreen() {
                 <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted }}>
                   Steigt die Linie, ist die neuere Fahrt dort schneller. Fällt sie, ist sie langsamer. Pausen zählen nicht mit.
                 </Text>
-                {gained && <Gain label="Am meisten gewonnen" where={stretch(gained)} value={duration(gained.seconds)} />}
-                {lost && <Gain label="Am meisten verloren" where={stretch(lost)} value={duration(-lost.seconds)} />}
+                {gained && <Gain label="Am meisten gewonnen" where={stretch(gained)} value={durationExact(gained.seconds)} />}
+                {lost && <Gain label="Am meisten verloren" where={stretch(lost)} value={durationExact(-lost.seconds)} />}
               </Card>
             </>
           )}

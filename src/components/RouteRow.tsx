@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ChevronRight, Equal } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { RouteThumb } from '@/components/RouteThumb';
-import { duration, km } from '@/lib/format';
+import { durationExact, km } from '@/lib/format';
 import { fastest, type RouteGroup, routeName } from '@/lib/sameRoute';
 import { useColors } from '@/theme/colors';
 
@@ -23,13 +23,13 @@ export function RouteRow({ group, first, still }: { group: RouteGroup; first?: b
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={{ fontSize: 16, fontWeight: '700', color: c.text }} numberOfLines={1}>{routeName(group)}</Text>
         <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
-          {group.runs.length}× · {km(group.base.distance)}{best ? ` · Bestzeit ${duration(best.moving_time)}` : ''}
+          {group.runs.length}× · {km(group.base.distance)}{best ? ` · Bestzeit ${durationExact(best.moving_time)}` : ''}
         </Text>
         {diff != null && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Arrow size={15} strokeWidth={2.6} color={diff < 0 ? c.accentText : c.muted} />
             <Text style={{ flex: 1, fontSize: 13, fontWeight: '600', color: diff < 0 ? c.accentText : c.muted }} numberOfLines={1}>
-              {diff === 0 ? 'zuletzt gleich schnell' : `zuletzt ${duration(Math.abs(diff))} ${diff < 0 ? 'schneller' : 'langsamer'}`}
+              {diff === 0 ? 'zuletzt gleich schnell' : `zuletzt ${durationExact(Math.abs(diff))} ${diff < 0 ? 'schneller' : 'langsamer'}`}
             </Text>
           </View>
         )}
