@@ -1,8 +1,8 @@
 import { Camera, type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Expand, Flag, LocateFixed, MapPinPlus, Navigation, Pause, Play, Route as RouteIcon, Settings, Signpost, Square, Undo2, X } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Expand, Flag, LocateFixed, MapPinPlus, Mountain, Navigation, Pause, Play, Route as RouteIcon, Settings, Signpost, Square, Undo2, X } from 'lucide-react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,7 +10,8 @@ import { AppMap } from '@/components/AppMap';
 import { PlaceSheet } from '@/components/PlaceSheet';
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
-import { BottomSheet } from '@/components/BottomSheet';
+import { type PeakArea, PeakLayer, peakArea, PeakPin } from '@/components/PeakLayer';
+import { BottomSheet, SheetRow } from '@/components/BottomSheet';
 import { OptionSheet } from '@/components/OptionSheet';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RecordingSettings } from '@/components/RecordingSettings';
@@ -20,11 +21,12 @@ import { type SheetStage, SwipeSheet } from '@/components/SwipeSheet';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Button, RoundButton } from '@/components/ui';
 import { addMarker, deletePlan, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, speedKindOf, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
-import { clock, distanceParts, meterParts, type Parts, speedParts } from '@/lib/format';
+import { clock, distanceParts, meterParts, meters, type Parts, speedParts } from '@/lib/format';
 import { avgSpeedReady, buildProfile, computeStats, type ProfilePoint, toLineString, type TourStats } from '@/lib/geo';
 import { MARKER_KINDS } from '@/lib/markers';
 import { autoDem } from '@/lib/dem';
 import { autoMatchTour } from '@/lib/mapMatch';
+import { findPeaks, mergePeaks, PEAK_RADIUS, type PeakVisit } from '@/lib/peaks';
 import type { Place } from '@/lib/placeSearch';
 import { fillMissingPlaces } from '@/lib/places';
 import { ensurePermissions, pauseRecording, restoreRecording, resumeRecording, startRecording, stopRecording } from '@/lib/recorder';
@@ -121,6 +123,11 @@ export default function RecordScreen() {
     setFollow(false);
     cameraRef.current?.fitBounds(fitBox(box, win, padding), { padding, duration: 800 });
   };
+  // Gipfel: Bereich der Karte, für den sie geladen sind, und die auf dieser Aufzeichnung erreichten
+  const [area, setArea] = useState<PeakArea | null>(null);
+  const [peaks, setPeaks] = useState<PeakVisit[]>([]);
+  const [peakSheet, setPeakSheet] = useState(false);
+  const peakScan = useRef<{ tourId: number; count: number; found: PeakVisit[] }>({ tourId: 0, count: 0, found: [] });
   const lastView = useRef<{ center: [number, number]; zoom: number } | null>(null);
 
   useEffect(() => {
@@ -144,6 +151,14 @@ export default function RecordScreen() {
     setShape(toLineString(pts));
     setMarkers(listMarkers(s.tourId));
     setProfile(buildProfile(pts, kind));
+    // Gipfel mit derselben Erkennung wie bei der gespeicherten Tour, nach dem ersten Mal nur auf den neuen Punkten
+    const scan = peakScan.current;
+    if (scan.tourId !== s.tourId || pts.length < scan.count) Object.assign(scan, { tourId: s.tourId, count: 0, found: [] });
+    if (pts.length > scan.count) {
+      scan.found = mergePeaks(scan.found, findPeaks(pts.slice(Math.max(0, scan.count - 1))));
+      scan.count = pts.length;
+    }
+    setPeaks(scan.found);
     // Auto-Pause: kein neuer Punkt seit 20 s oder zu langsam → Bewegungszeit steht
     const last = pts[pts.length - 1];
     setStanding(!s.paused && !!last && (Date.now() - last.t > 20_000 || (last.speed != null && last.speed >= 0 && last.speed < 0.6)));
@@ -472,6 +487,10 @@ export default function RecordScreen() {
   }
 
   const recording = rec != null;
+  const reached = useMemo(() => (recording ? peaks : []), [recording, peaks]);
+  // Nach dem Erreichen steht der Gipfel ein paar Minuten oben auf der Karte
+  const newest = reached[reached.length - 1];
+  const freshPeak = newest && Date.now() - newest.t < 3 * 60_000 ? newest : null;
   const pages: Value[][] = [
     [
       { label: 'Distanz', parts: distanceParts(stats?.distance ?? 0) },
@@ -512,6 +531,8 @@ export default function RecordScreen() {
         onRegionDidChange={(e) => {
           // Ausschnitt merken: Im Hintergrund wird die Karte entfernt und danach hier wieder geöffnet
           lastView.current = { center: e.nativeEvent.center, zoom: e.nativeEvent.zoom };
+          const { bounds, zoom } = e.nativeEvent;
+          setArea((prev) => peakArea(prev, bounds as PeakArea['bounds'], zoom));
         }}
         onRegionWillChange={(e) => {
           if (e.nativeEvent.userInteraction) setFollow(false);
@@ -535,6 +556,7 @@ export default function RecordScreen() {
           </GeoJSONSource>
         )}
         {shape && <RouteLayer shape={shape} />}
+        <PeakLayer area={area} reached={reached} />
         {recording && <MarkerLayer markers={markers} />}
         {hasPermission && <UserLocation heading />}
       </AppMap>
@@ -601,10 +623,25 @@ export default function RecordScreen() {
         onClose={() => setGoalSheet(false)}
       />
 
-      {recording && standing && !(busy && !guide) && (
-        <View style={[styles.autoPause, { backgroundColor: c.surface, top: insets.top + (guide ? (nav || busy ? 84 : 64) : 12) }, shadow]}>
-          <Pause size={14} color={c.accent} />
-          <Text style={{ color: c.text, fontWeight: '600', fontSize: 13 }}>Auto-Pause · Bewegungszeit steht</Text>
+      {recording && !(busy && !guide) && (
+        <View pointerEvents="box-none" style={[styles.notes, { top: insets.top + (guide ? (nav || busy ? 84 : 64) : 12) }]}>
+          {freshPeak && (
+            <Pressable
+              onPress={() => setPeakSheet(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Erreichte Gipfel anzeigen"
+              style={[styles.pill, { backgroundColor: c.surface }, shadow]}
+            >
+              <PeakPin size={22} />
+              <Text style={{ flexShrink: 1, color: c.text, fontWeight: '700', fontSize: 15 }} numberOfLines={1}>{`Gipfel erreicht: ${freshPeak.name}`}</Text>
+            </Pressable>
+          )}
+          {standing && (
+            <View style={[styles.pill, { backgroundColor: c.surface }, shadow]}>
+              <Pause size={14} color={c.accent} />
+              <Text style={{ color: c.text, fontWeight: '600', fontSize: 13 }}>Auto-Pause · Bewegungszeit steht</Text>
+            </View>
+          )}
         </View>
       )}
 
@@ -675,6 +712,7 @@ export default function RecordScreen() {
             <MenuRow icon={RouteIcon} label="Tour verwalten" onPress={() => setTourMenu(true)} />
             {hasPermission && <MenuRow icon={Flag} label={guide ? 'Zwischenstopp oder Ziel hinzufügen' : 'Ziel hinzufügen'} onPress={openGoalSheet} />}
             {recording && <MenuRow icon={MapPinPlus} label="Markierung setzen" onPress={() => setMarkerSheet(true)} />}
+            {recording && <MenuRow icon={Mountain} label={`Erreichte Gipfel (${reached.length})`} onPress={() => setPeakSheet(true)} />}
             <MenuRow icon={Settings} label="Weitere Einstellungen" onPress={() => setMoreSettings(true)} />
           </View>
         )}
@@ -742,6 +780,21 @@ export default function RecordScreen() {
       <BottomSheet visible={moreSettings} title="Weitere Einstellungen" onClose={() => setMoreSettings(false)}>
         <RecordingSettings />
       </BottomSheet>
+
+      <BottomSheet visible={peakSheet && recording} title="Erreichte Gipfel" onClose={() => setPeakSheet(false)}>
+        {reached.map((p) => (
+          <SheetRow
+            key={p.id}
+            icon={<PeakPin />}
+            label={p.name}
+            right={<Text style={{ fontSize: 15, color: c.muted }}>{[p.ele != null && meters(p.ele), clockTime(p.t)].filter(Boolean).join(' · ')}</Text>}
+          />
+        ))}
+        <Text style={{ fontSize: 15, lineHeight: 21, color: c.muted, paddingVertical: 12 }}>
+          {reached.length ? 'Diese Gipfel stehen später auch in der gespeicherten Tour.' : 'Noch kein Gipfel erreicht.'}
+          {` Ein Gipfel zählt, sobald du näher als ${PEAK_RADIUS} m herankommst.`}
+        </Text>
+      </BottomSheet>
     </View>
   );
 }
@@ -767,6 +820,8 @@ const styles = StyleSheet.create({
   },
   guideRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   autoPause: { position: 'absolute', left: FLOAT_GAP, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
+  notes: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, gap: 8, alignItems: 'flex-start' },
+  pill: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
   page: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 4 },
   cell: { width: '50%', alignItems: 'center', paddingHorizontal: 2 },
   valueRow: { textAlign: 'center' },

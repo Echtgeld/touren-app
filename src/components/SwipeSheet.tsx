@@ -49,9 +49,10 @@ export function SwipeSheet({ upper, children, menu, stage, onStage, onHeight, st
   }, [target, measured]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const height = HANDLE_HEIGHT + fixedH + PAD + target;
+  // Sofort melden, sobald der feste Teil steht: Darüber stehen die Kartenknöpfe, sie dürfen nie verdeckt sein
   useEffect(() => {
-    if (measured && fixedH) onHeight?.(height);
-  }, [height, measured, fixedH]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (fixedH) onHeight?.(height);
+  }, [height, fixedH]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Die Wischgeste wird nur einmal angelegt und liest hier die aktuellen Werte
   const now = useRef({ snaps, stage, onStage, min: upper ? 0 : 1 });
@@ -96,12 +97,12 @@ export function SwipeSheet({ upper, children, menu, stage, onStage, onHeight, st
       </Pressable>
       {!!upper && (
         <Animated.View style={{ height: part(0, upperH), overflow: 'hidden' }} aria-hidden={stage === 0}>
-          <View onLayout={measure(setUpperH)} style={{ paddingBottom: 6 }}>{upper}</View>
+          <View onLayout={measure(setUpperH)} style={[styles.content, { paddingBottom: 6 }]}>{upper}</View>
         </Animated.View>
       )}
       <View onLayout={measure(setFixedH)}>{children}</View>
       <Animated.View style={{ height: part(top, menuH), overflow: 'hidden' }} aria-hidden={stage < 2}>
-        <View onLayout={measure(setMenuH)}>{menu}</View>
+        <View onLayout={measure(setMenuH)} style={styles.content}>{menu}</View>
       </Animated.View>
     </View>
   );
@@ -109,6 +110,9 @@ export function SwipeSheet({ upper, children, menu, stage, onStage, onHeight, st
 
 const styles = StyleSheet.create({
   sheet: { position: 'absolute', borderRadius: radius.l, paddingHorizontal: PAD, paddingBottom: PAD },
+  // Absolut, damit der Inhalt auch im zugeklappten Teil (Höhe 0) seine volle Höhe misst. Im normalen
+  // Fluss misst iOS dort 0 (der Browser nicht), dann ließe sich das Fenster nie aufklappen.
+  content: { position: 'absolute', top: 0, left: 0, right: 0 },
   handleArea: { height: HANDLE_HEIGHT, alignItems: 'center', paddingTop: 6 },
   handle: { width: 40, height: 5, borderRadius: 3 },
 });

@@ -210,6 +210,14 @@ Code: `src/app/gipfelkarte.tsx`, `src/lib/peakMap.ts`.
 - **Liste:** höchstens 60 Gipfel. Distanz ist Luftlinie vom Standort, ohne Standort von der Kartenmitte.
 - **Tour dorthin:** Planen öffnet sich mit dem Gipfel als Ziel (`ziel=lon,lat`). Ohne Standort oder mit „Anderer Start“ fragt das Fenster zuerst nach dem Start.
 
+## Gipfel beim Aufzeichnen
+
+Code: `findPeaks` in `src/lib/peaks.ts`, `onLocations` in `src/lib/recordingExtras.ts`, `src/components/PeakLayer.tsx`.
+
+- **Gleiche Erkennung** wie bei der gespeicherten Tour (näher als 50 m, nur Punkte mit Genauigkeit bis 35 m), offline aus der eingebauten Liste.
+- **Mitteilung** kommt aus dem Standort-Task, also auch bei gesperrtem iPhone, je Gipfel und Aufzeichnung nur einmal. Abschaltbar unter „Gipfel melden“; Karte und Liste zeigen ihn trotzdem.
+- **Nach dem Anpassen an die Wege** kann die Spur weiter vom Gipfel weg liegen. Deshalb zählen beim Speichern auch die Original-Punkte, damit kein gemeldeter Gipfel wieder verschwindet.
+
 ## Tour als Film
 
 Code: `src/film/engine.ts` (Zeichnen und Video), `src/film/filmData.ts` (Inhalt), `src/app/film.tsx` (Seite).

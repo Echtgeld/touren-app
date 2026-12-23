@@ -22,8 +22,9 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • „Pause“ hält die Aufzeichnung an, „Fortsetzen“ macht weiter
 • Das Ø-Tempo erscheint nach etwa 100 m und einer Minute Bewegung, vorher wäre es zu ungenau
 • „Auto-Pause“ erscheint, wenn du stehst. Die Bewegungszeit hält dann von selbst an
-• Unteres Fenster nach oben wischen oder den Griff antippen: Menü mit Tour verwalten, Ziel, Markierung (z. B. Aussicht oder Einkehr) und Weitere Einstellungen
-• Weitere Einstellungen: Sprachansage, Akku-Sparmodus, Hinweis bei Stillstand, Akku-Warnung
+• Unteres Fenster nach oben wischen oder den Griff antippen: Menü mit Tour verwalten, Ziel, Markierung (z. B. Aussicht oder Einkehr), Erreichte Gipfel und Weitere Einstellungen
+• Gipfel stehen auf der Karte. Kommst du näher als 50 m heran, meldet die App ihn und er steht mit Uhrzeit unter „Erreichte Gipfel“, auch ohne Netz. Genau diese Gipfel stehen später in der Tour
+• Weitere Einstellungen: Sprachansage, Akku-Sparmodus, Gipfel melden, Hinweis bei Stillstand, Akku-Warnung
 • Nach dem Beenden passt die App die Spur an die Wege an und ermittelt die Höhen. Dafür braucht sie Internet. Ohne Netz bleibt die Tour, wie sie aufgezeichnet wurde
 
 *Zu einem Ziel führen lassen*

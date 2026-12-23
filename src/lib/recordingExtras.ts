@@ -1,5 +1,5 @@
 // Zusatzfunktionen während der Aufzeichnung, die auch bei gesperrtem iPhone laufen:
-// Sprachansage alle x km, Hinweis bei langem Stillstand, Warnung bei niedrigem Akku.
+// Sprachansage alle x km, Meldung am Gipfel, Hinweis bei langem Stillstand, Warnung bei niedrigem Akku.
 // Alles hier muss sehr sparsam rechnen, sonst beendet iOS die App im Hintergrund.
 import * as Battery from 'expo-battery';
 import * as Notifications from 'expo-notifications';
@@ -8,6 +8,9 @@ import * as Speech from 'expo-speech';
 import { getSetting, setSetting } from './db';
 import { haversine } from './geo';
 import { navOnLocation, resetNav } from './guideNav';
+import { findPeaks } from './peaks';
+
+type Loc = { lat: number; lon: number; acc: number | null; t: number };
 
 type Extra = {
   lat: number | null;
@@ -18,6 +21,8 @@ type Extra = {
   lastResched: number; // ms
   lastBattery: number; // ms
   warned: number[]; // bereits gewarnte Akkustände
+  last: Loc | null; // letzter GPS-Punkt, für die Strecke bis zum nächsten Paket
+  peaks: number[]; // bereits gemeldete Gipfel
 };
 
 const KEY = 'recExtra';
@@ -32,13 +37,15 @@ export type Settings = {
   powerSave: boolean;
   stillReminder: boolean;
   batteryWarn: boolean;
+  /** Mitteilung, wenn ein Gipfel erreicht ist */
+  peakAlert: boolean;
   /** Nachfahren: Warnung beim Verlassen der Route */
   offRouteWarn: boolean;
   /** Nachfahren: Abbiegehinweise per Sprache */
   turnHints: boolean;
 };
 
-const DEFAULTS: Settings = { autoPause: true, announceKm: 0, powerSave: false, stillReminder: true, batteryWarn: true, offRouteWarn: true, turnHints: false };
+const DEFAULTS: Settings = { autoPause: true, announceKm: 0, powerSave: false, stillReminder: true, batteryWarn: true, peakAlert: true, offRouteWarn: true, turnHints: false };
 
 export function getRecSettings(): Settings {
   try {
@@ -69,7 +76,7 @@ function save(e: Extra) {
 
 export async function prepareExtras() {
   const s = getRecSettings();
-  if (s.stillReminder || s.batteryWarn || s.offRouteWarn) {
+  if (s.stillReminder || s.batteryWarn || s.peakAlert || s.offRouteWarn) {
     try {
       await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } });
     } catch {
@@ -92,6 +99,8 @@ export function startExtras(resume = false) {
     lastResched: 0,
     lastBattery: 0,
     warned: old?.warned ?? [],
+    last: null,
+    peaks: old?.peaks ?? [],
   });
 }
 
@@ -105,7 +114,7 @@ export async function stopExtras(keep = false) {
 }
 
 /** Wird mit jedem Paket neuer GPS-Punkte aufgerufen (auch im Hintergrund). */
-export async function onLocations(locs: { lat: number; lon: number; acc: number | null; t: number }[], startedAt: number) {
+export async function onLocations(locs: Loc[], startedAt: number) {
   const e = load();
   if (!e) return;
   const s = getRecSettings();
@@ -132,6 +141,24 @@ export async function onLocations(locs: { lat: number; lon: number; acc: number 
       // Nachfahren ist eine Zugabe
     }
   }
+
+  // Gipfel: dieselbe Erkennung wie bei der gespeicherten Tour, hier nur auf den neuen Punkten
+  if (s.peakAlert && locs.length) {
+    try {
+      const pts = (e.last ? [e.last, ...locs] : locs).map((l) => ({ ...l, ele: null, speed: null, seg: 0 }));
+      for (const p of findPeaks(pts)) {
+        if (e.peaks?.includes(p.id)) continue;
+        e.peaks = [...(e.peaks ?? []), p.id];
+        await Notifications.scheduleNotificationAsync({
+          content: { title: `Gipfel erreicht: ${p.name}`, body: p.ele != null ? `${Math.round(p.ele).toLocaleString('de-DE')} m, ist in deiner Tour vermerkt.` : 'Ist in deiner Tour vermerkt.', sound: true },
+          trigger: null,
+        });
+      }
+    } catch {
+      // keine Erlaubnis für Mitteilungen
+    }
+  }
+  if (locs.length) e.last = locs[locs.length - 1];
 
   // Sprachansage
   if (s.announceKm > 0) {

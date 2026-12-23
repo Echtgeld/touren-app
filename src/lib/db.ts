@@ -2,7 +2,7 @@ import * as SQLite from 'expo-sqlite';
 
 import { computeStats, simplifyLine, type SpeedKind, type TourStats, type TrackPoint } from './geo';
 import { geoidHeight } from './geoid';
-import { findPeaks, type PeakVisit } from './peaks';
+import { findPeaks, mergePeaks, type PeakVisit } from './peaks';
 import { type RestoreResult, restoreFrom } from './restoreDb';
 import { brouterProfile } from './routing';
 import { applyDelta, getStand, setupSync, type Stand, touchTour, writeDelta } from './syncDb';
@@ -598,6 +598,8 @@ function savePeaks(tourId: number, points: TrackPoint[]) {
   let found: PeakVisit[] = [];
   try {
     found = findPeaks(points);
+    // Beim Aufzeichnen gemeldete Gipfel bleiben, auch wenn die an die Wege angepasste Spur etwas weiter weg liegt
+    if (hasMatchedPoints(tourId)) found = mergePeaks(found, findPeaks(getRawPoints(tourId)));
   } catch {
     // Gipfel sind ein Extra, die Tour soll trotzdem gespeichert werden
   }
