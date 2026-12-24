@@ -28,11 +28,13 @@ import { dateLong, duration, km, kmh, meters, time, kmExact } from '@/lib/format
 import { bounds, buildProfile, gradeColors, toLineString } from '@/lib/geo';
 import { planFromTour, shareTourGpx } from '@/lib/importExport';
 import { iconFor } from '@/lib/sports';
+import { IS_WEB, usePcLayout } from '@/lib/platform';
 import { radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
 
 export default function TourDetail() {
+  const pc = usePcLayout();
   const appActive = useAppActive();
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -174,6 +176,41 @@ export default function TourDetail() {
     setVersion((v) => v + 1);
   }
 
+  const mapBox = (
+    <View style={[pc ? { flex: 1 } : styles.mapBox, { backgroundColor: c.surface2 }]}>
+      {appActive && (
+      <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 186, right: 15 }} scaleBar scaleBarPosition={{ top: (186) + 52, right: 15 }}>
+        {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
+        <RouteLayer shape={shape} />
+        {peaks.map((p) => (
+          <MapMarker key={`g${p.id}`} id={`g${p.id}`} lngLat={[p.lon, p.lat]} onPress={() => Alert.alert(p.name, [p.ele != null ? meters(p.ele) : null, time(p.t)].filter(Boolean).join(' · '))}>
+            <View style={styles.peakPin}>
+              <Mountain size={16} color="#fff" />
+            </View>
+          </MapMarker>
+        ))}
+        <MarkerLayer markers={markers} onPress={(m) => Alert.alert(`${markerEmoji(m.kind)} ${markerLabel(m.kind)}`, time(m.t))} />
+        {photos.filter((p) => p.lat != null).map((p) => (
+          <MapMarker key={p.id} id={`p${p.id}`} lngLat={[p.lon!, p.lat!]} onPress={() => setPhoto(p.uri)}>
+            <Image source={{ uri: p.uri }} style={styles.photoPin} />
+          </MapMarker>
+        ))}
+        {showMe && <UserLocation />}
+      </Map>
+      )}
+      <MapTypeButton scope="tour" style={{ position: 'absolute', top: 12, right: 12 }} />
+      <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={{ position: 'absolute', top: 124, right: 12 }} />
+      {bbox && (
+        <MapRoundButton
+          icon={Expand}
+          label="Ganze Tour zeigen"
+          style={{ position: 'absolute', top: 68, right: 12 }}
+          onPress={() => cameraRef.current?.fitBounds(bbox, { padding: { top: 40, bottom: 40, left: 40, right: 70 }, duration: 500 })}
+        />
+      )}
+    </View>
+  );
+
   return (
     <>
       <Stack.Screen
@@ -187,39 +224,11 @@ export default function TourDetail() {
           ),
         }}
       />
-      <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 40 }}>
-        <View style={[styles.mapBox, { backgroundColor: c.surface2 }]}>
-          {appActive && (
-          <Map ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: 186, right: 15 }} scaleBar scaleBarPosition={{ top: (186) + 52, right: 15 }}>
-            {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />}
-            <RouteLayer shape={shape} />
-            {peaks.map((p) => (
-              <MapMarker key={`g${p.id}`} id={`g${p.id}`} lngLat={[p.lon, p.lat]} onPress={() => Alert.alert(p.name, [p.ele != null ? meters(p.ele) : null, time(p.t)].filter(Boolean).join(' · '))}>
-                <View style={styles.peakPin}>
-                  <Mountain size={16} color="#fff" />
-                </View>
-              </MapMarker>
-            ))}
-            <MarkerLayer markers={markers} onPress={(m) => Alert.alert(`${markerEmoji(m.kind)} ${markerLabel(m.kind)}`, time(m.t))} />
-            {photos.filter((p) => p.lat != null).map((p) => (
-              <MapMarker key={p.id} id={`p${p.id}`} lngLat={[p.lon!, p.lat!]} onPress={() => setPhoto(p.uri)}>
-                <Image source={{ uri: p.uri }} style={styles.photoPin} />
-              </MapMarker>
-            ))}
-            {showMe && <UserLocation />}
-          </Map>
-          )}
-          <MapTypeButton scope="tour" style={{ position: 'absolute', top: 12, right: 12 }} />
-          <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={{ position: 'absolute', top: 124, right: 12 }} />
-          {bbox && (
-            <MapRoundButton
-              icon={Expand}
-              label="Ganze Tour zeigen"
-              style={{ position: 'absolute', top: 68, right: 12 }}
-              onPress={() => cameraRef.current?.fitBounds(bbox, { padding: { top: 40, bottom: 40, left: 40, right: 70 }, duration: 500 })}
-            />
-          )}
-        </View>
+      <View style={{ flex: 1, flexDirection: pc ? 'row' : 'column' }}>
+      {/* PC-Ansicht: Karte groß daneben */}
+      {pc && mapBox}
+      <ScrollView style={[{ backgroundColor: c.bg }, pc ? { width: 480, flexGrow: 0 } : { flex: 1 }]} contentContainerStyle={{ paddingBottom: 40 }}>
+        {!pc && mapBox}
 
         <View style={styles.body}>
           <View style={{ gap: 4 }}>
@@ -411,6 +420,7 @@ export default function TourDetail() {
             </Card>
           )}
 
+          {!IS_WEB && (
           <Card style={{ gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Images size={20} color={c.accent} />
@@ -438,6 +448,7 @@ export default function TourDetail() {
               </>
             )}
           </Card>
+          )}
 
           {markers.length > 0 && (
             <Card style={{ gap: 4 }}>
@@ -466,6 +477,7 @@ export default function TourDetail() {
 
         </View>
       </ScrollView>
+      </View>
 
       <Modal visible={edit != null} transparent animationType="slide" onRequestClose={() => setEdit(null)}>
         <Pressable style={styles.backdrop} onPress={() => setEdit(null)} />
@@ -492,6 +504,7 @@ export default function TourDetail() {
               inputAccessoryViewID={KEYBOARD_DONE_ID}
               style={[styles.input, { flex: 1, backgroundColor: c.surface2, color: c.text }]}
             />
+            {!IS_WEB && (
             <Pressable
               accessibilityLabel="Name per Sprache"
               onPress={() => setVoice(true)}
@@ -499,6 +512,7 @@ export default function TourDetail() {
             >
               <Mic size={20} color={c.onAccent} />
             </Pressable>
+            )}
           </View>
           <NameDialog
             visible={voice}
@@ -582,7 +596,7 @@ export default function TourDetail() {
         value=""
         options={[
           { id: 'edit', label: 'Bearbeiten', icon: <Pencil size={20} color={c.text} /> },
-          { id: 'follow', label: 'Nachfahren', icon: <Navigation size={20} color={c.text} /> },
+          ...(IS_WEB ? [] : [{ id: 'follow', label: 'Nachfahren', icon: <Navigation size={20} color={c.text} /> }]),
           { id: 'plan', label: 'Als Planung speichern', icon: <Signpost size={20} color={c.text} /> },
           { id: 'gpx', label: 'GPX teilen', icon: <Share2 size={20} color={c.text} /> },
           { id: 'image', label: 'Übersicht als Bild teilen', icon: <ImageIcon size={20} color={c.text} /> },

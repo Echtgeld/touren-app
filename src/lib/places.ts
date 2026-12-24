@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 
+import { IS_WEB } from './platform';
 import { getSetting, setSetting, setTourPlace, toursWithoutPlace } from './db';
 
 /** Ortsnamen über Apples Kartendienst ermitteln (sendet nur den Startpunkt). Abschaltbar im Profil. */
@@ -8,6 +9,7 @@ export const setPlaceNamesEnabled = (on: boolean) => setSetting('placeNames', on
 
 export async function lookupPlace(lat: number, lon: number): Promise<string | null> {
   try {
+    if (IS_WEB) return await photonPlace(lat, lon);
     const [r] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lon });
     if (!r) return null;
     const ort = r.city ?? r.district ?? r.subregion ?? r.region;
@@ -15,6 +17,13 @@ export async function lookupPlace(lat: number, lon: number): Promise<string | nu
   } catch {
     return null;
   }
+}
+
+/** Im Browser gibt es Apples Dienst nicht, dort antwortet Photon (wie bei der Suche im Planer) */
+async function photonPlace(lat: number, lon: number): Promise<string | null> {
+  const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=de`);
+  const p = (await res.json()).features?.[0]?.properties;
+  return [p?.city ?? p?.town ?? p?.village ?? p?.name ?? p?.county, p?.country].filter(Boolean).join(', ') || null;
 }
 
 let running = false;

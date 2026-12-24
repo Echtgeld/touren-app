@@ -19,7 +19,8 @@
         "UIBackgroundModes": [
           "location",
           "audio"
-        ]
+        ],
+        "NSLocalNetworkUsageDescription": "Summit gleicht deine Touren im WLAN mit deinem PC ab, wenn du „Mit PC abgleichen“ öffnest."
       }
     },
     "android": {
@@ -70,6 +71,11 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
     }
   }
 }

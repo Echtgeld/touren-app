@@ -7,6 +7,7 @@ import { getSport, listPeakVisits } from '@/lib/db';
 import { dateLong, meters } from '@/lib/format';
 import { summarizePeaks } from '@/lib/peakStats';
 import { useColors } from '@/theme/colors';
+import { PAGE } from '@/lib/platform';
 
 /** Alle gesammelten Gipfel, nach Höhe sortiert (wie „Gesammelte Gipfel“ bei Komoot) */
 export default function CollectedPeaks() {
@@ -26,7 +27,7 @@ export default function CollectedPeaks() {
       <Stack.Screen options={{ headerShown: true, title: 'Gesammelte Gipfel' }} />
       <FlatList
         style={{ backgroundColor: c.bg }}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}
+        contentContainerStyle={[{ paddingHorizontal: 16, paddingBottom: 40 }, PAGE]}
         data={list}
         keyExtractor={(x) => String(x.id)}
         ListHeaderComponent={

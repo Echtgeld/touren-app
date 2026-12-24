@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { applySpeech, getVoiceWords } from '@/lib/voice';
+import { IS_WEB } from '@/lib/platform';
 import { radius, useColors } from '@/theme/colors';
 
 /**
@@ -45,6 +46,7 @@ export function NameDialog({
   }, [visible]);
 
   function stop() {
+    if (IS_WEB) return; // am PC keine Spracheingabe
     wantListen.current = false;
     setListening(false);
     setInterim('');
@@ -128,6 +130,7 @@ export function NameDialog({
               onSubmitEditing={() => onDone(text.trim())}
               style={{ flex: 1, fontSize: 17, color: c.text, paddingVertical: 10 }}
             />
+            {!IS_WEB && (
             <Pressable
               onPress={toggleMic}
               accessibilityLabel={listening ? 'Spracheingabe beenden' : 'Spracheingabe'}
@@ -135,11 +138,14 @@ export function NameDialog({
             >
               {listening ? <MicOff size={20} color="#fff" /> : <Mic size={20} color={c.onAccent} />}
             </Pressable>
+            )}
           </View>
+          {!IS_WEB && (
           <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
             {listening ? 'Ich höre zu … ' : 'Mikrofon antippen und sprechen. '}
             Befehle: „{words.fertig}“, „{words.loeschen}“, „{words.zurueck}“, „{words.abbrechen}“, „{words.heute}“
           </Text>
+          )}
           {hint && <Text style={{ fontSize: 13, color: c.danger }}>{hint}</Text>}
           <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end' }}>
             <Pressable onPress={onCancel} style={styles.btn}>

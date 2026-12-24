@@ -7,6 +7,11 @@ Alle Daten bleiben auf dem Gerät, es gibt kein Konto und keinen Server.
 - **Technik:** Expo SDK 55 / React Native, MapLibre, expo-location, expo-sqlite
 - **Installation:** Die App wird bei jeder Änderung automatisch auf GitHub gebaut (Tab *Actions*). Die fertige `Touren.ipa` wird mit Sideloadly aufs iPhone gespielt, siehe [docs/installation.md](docs/installation.md).
 
+## Am PC
+
+`npm ci && npm run web:datei` baut die App als eine einzige Datei: `dist/Summit-PC.html`. Doppelklick genügt, ein Server ist nicht nötig.
+`npm run web` startet sie zum Entwickeln. Aufbau und Abgleich: [docs/pc-seite.md](docs/pc-seite.md).
+
 ## Fahrplan
 
 1. Grundlage: App-Gerüst, Design, automatischer Bau ✔

@@ -7,6 +7,7 @@ import { Avatar, AVATARS } from '@/components/Avatar';
 import { ToursOverview } from '@/components/ToursOverview';
 import { daysSinceBackup } from '@/lib/backup';
 import { getSetting, listTours, type Tour } from '@/lib/db';
+import { IS_WEB } from '@/lib/platform';
 import { radius, useColors } from '@/theme/colors';
 
 export default function ProfileScreen() {
@@ -30,7 +31,8 @@ export default function ProfileScreen() {
     return Number.isFinite(first) ? new Date(first).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) : null;
   }, [tours]);
 
-  const needBackup = tours.length >= 3 && (backupDays == null || backupDays > 30);
+  // Am PC liegen die Touren durch den Abgleich ohnehin auch auf dem iPhone
+  const needBackup = !IS_WEB && tours.length >= 3 && (backupDays == null || backupDays > 30);
 
   const header = (
     <View style={{ gap: 16, marginBottom: 8 }}>

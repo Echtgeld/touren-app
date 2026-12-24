@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# PC-Seite: erzeugt mit scripts/web-vendor.mjs
+/public/vendor/

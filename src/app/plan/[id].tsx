@@ -24,6 +24,7 @@ import { MAP_TYPES, useMapType } from '@/theme/map';
 import { OptionSheet } from '@/components/OptionSheet';
 import { NameDialog } from '@/components/NameDialog';
 import { getDefault } from '@/lib/defaults';
+import { IS_WEB, NO_LOCATION, usePcLayout } from '@/lib/platform';
 import { useAppActive } from '@/lib/useAppActive';
 
 const FALLBACK: LngLat = [10.3, 47.55];
@@ -100,6 +101,7 @@ async function currentPosition(): Promise<LngLat | null> {
 
 /** Tour planen: Punkte auf die Karte tippen, die App sucht den Weg dazwischen */
 export default function PlanEditor() {
+  const pc = usePcLayout();
   const appActive = useAppActive();
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -150,7 +152,7 @@ export default function PlanEditor() {
   const [rateOpen, setRateOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   // Höhenprofil und Details: ausgeblendet (spart Platz), Zeit/Distanz/Auf-/Abstieg stehen immer da, Knopf blendet das Diagramm ein
-  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(pc);
   // Höhe des Höhenprofils: zuletzt eingestellte Höhe bleibt, sonst 72
   const chartH = Number(getSetting('planChartH')) || 72;
   const [showMine, setShowMine] = useState(getSetting('planShowMine') === '1');
@@ -172,7 +174,8 @@ export default function PlanEditor() {
   useEffect(() => {
     if (existing) return;
     (async () => {
-      const pos = await currentPosition();
+      // Am PC nicht auf die Standortfrage des Browsers warten
+      const pos = await (IS_WEB ? Promise.race([currentPosition(), new Promise<null>((r) => setTimeout(() => r(null), 2500))]) : currentPosition());
       if (pos) return setCenter(pos);
       const t = listTours()[0];
       const first = t?.line ? (JSON.parse(t.line)[0] as LngLat) : null;
@@ -285,7 +288,7 @@ export default function PlanEditor() {
   /** Aktuellen Standort als Start (A) setzen; vorhandene Punkte bleiben dahinter */
   async function startHere() {
     const pos = await currentPosition();
-    if (!pos) return Alert.alert('Standort nicht verfügbar', 'Erlaube Summit den Standort in den iPhone-Einstellungen.');
+    if (!pos) return Alert.alert('Standort nicht verfügbar', NO_LOCATION);
     change((list) => [pos, ...list]);
     if (points.length === 0) cameraRef.current?.flyTo({ center: pos, zoom: Math.max(view?.zoom ?? 14, 14), duration: 600 });
   }
@@ -293,7 +296,7 @@ export default function PlanEditor() {
   async function locate() {
     const pos = await currentPosition();
     if (pos) cameraRef.current?.flyTo({ center: pos, zoom: Math.max(view?.zoom ?? 13, 13), duration: 600 });
-    else Alert.alert('Standort nicht verfügbar', 'Erlaube Summit den Standort in den iPhone-Einstellungen.');
+    else Alert.alert('Standort nicht verfügbar', NO_LOCATION);
   }
 
   // Route neu berechnen, sobald sich Punkte, Sportart oder „Wegen folgen“ ändern
@@ -782,6 +785,7 @@ export default function PlanEditor() {
           ),
         }}
       />
+      <View style={{ flex: 1, flexDirection: pc ? 'row' : 'column' }}>
       <View style={{ flex: 1 }}>
         {(existing || center) && appActive ? (
         <Map
@@ -790,7 +794,7 @@ export default function PlanEditor() {
           logo={false}
           compass
           compassHiddenFacingNorth={false}
-          compassPosition={{ top: route ? 298 : bbox ? 242 : 186, right: 15 }} scaleBar scaleBarPosition={{ top: (route ? 298 : bbox ? 242 : 186) + 52, right: 15 }}
+          compassPosition={{ top: route && !IS_WEB ? 298 : bbox ? 242 : 186, right: 15 }} scaleBar scaleBarPosition={{ top: (route && !IS_WEB ? 298 : bbox ? 242 : 186) + 52, right: 15 }}
           onRegionDidChange={(e) => {
             const v = e.nativeEvent;
             setView({ center: v.center as LngLat, zoom: v.zoom, bounds: v.bounds as [number, number, number, number] });
@@ -905,7 +909,7 @@ export default function PlanEditor() {
             onPress={() => cameraRef.current?.fitBounds(bbox, { padding: FIT, duration: 500 })}
           />
         )}
-        {route && (
+        {route && !IS_WEB && (
           <MapRoundButton icon={CloudDownload} label="Karte offline speichern" style={{ position: 'absolute', top: 180, right: 12 }} onPress={saveOffline} />
         )}
         {/* Sportart als Knopf auf der Karte (spart die Zeile unten) */}
@@ -914,9 +918,9 @@ export default function PlanEditor() {
           value={sport}
           onChange={(s) => { setSport(s); setDirty(true); }}
           mapButton
-          style={{ position: 'absolute', top: route ? 236 : bbox ? 180 : 124, right: 12 }}
+          style={{ position: 'absolute', top: route && !IS_WEB ? 236 : bbox ? 180 : 124, right: 12 }}
         />
-        <View style={styles.searchWrap}>
+        <View style={[styles.searchWrap, pc && { right: undefined, width: 420 }]}>
           <View style={[styles.searchBox, { backgroundColor: c.surface }, shadow]}>
             <Search size={18} color={c.muted} />
             <TextInput
@@ -956,7 +960,7 @@ export default function PlanEditor() {
                     Keyboard.dismiss();
                     setSearchOpen(false);
                     const me = await currentPosition();
-                    if (!me) return Alert.alert('Standort nicht verfügbar', 'Erlaube Summit den Standort in den iPhone-Einstellungen.');
+                    if (!me) return Alert.alert('Standort nicht verfügbar', NO_LOCATION);
                     cameraRef.current?.flyTo({ center: me, zoom: Math.max(view?.zoom ?? 14, 14), duration: 600 });
                     openPin(me, null, 'Mein Standort');
                   }}
@@ -1033,7 +1037,7 @@ export default function PlanEditor() {
           )}
         </View>
         {pin && (
-          <View style={[styles.pinCard, { backgroundColor: c.surface }, shadow]}>
+          <View style={[styles.pinCard, { backgroundColor: c.surface }, shadow, pc && { right: undefined, width: 420 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 20, fontWeight: '800', color: c.text }} numberOfLines={1}>{pin.title}</Text>
@@ -1092,7 +1096,7 @@ export default function PlanEditor() {
         )}
       </View>
 
-      <View style={[styles.panel, { backgroundColor: c.surface, paddingBottom: insets.bottom + 8 }, shadow]}>
+      <View style={[styles.panel, { backgroundColor: c.surface, paddingBottom: insets.bottom + 8 }, shadow, pc && styles.panelPc]}>
         {error && <Text style={{ fontSize: 12, color: c.danger }}>{error}</Text>}
         {route && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -1146,8 +1150,9 @@ export default function PlanEditor() {
           <Tool icon={Repeat} label="Rundtour" disabled={points.length < 2 || loop} onPress={roundTrip} />
           <Tool icon={ArrowLeftRight} label="Umkehren" disabled={points.length < 2} onPress={reverse} />
           <Tool icon={Save} label={dirty || !planId ? 'Speichern' : 'Gespeichert'} disabled={!route} onPress={() => save(fromRecording ? backToRecording : undefined)} />
-          <Tool icon={Navigation} label="Nachfahren" disabled={!route} onPress={follow_} accent />
+          {!IS_WEB && <Tool icon={Navigation} label="Nachfahren" disabled={!route} onPress={follow_} accent />}
         </View>
+      </View>
       </View>
 
       <OptionSheet
@@ -1162,7 +1167,7 @@ export default function PlanEditor() {
           ...(points.length > 1 && route?.routed ? [{ id: 'allStraight', label: 'Ganze Route als gerade Linien', icon: <RouteIcon size={20} color={c.text} /> }] : []),
           { id: 'list', label: 'Wegpunkte als Liste', icon: <List size={20} color={c.text} /> },
           { id: 'mine', label: showMine ? 'Meine Touren ausblenden' : 'Meine Touren einblenden', icon: showMine ? <EyeOff size={20} color={c.text} /> : <Eye size={20} color={c.text} /> },
-          ...(route ? [{ id: 'offline', label: 'Karte offline speichern', icon: <CloudDownload size={20} color={c.text} /> }] : []),
+          ...(route && !IS_WEB ? [{ id: 'offline', label: 'Karte offline speichern', icon: <CloudDownload size={20} color={c.text} /> }] : []),
           ...(planId && route ? [{ id: 'copy', label: 'Als neue Planung speichern', icon: <Copy size={20} color={c.text} /> }] : []),
           ...(route ? [{ id: 'gpx', label: 'GPX teilen', icon: <Share2 size={20} color={c.text} /> }] : []),
           ...(planId ? [{ id: 'delete', label: 'Löschen', icon: <Trash size={20} color={c.danger} /> }] : []),
@@ -1311,5 +1316,6 @@ const styles = StyleSheet.create({
   targetLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 200, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, marginBottom: 2 },
   hint: { fontSize: 14, fontWeight: '600', paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.m, overflow: 'hidden' },
   busy: { position: 'absolute', bottom: 16, alignSelf: 'center', padding: 10, borderRadius: 20 },
+  panelPc: { width: 420, padding: 16, gap: 14, borderTopRightRadius: 0, borderTopLeftRadius: 0 },
   panel: { padding: 10, gap: 8, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l },
 });

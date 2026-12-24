@@ -91,7 +91,7 @@ function request(key: string, v: ThumbView, style: string | object, cb: (uri: st
         output: 'file',
         logo: false,
       });
-      const src = new File(tmp.startsWith('file:') ? tmp : `file://${tmp}`);
+      const src = new File(/^(file|blob):/.test(tmp) ? tmp : `file://${tmp}`);
       if (file.exists) file.delete();
       src.move(file);
       memo.set(key, file.uri);

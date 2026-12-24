@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Summit</title>
+    <link rel="stylesheet" href="/vendor/maplibre-gl.css" />
+    <style>
+      html, body { height: 100%; margin: 0; }
+      html { overflow: hidden; background: #dfe3e6; }
+      /* clip statt hidden: sonst kann der Browser die ganze Seite verschieben */
+      body { overflow: hidden; overflow: clip; font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      #root { display: flex; height: 100%; flex: 1; overflow: hidden; overflow: clip; }
+      #start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #6f7479; }
+
+      /* Handy-Ansicht: body ist der Rahmen. transform sorgt dafür, dass auch Fenster (position: fixed) darin bleiben. */
+      html.rahmen body {
+        position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        width: 390px; height: min(844px, calc(100vh - 32px)); border-radius: 36px; box-shadow: 0 0 0 9px #1b1d1f, 0 18px 50px rgba(0, 0, 0, .35);
+      }
+
+      /* PC-Ansicht: Fenster, die am Handy von unten kommen, stehen in der Mitte */
+      html.pc [aria-modal] > div > :first-child:not(:only-child) { position: absolute !important; inset: 0; }
+      html.pc [aria-modal] > div > :nth-child(2) {
+        position: absolute !important; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        width: min(560px, calc(100% - 40px)); max-height: calc(100% - 40px) !important; overflow: auto; border-radius: 22px !important;
+      }
+      html.pc [aria-modal] > div > :only-child > * { width: 100%; max-width: 480px; align-self: center; }
+
+      .maplibregl-map { font: inherit; }
+      .maplibregl-marker { cursor: pointer; }
+      .summit-kreis { width: 18px; height: 18px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .4); box-sizing: border-box; }
+      input, textarea { outline: none; }
+      :focus-visible:not(input):not(textarea) { outline: 2px solid #3f8f4b; outline-offset: 2px; }
+
+      .hinweis { position: fixed; inset: 0; z-index: 10000; background: rgba(0, 0, 0, .4); display: flex; align-items: center; justify-content: center; padding: 24px; }
+      .hinweis > div { width: 100%; max-width: 400px; max-height: 90%; overflow: auto; background: var(--flaeche); color: var(--text); border-radius: 20px; padding: 20px; box-sizing: border-box; }
+      .hinweis h2 { font-size: 18px; margin: 0 0 8px; overflow-wrap: anywhere; }
+      .hinweis p { font-size: 15px; line-height: 1.4; margin: 0 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .hinweis input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px 12px; margin-bottom: 14px; border-radius: 12px; border: 1px solid var(--linie); background: var(--flaeche2); color: var(--text); }
+      .hinweis button { display: block; width: 100%; font: inherit; font-size: 16px; font-weight: 600; padding: 12px; margin-top: 8px; border: 0; border-radius: 12px; background: var(--flaeche2); color: var(--text); cursor: pointer; }
+      .hinweis button.rot { color: var(--rot); }
+      .hinweis button.haupt { background: var(--akzent); color: #fff; }
+    </style>
+    <script>
+      /*
+       * Als einzelne Datei geöffnet (file://) darf die Seite ihre Adresse nicht ändern.
+       * Dann merkt sie sich die aktuelle Adresse selbst, damit „Zurück“ und die Unterseiten funktionieren.
+       */
+      (function () {
+        if (location.protocol !== 'file:') { window.summitLocation = location; return; }
+        var url = new URL('http://summit.local/');
+        var set = function (u) { if (u != null) url = new URL(u, url.href); };
+        ['pushState', 'replaceState'].forEach(function (name) {
+          var orig = history[name].bind(history);
+          history[name] = function (state, title, u) { set(u); orig(Object.assign({}, state, { summitUrl: url.href }), title); };
+        });
+        window.addEventListener('popstate', function (e) { if (e.state && e.state.summitUrl) set(e.state.summitUrl); });
+        window.summitLocation = { reload: function () { location.reload(); } };
+        ['href', 'origin', 'pathname', 'search', 'hash', 'host', 'hostname', 'protocol'].forEach(function (k) {
+          Object.defineProperty(window.summitLocation, k, { get: function () { return url[k]; } });
+        });
+      })();
+    </script>
+    <script src="/vendor/maplibre-gl.js"></script>
+    <script src="/vendor/sql-wasm.js"></script>
+    <script src="/vendor/sql-wasm-data.js"></script>
+  </head>
+  <body>
+    <noscript>Summit braucht JavaScript.</noscript>
+    <div id="start">Summit wird geladen …</div>
+    <div id="root"></div>
+  </body>
+</html>

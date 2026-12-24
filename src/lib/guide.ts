@@ -91,6 +91,14 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 3. GPX-Dateien ins rechte Feld ziehen
 4. In der App: Touren → Import → „vom PC übernehmen“
 
+*Summit am PC*
+1. Datei „Summit-PC.html“ am PC doppelt anklicken, sie öffnet sich im Browser (Chrome oder Edge)
+2. PC und iPhone ins selbe WLAN, am iPhone Einstellungen → „Mit PC abgleichen“ öffnen
+3. Am PC „Mit Handy abgleichen“, Adresse und Code vom iPhone eingeben
+• Danach sind Touren, Planungen, Sammlungen und Sportarten auf beiden Geräten gleich. Bei doppelten Änderungen gilt die neuere
+• Unten links zwischen PC-Ansicht und Handy-Ansicht wechseln
+• Nur am iPhone: Aufzeichnen, Nachfahren, Offline-Karten, Fotos
+
 *Einstellungen*
 • Profil: Name und Profilbild (Symbol oder eigenes Foto)
 • Sammlungen umbenennen oder löschen
@@ -105,7 +113,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 Mit der kostenlosen Apple-ID läuft die App 7 Tage. Dann mit Sideloadly neu aufspielen, deine Touren bleiben erhalten.
 
 *Gut zu wissen*
-Alles bleibt auf dem iPhone, es gibt kein Konto und keinen Server. Ab und zu eine Sicherung machen, die App erinnert nach 30 Tagen daran.`;
+Alles bleibt auf deinen Geräten, es gibt kein Konto und keinen Server. Ab und zu eine Sicherung machen, die App erinnert nach 30 Tagen daran.`;
 
 export type Service = { name: string; what: string; data: string };
 
@@ -114,6 +122,7 @@ export const SERVICES: Service[] = [
   { name: 'GitHub', what: 'Speichert den Programmcode und baut daraus die iPhone-App (kostenlos).', data: 'Keine Touren, nur der Code.' },
   { name: 'Sideloadly (PC)', what: 'Spielt die App per Kabel auf das iPhone.', data: 'Deine Apple-ID wird nur zum Signieren an Apple geschickt.' },
   { name: 'Apple-ID (kostenlos)', what: 'Signiert die App, damit das iPhone sie startet. Gilt 7 Tage.', data: 'Keine Touren.' },
+  { name: 'Summit am PC', what: 'Dieselben Touren im Browser ansehen, bearbeiten und planen.', data: 'Bleibt im Browser. Der Abgleich läuft direkt zwischen PC und iPhone im WLAN.' },
   { name: 'iTunes (PC)', what: 'Dateifreigabe: GPX-Dateien vom PC in die App ziehen.', data: 'Bleibt zwischen PC und iPhone.' },
   { name: 'OpenFreeMap / OpenStreetMap', what: 'Karten Standard, Hell, Bunt und Dunkel. Die Gipfel-Liste stammt ebenfalls aus OpenStreetMap und liegt in der App.', data: 'Lädt nur Kartenkacheln, keine Touren.' },
   { name: 'OpenTopoMap', what: 'Topografische Karte mit Höhenlinien.', data: 'Lädt nur Kartenkacheln.' },

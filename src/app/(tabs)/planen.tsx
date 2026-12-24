@@ -12,6 +12,7 @@ import { Button } from '@/components/ui';
 import { getLastSport, getSetting, listPlans, listSports, type Plan, type Sport, setSetting } from '@/lib/db';
 import { duration, km, meters } from '@/lib/format';
 import { importGpxAsPlans } from '@/lib/importExport';
+import { IS_WEB, PAGE } from '@/lib/platform';
 import { iconFor } from '@/lib/sports';
 import { radius, useColors } from '@/theme/colors';
 
@@ -64,7 +65,7 @@ export default function PlansScreen() {
   return (
     <FlatList
       style={{ backgroundColor: c.bg }}
-      contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: barSpace + 24 }}
+      contentContainerStyle={[{ padding: 16, gap: 12, paddingBottom: barSpace + 24 }, PAGE]}
       data={sorted}
       keyExtractor={(p) => String(p.id)}
       ListHeaderComponent={
@@ -95,7 +96,7 @@ export default function PlansScreen() {
           />
         </View>
       }
-      ListEmptyComponent={<EmptyState icon={Signpost} title="Noch keine Planungen" text="Plane deine nächste Tour und lass sie dir beim Aufzeichnen als Linie anzeigen." />}
+      ListEmptyComponent={<EmptyState icon={Signpost} title="Noch keine Planungen" text={IS_WEB ? 'Plane hier deine nächste Tour. Nach dem Abgleich kannst du sie am iPhone nachfahren.' : 'Plane deine nächste Tour und lass sie dir beim Aufzeichnen als Linie anzeigen.'} />}
       renderItem={({ item }) => {
         const sp = sports.find((s) => s.id === item.sport);
         const Icon = iconFor(sp?.icon);
