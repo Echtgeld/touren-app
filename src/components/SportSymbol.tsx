@@ -12,6 +12,10 @@ export function SportSymbol({ icon, size = 22, color }: { icon: string | undefin
   return <Icon size={size} color={color ?? c.text} strokeWidth={2.2} />;
 }
 
-/** Sportarten als Zeilen für ein Auswahlfenster */
-export const sportOptions = (sports: Sport[]): Option[] => sports.map((s) => ({ id: s.id, label: s.name, icon: <SportSymbol icon={s.icon} /> }));
+/** Sportarten als Zeilen für ein Auswahlfenster. `picked`: danach wird gerade gefiltert, diese Zeilen sind farbig. */
+export const sportOptions = (sports: Sport[], picked?: { ids: string[]; color: string }): Option[] =>
+  sports.map((s) => {
+    const color = picked?.ids.includes(s.id) ? picked.color : undefined;
+    return { id: s.id, label: s.name, color, icon: <SportSymbol icon={s.icon} color={color} /> };
+  });
 export const ALL_SPORTS: Option = { id: 'alle', label: 'Alle Sportarten', icon: <SportSymbol icon="alle" /> };

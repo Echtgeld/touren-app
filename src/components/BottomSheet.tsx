@@ -50,15 +50,15 @@ export function BottomSheet({ visible, title, onClose, children, footer, extra }
 }
 
 /** Zeile in einem Auswahlfenster: Symbol, Text und rechts ein Haken oder ein eigenes Element */
-export function SheetRow({ icon, label, selected, right, onPress }: {
-  icon?: ReactNode; label: string; selected?: boolean; right?: ReactNode; onPress?: () => void;
+export function SheetRow({ icon, label, color, selected, right, onPress }: {
+  icon?: ReactNode; label: string; /** Farbe von Text und Haken */ color?: string; selected?: boolean; right?: ReactNode; onPress?: () => void;
 }) {
   const c = useColors();
   return (
     <Pressable style={[styles.row, { borderBottomColor: c.line }]} onPress={onPress} disabled={!onPress}>
       {icon}
-      <Text style={{ flex: 1, fontSize: 17, color: c.text, fontWeight: selected ? '700' : '400' }}>{label}</Text>
-      {right ?? (selected && <Check size={22} color={c.accent} />)}
+      <Text style={{ flex: 1, fontSize: 17, color: color ?? c.text, fontWeight: selected ? '700' : '400' }}>{label}</Text>
+      {right ?? (selected && <Check size={22} color={color ?? c.accent} />)}
     </Pressable>
   );
 }

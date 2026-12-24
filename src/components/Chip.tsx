@@ -8,7 +8,7 @@ import { radius, useColors } from '@/theme/colors';
 export function Chip({ label, active, icon, wide, fit, small, plain, onPress }: { label: string; active?: boolean; /** nur so breit wie der Text, außerhalb von `ChipRow` */ fit?: boolean; /** so hoch wie `RoundButton`, z. B. im Fenster unter der Karte */ small?: boolean; /** ohne Pfeil: schaltet direkt um, statt ein Fenster zu öffnen */ plain?: boolean; /** etwas breiter, damit „Alle Sportarten“ ganz zu lesen ist */ wide?: boolean; icon?: ReactNode; onPress: () => void }) {
   const c = useColors();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[styles.chip, wide && { flex: 1.5 }, fit && styles.fit, small && styles.small, { backgroundColor: active ? c.accentSoft : c.surface2 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[styles.chip, fit ? styles.fit : { flex: wide ? 1.5 : 1 }, small && styles.small, { backgroundColor: active ? c.accentSoft : c.surface2 }]}>
       {icon}
       <Text style={{ flexShrink: 1, fontSize: small ? 13 : 14, fontWeight: '600', color: active ? c.accentText : c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
         {label}
@@ -37,7 +37,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 6 },
   // gleicher Innenabstand wie ein Knopf, sonst werden die Knöpfe daneben breiter
   gap: { flex: 1, paddingHorizontal: 6 },
+  // ohne `flex`: Damit rechnet das iPhone die Textbreite trotz `flexBasis: 'auto'` als 0, und der Text verschwindet
   fit: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', paddingHorizontal: 14 },
   small: { paddingVertical: 0, height: 32, paddingHorizontal: 12 },
-  chip: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 9, paddingHorizontal: 6, borderRadius: radius.pill },
+  chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 9, paddingHorizontal: 6, borderRadius: radius.pill },
 });
