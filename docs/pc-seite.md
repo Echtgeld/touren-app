@@ -22,11 +22,13 @@ Alle Karten laufen über `src/components/AppMap.tsx` (Kompass und eigener Maßst
 
 ## Nur am iPhone
 
-Aufzeichnen, Nachfahren, Offline-Karten, Fotos, Spracheingabe. „Teilen“ lädt am PC eine Datei herunter.
+Aufzeichnen, Nachfahren, Offline-Karten, Fotos, Spracheingabe. „Teilen“ öffnet am PC für Bilder und Filme den Teilen-Dialog von Windows (`navigator.share`), sonst wird heruntergeladen. GPX lässt Chromium beim Teilen nicht zu (feste Liste in `share_service_impl.cc`), deshalb wird es gespeichert. Für „Als Film teilen“ wählt man die Fotos am PC selbst aus.
 
 ## Abgleich über WLAN
 
 - Das iPhone öffnet auf der Seite „Mit PC abgleichen“ einen kleinen Server (Port 8765, `src/lib/syncServer.ts`). Er läuft nur, solange die Seite offen ist, und nicht während einer Aufzeichnung.
 - Der PC meldet sich mit einem sechsstelligen Code an. Nach 10 falschen Versuchen gibt es einen neuen Code. Die Übertragung im WLAN ist nicht verschlüsselt.
+- Zum Prüfen der Verbindung am PC `http://<Adresse vom iPhone>:8765/` öffnen, dann muss „Summit am iPhone ist erreichbar“ erscheinen.
+- Am iPhone läuft der Code in Hermes. Dort liefert `Buffer.subarray` keinen Buffer, für Text immer `slice` nehmen (Ursache des ersten Fehlers beim Abgleich, bis 00.00.74).
 - Jede Tour, Planung, Sammlung und Sportart hat eine feste Kennung (`uid`) und eine Änderungszeit (`changed_at`), Gelöschtes steht in `deleted`. Übertragen wird nur, was sich geändert hat (`src/lib/syncDb.ts`).
 - Bei doppelten Änderungen gewinnt die neuere. Dafür müssen die Uhren beider Geräte stimmen.

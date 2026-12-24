@@ -13,6 +13,29 @@ const MESSAGES: Record<number, string> = {
   429: 'Zu viele falsche Codes. Schließe die Seite „Mit PC abgleichen“ am iPhone und öffne sie neu.',
 };
 
+/** Warum kam keine Verbindung zustande? */
+async function reason(address: string): Promise<string> {
+  try {
+    const p = await navigator.permissions.query({ name: 'local-network-access' as PermissionName });
+    if (p.state === 'denied') return 'Der Browser darf nicht auf Geräte im lokalen Netzwerk zugreifen. Klicke links neben der Adresszeile auf das Symbol und erlaube „Lokales Netzwerk“.';
+  } catch {
+    // Der Browser kennt diese Berechtigung nicht
+  }
+  const start = Date.now();
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    // Einfachste Anfrage: klappt auch, wenn das iPhone die eigentliche Anfrage nicht versteht
+    await fetch(`http://${address}:${SYNC_PORT}/`, { mode: 'no-cors', signal: ctrl.signal });
+    return 'Das iPhone antwortet, versteht die Anfrage aber nicht. Installiere die neueste Version von Summit am iPhone und versuche es noch einmal.';
+  } catch {
+    if (Date.now() - start < 1500) return `Unter ${address} antwortet ein Gerät, aber Summit wartet dort nicht. Öffne am iPhone „Mit PC abgleichen“, lass die Seite offen und vergleiche die Adresse.`;
+    return `Unter ${address} antwortet nichts. Prüfe, ob PC und iPhone im selben WLAN sind (kein Gast-WLAN), ob ein VPN läuft und ob die Adresse stimmt. Am iPhone muss „Mit PC abgleichen“ offen sein.`;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 async function call(address: string, code: string, path: string, body?: Uint8Array | string): Promise<globalThis.Response> {
   const ctrl = new AbortController();
   // Die erste Anfrage soll schnell scheitern, große Übertragungen dürfen dauern
@@ -26,9 +49,8 @@ async function call(address: string, code: string, path: string, body?: Uint8Arr
       signal: ctrl.signal,
     });
   } catch {
-    throw new SyncError(
-      'Das iPhone ist nicht erreichbar. Prüfe, ob beide im selben WLAN sind, ob am iPhone „Mit PC abgleichen“ offen ist und ob die Adresse stimmt. Fragt der Browser nach Geräten im lokalen Netzwerk, wähle „Zulassen“.',
-    );
+    if (path !== '/stand') throw new SyncError('Die Verbindung zum iPhone ist abgebrochen. Lass „Mit PC abgleichen“ am iPhone offen und versuche es noch einmal.');
+    throw new SyncError(await reason(address));
   } finally {
     clearTimeout(t);
   }

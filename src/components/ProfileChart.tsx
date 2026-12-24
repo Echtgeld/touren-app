@@ -33,6 +33,8 @@ type Props = {
   xRange?: [number, number] | null;
   /** Mit zwei Fingern zoomen: liefert den neuen Ausschnitt (null = ganze Strecke) */
   onZoom?: (range: [number, number] | null) => void;
+  /** Zweiter Finger liegt auf dem Diagramm (z. B. um das Scrollen der Seite anzuhalten) */
+  onZoomStart?: () => void;
   /** Zoomen beendet (Finger losgelassen) */
   onZoomEnd?: () => void;
   /** Finger vom Diagramm genommen (z. B. um den Cursor nach ein paar Sekunden auszublenden) */
@@ -41,11 +43,32 @@ type Props = {
 
 const PAD = { left: 50, right: 12, top: 12, bottom: 24 };
 
-export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background, bands, second, zero, xRange, onZoom, onZoomEnd, onRelease }: Props) {
+export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background, bands, second, zero, xRange, onZoom, onZoomStart, onZoomEnd, onRelease }: Props) {
   const colors = useColors();
   const [w, setW] = useState(0);
   // Zwei-Finger-Zoom: Abstand und Ausschnitt beim Aufsetzen
   const pinch = useRef<{ span: number; center: number; x0: number; x1: number } | null>(null);
+  // Mausrad: eigener Listener, denn nur so lässt sich das Scrollen der Seite beim Zoomen verhindern
+  const wheel = useRef<((e: WheelEvent, left: number) => boolean) | null>(null);
+  const wheelRef = useCallback((view: View | null) => {
+    if (!IS_WEB || !view) return;
+    const el = view as unknown as HTMLElement;
+    // Rollt die Seite gerade und das Diagramm gerät dabei unter die Maus, rollt sie weiter
+    let scrolled = 0;
+    const outside = (e: WheelEvent) => {
+      if (!el.contains(e.target as Node)) scrolled = Date.now();
+    };
+    const over = (e: WheelEvent) => {
+      if (Date.now() - scrolled < 300) scrolled = Date.now();
+      else if (wheel.current?.(e, el.getBoundingClientRect().left)) e.preventDefault();
+    };
+    document.addEventListener('wheel', outside, { capture: true, passive: true });
+    el.addEventListener('wheel', over, { passive: false });
+    return () => {
+      document.removeEventListener('wheel', outside, { capture: true });
+      el.removeEventListener('wheel', over);
+    };
+  }, []);
   const H = height;
   const fullMax = data[data.length - 1]?.x || 1;
   const x0 = xRange ? Math.max(0, xRange[0]) : 0;
@@ -97,7 +120,8 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
   const line2 = second
     ? data
         .map((p, i) => ({ x: p.x, y: second.y[i] }))
-        .filter((p): p is { x: number; y: number } => p.y != null && p.x >= x0 && p.x <= x1)
+        // je ein Nachbar mehr, damit die Linie bis zum Rand geht
+        .filter((p, i): p is { x: number; y: number } => p.y != null && (data[i + 1]?.x ?? p.x) >= x0 && (data[i - 1]?.x ?? p.x) <= x1)
         .map((p, k) => `${k ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`)
         .join(' ')
     : '';
@@ -105,6 +129,8 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
   // Mit Nulllinie: 0 statt der Mitte, Ränder nur mit genug Abstand zur 0
   const far = (maxY - minY) * 0.15;
   const ticksY = zero ? [...(minY < -far ? [minY] : []), 0, ...(maxY > far ? [maxY] : [])] : [minY, (minY + maxY) / 2, maxY];
+  // Kleinster Ausschnitt: 200 m, bei weit auseinanderliegenden Werten so viel, dass noch eine Kurve zu sehen ist
+  const minWidth = Math.min(fullMax, Math.max(200, (12 * fullMax) / data.length));
   const ticksX = [0, 0.25, 0.5, 0.75, 1];
 
   // Index des Punktes, der der angetippten x-Position am nächsten liegt
@@ -174,7 +200,7 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
         return;
       }
       const st = pinch.current;
-      const width = Math.min(fullMax, Math.max(Math.min(200, fullMax), ((st.x1 - st.x0) * st.span) / span));
+      const width = Math.min(fullMax, Math.max(minWidth, ((st.x1 - st.x0) * st.span) / span));
       if (width >= fullMax * 0.98) return onZoom(null);
       // Die Stelle zwischen den Fingern bleibt unter den Fingern (so geht auch Verschieben mit zwei Fingern)
       const f = Math.min(1, Math.max(0, ((a + b) / 2 - PAD.left) / iw));
@@ -192,29 +218,32 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
     ? {
         onMouseMove: (e: { currentTarget: Element; clientX: number }) => onCursor?.(indexAt(e.clientX - e.currentTarget.getBoundingClientRect().left)),
         onMouseLeave: () => onRelease?.(),
-        onWheel: (e: { currentTarget: Element; clientX: number; deltaY: number }) => {
-          if (!onZoom) return;
-          const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
-          const width = Math.min(fullMax, Math.max(Math.min(200, fullMax), (x1 - x0) * Math.exp(e.deltaY * 0.0015)));
-          if (width >= fullMax * 0.98) onZoom(null);
-          else {
-            const at = xAt(px);
-            const from = Math.max(0, Math.min(fullMax - width, at - ((at - x0) / spanX) * width));
-            onZoom([from, from + width]);
-          }
-          onZoomEnd?.();
-        },
       }
     : {};
+  // Liefert, ob gezoomt wurde. Bei der ganzen Strecke rollt das Mausrad nach unten die Seite weiter.
+  wheel.current = (e, left) => {
+    if (!onZoom || (!xRange && e.deltaY >= 0)) return false;
+    const width = Math.min(fullMax, Math.max(minWidth, (x1 - x0) * Math.exp(e.deltaY * 0.0015)));
+    if (width >= fullMax * 0.98) onZoom(null);
+    else {
+      const at = xAt(e.clientX - left);
+      const from = Math.max(0, Math.min(fullMax - width, at - ((at - x0) / spanX) * width));
+      onZoom([from, from + width]);
+    }
+    onZoomEnd?.();
+    return true;
+  };
 
   const curRaw = cursor != null ? data[cursor] : null;
   const cur = curRaw && curRaw.x >= x0 && curRaw.x <= x1 ? curRaw : null;
 
   return (
     <View
+      ref={wheelRef}
       {...mouse}
       onLayout={onLayout}
-      style={{ height: H }}
+      // im Browser mit Touch: zwei Finger zoomen das Diagramm und nicht die ganze Seite
+      style={[{ height: H }, IS_WEB && onZoom && ({ touchAction: 'pan-y' } as object)]}
       onStartShouldSetResponder={() => !!(onCursor || onTap || onZoom)}
       onMoveShouldSetResponder={() => !!(onCursor || onZoom)}
       onResponderTerminationRequest={() => !onCursor && !onZoom}
@@ -223,7 +252,15 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
         move(e);
       }}
       onResponderMove={move}
-      onResponderTerminate={() => onRelease?.()}
+      onResponderStart={(e) => {
+        if (onZoom && e.nativeEvent.touches?.length >= 2) onZoomStart?.();
+      }}
+      onResponderTerminate={() => {
+        onRelease?.();
+        if (!pinch.current) return;
+        pinch.current = null;
+        onZoomEnd?.();
+      }}
       onResponderRelease={(e) => {
         onRelease?.();
         if (pinch.current) {
@@ -252,7 +289,7 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
           ))}
           {ticksY.map((t) => (
             <SvgText key={`t${t}`} x={PAD.left - 6} y={sy(t) + 4} fontSize={11} fill={colors.muted} textAnchor="end">
-              {`${fmt(t)} ${unit === 'km/h' ? '' : unit}`.trim()}
+              {`${fmt(t)} ${unit}`}
             </SvgText>
           ))}
           {ticksX.map((f, k) => (
@@ -289,14 +326,12 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
           </Text>
         </View>
       )}
-      {unit === 'km/h' && <Text style={[styles.unit, { color: colors.muted }]}>km/h</Text>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   tip: { position: 'absolute', top: -30, width: 160, paddingVertical: 4, borderRadius: 8 },
-  unit: { position: 'absolute', top: -4, left: 0, fontSize: 11 },
 });
 
 /**

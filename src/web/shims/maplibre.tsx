@@ -4,6 +4,8 @@ import { Children, createContext, isValidElement, type ReactNode, type Ref, useC
 import { createPortal } from 'react-dom';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
+import { useColors, useDark } from '@/theme/colors';
+
 import { register } from './fileSystem';
 
 /**
@@ -105,8 +107,8 @@ function fitPadding(map: GL.Map, p?: Partial<Padding>): Padding {
   return { top: full.top * fy, bottom: full.bottom * fy, left: full.left * fx, right: full.right * fx };
 }
 
-// Maßstab steht dann auf 100 m, wie MIN_METERS_PER_POINT in mapFit.ts
-const MAX_FIT_ZOOM = 15;
+// Maßstab steht dann auf 50 m, wie MIN_METERS_PER_POINT in mapFit.ts
+const MAX_FIT_ZOOM = 16.4;
 
 /* ---------- Karte ---------- */
 
@@ -120,7 +122,7 @@ export type MapRef = {
   getZoom: () => Promise<number>;
 };
 
-type Corner = { left?: number; bottom?: number };
+type Corner = { left?: number; bottom?: number; right?: number };
 export type MapProps = {
   ref?: Ref<MapRef>;
   style?: ViewStyle | ViewStyle[];
@@ -143,11 +145,11 @@ type CameraProps = {
   trackUserLocation?: string;
 };
 
-/** Startansicht steht im Kind <Camera>, die Karte braucht sie aber schon beim Anlegen */
+/** Startansicht steht im Kind <MapCamera>, die Karte braucht sie aber schon beim Anlegen */
 function startView(children: ReactNode): CameraProps['initialViewState'] {
   let found: CameraProps['initialViewState'];
   Children.forEach(children, (ch) => {
-    if (isValidElement<CameraProps>(ch) && ch.type === Camera) found = ch.props.initialViewState;
+    if (isValidElement<CameraProps>(ch) && 'initialViewState' in ch.props) found = ch.props.initialViewState;
   });
   return found;
 }
@@ -178,6 +180,8 @@ function toBlob(map: GL.Map): Promise<Blob> {
 }
 
 export function Map({ ref, style, mapStyle, attributionPosition, children, ...props }: MapProps) {
+  const c = useColors();
+  const dark = useDark();
   const box = useRef<HTMLDivElement>(null);
   const order = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<MapState | null>(null);
@@ -266,7 +270,12 @@ export function Map({ ref, style, mapStyle, attributionPosition, children, ...pr
 
   useEffect(() => {
     const el = box.current!.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-left');
-    if (el) Object.assign(el.style, { bottom: `${attributionPosition?.bottom ?? 0}px`, left: `${attributionPosition?.left ?? 0}px` });
+    if (el) Object.assign(el.style, { bottom: `${attributionPosition?.bottom ?? 0}px`, left: `${attributionPosition?.left ?? 0}px`, right: `${attributionPosition?.right ?? 0}px` });
+    // i-Knopf wie die anderen Kartenknöpfe
+    const info = el?.querySelector<HTMLElement>('.maplibregl-ctrl-attrib');
+    if (info) Object.assign(info.style, { background: c.mapButton, color: c.text, margin: '0', fontSize: '11px', lineHeight: '20px' });
+    const icon = info?.querySelector<HTMLElement>('.maplibregl-ctrl-attrib-button');
+    if (icon) Object.assign(icon.style, { backgroundColor: 'transparent', filter: dark ? 'invert(1)' : 'none' });
   });
 
   useImperativeHandle(ref, () => ({
@@ -298,7 +307,7 @@ export type CameraRef = {
   fitBounds: (b: Bounds, o?: { padding?: Partial<Padding>; duration?: number }) => void;
   flyTo: (o: { center: LngLat; zoom?: number; duration?: number }) => void;
   zoomTo: (zoom: number, o?: { duration?: number }) => void;
-  setStop: (o: { bearing?: number; duration?: number; easing?: string }) => void;
+  setStop: (o: { bearing?: number; padding?: Partial<Padding>; duration?: number; easing?: string }) => void;
 };
 
 export function Camera({ ref }: CameraProps) {
@@ -307,6 +316,7 @@ export function Camera({ ref }: CameraProps) {
     fitBounds: (b, o) => state?.map.fitBounds(b, { padding: fitPadding(state.map, o?.padding), duration: o?.duration ?? 0, maxZoom: MAX_FIT_ZOOM }),
     flyTo: ({ center, zoom, duration }) => state?.map.flyTo({ center, zoom, duration }),
     zoomTo: (zoom, o) => state?.map.zoomTo(zoom, { duration: o?.duration }),
+    // Der Randabstand bleibt hier nie bestehen: Maus und Kompass drehen beide um die Bildschirmmitte
     setStop: ({ bearing, duration }) => state?.map.easeTo({ bearing, duration }),
   }), [state]);
   return null;

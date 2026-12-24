@@ -76,6 +76,9 @@ export function hikingTime(distance: number, ascent: number, descent: number) {
   return (Math.max(h, v) + Math.min(h, v) / 2) * 3600;
 }
 
+/** Durchschnittstempo in der Ebene (km/h) je BRouter-Profil */
+export const bikeSpeed = (profile: string) => (profile === 'fastbike' ? 25 : 15);
+
 /** Fahrzeit grob: 15 km/h (Rennrad 25 km/h) plus 10 Minuten je 100 Hm */
 export function bikeTime(distance: number, ascent: number, kmh = 15) {
   return (distance / 1000 / kmh) * 3600 + (ascent / 100) * 600;
@@ -100,7 +103,8 @@ function climb(line: RoutePoint[]) {
   return { up, down };
 }
 
-function lengthOf(line: RoutePoint[]) {
+/** Länge einer Linie in Metern */
+export function lengthOf(line: RoutePoint[]) {
   let d = 0;
   for (let i = 1; i < line.length; i++) d += haversine(line[i - 1][1], line[i - 1][0], line[i][1], line[i][0]);
   return d;
@@ -112,14 +116,78 @@ export function straightRoute(points: LngLat[], kind: 'fuss' | 'rad'): RouteResu
   return { line, distance, ascent: 0, descent: 0, duration: kind === 'rad' ? bikeTime(distance, 0) : hikingTime(distance, 0, 0), routed: false };
 }
 
-/** Letzte Antworten: Die Vorschau zur roten Markierung und die Route danach fragen oft dasselbe */
-const recentRoutes = new Map<string, RouteResult>();
+/** Antworten von BRouter je Punktfolge. So fragt die Planung jeden Abschnitt nur einmal ab. */
+const knownRoutes = new Map<string, RouteResult>();
+/** Verlauf je Abschnitt aus Antworten mit mehreren Punkten, nur zum Zeichnen, bis die neue Route da ist */
+const knownShapes = new Map<string, RoutePoint[]>();
+/** Laufende Anfragen: Wer dasselbe braucht, wartet mit. Erst wenn niemand mehr wartet, wird abgebrochen. */
+const running = new Map<string, { promise: Promise<RouteResult>; ctrl: AbortController; waiting: number }>();
 
-export async function brouterRoute(points: LngLat[], profile: string, kind: 'fuss' | 'rad', signal?: AbortSignal): Promise<RouteResult> {
-  const lonlats = points.map((p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`).join('|');
-  const url = `https://brouter.de/brouter?lonlats=${encodeURIComponent(lonlats)}&profile=${profile}&alternativeidx=0&format=geojson`;
-  const known = recentRoutes.get(`${kind} ${url}`);
+/** Nach dieser Zeit gilt die Anfrage als gescheitert */
+const TIMEOUT = 40_000;
+/** So lange läuft eine Anfrage ohne Abnehmer weiter, z. B. bis die Markierung ein Punkt der Tour ist */
+const GRACE = 1500;
+
+function remember<T>(map: Map<string, T>, key: string, value: T, max: number) {
+  map.delete(key);
+  map.set(key, value);
+  if (map.size > max) map.delete(map.keys().next().value!);
+}
+
+const routeKey = (points: LngLat[], profile: string, kind: string, alternative = 0) =>
+  `${kind} ${profile} ${alternative} ${points.map((p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`).join('|')}`;
+
+/** alternative: 0 = beste Route, 1 bis 3 = andere Wege zum selben Ziel */
+export async function brouterRoute(points: LngLat[], profile: string, kind: 'fuss' | 'rad', signal?: AbortSignal, alternative = 0): Promise<RouteResult> {
+  const key = routeKey(points, profile, kind, alternative);
+  const known = knownRoutes.get(key);
   if (known) return known;
+  if (signal?.aborted) throw new Error('Abgebrochen');
+  let job = running.get(key);
+  if (!job) {
+    const ctrl = new AbortController();
+    const limit = setTimeout(() => ctrl.abort(), TIMEOUT);
+    const promise = askBrouter(points, profile, kind, alternative, ctrl.signal)
+      .then((r) => {
+        remember(knownRoutes, key, r, 200);
+        if (points.length > 2 && alternative === 0) rememberShapes(points, r.line, profile, kind);
+        return r;
+      })
+      .finally(() => {
+        clearTimeout(limit);
+        running.delete(key);
+      });
+    job = { promise, ctrl, waiting: 0 };
+    running.set(key, job);
+  }
+  const mine = job;
+  mine.waiting++;
+  return new Promise<RouteResult>((resolve, reject) => {
+    let left = false;
+    const leave = () => {
+      if (left) return;
+      left = true;
+      mine.waiting--;
+      signal?.removeEventListener('abort', onAbort);
+    };
+    const onAbort = () => {
+      leave();
+      reject(new Error('Abgebrochen'));
+      setTimeout(() => {
+        if (mine.waiting === 0) mine.ctrl.abort();
+      }, GRACE);
+    };
+    signal?.addEventListener('abort', onAbort);
+    mine.promise.then(
+      (r) => { leave(); resolve(r); },
+      (e) => { leave(); reject(e); },
+    );
+  });
+}
+
+async function askBrouter(points: LngLat[], profile: string, kind: 'fuss' | 'rad', alternative: number, signal: AbortSignal): Promise<RouteResult> {
+  const lonlats = points.map((p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`).join('|');
+  const url = `https://brouter.de/brouter?lonlats=${encodeURIComponent(lonlats)}&profile=${profile}&alternativeidx=${alternative}&format=geojson`;
   const res = await fetch(url, { signal });
   const text = await res.text();
   if (!res.ok || !text.trim().startsWith('{')) throw new Error(text.slice(0, 200) || `Fehler ${res.status}`);
@@ -132,11 +200,43 @@ export async function brouterRoute(points: LngLat[], profile: string, kind: 'fus
   const distance = Number(props['track-length']) || lengthOf(line);
   const { up, down } = climb(line);
   const ascent = Number(props['filtered ascend']) || up;
-  const duration = kind === 'rad' ? bikeTime(distance, ascent, profile === 'fastbike' ? 25 : 15) : hikingTime(distance, ascent, down);
-  const result: RouteResult = { line, distance, ascent, descent: down, duration, routed: true, ways };
-  recentRoutes.set(`${kind} ${url}`, result);
-  if (recentRoutes.size > 20) recentRoutes.delete(recentRoutes.keys().next().value!);
-  return result;
+  const duration = kind === 'rad' ? bikeTime(distance, ascent, bikeSpeed(profile)) : hikingTime(distance, ascent, down);
+  return { line, distance, ascent, descent: down, duration, routed: true, ways };
+}
+
+/**
+ * Linie an den Wegpunkten teilen und den Verlauf je Abschnitt merken, auch bei einer gespeicherten Planung.
+ * Gesucht sind die Stellen auf der Linie, die der Reihe nach zusammen am nächsten an den Punkten liegen.
+ */
+export function rememberShapes(points: LngLat[], line: RoutePoint[], profile: string, kind: 'fuss' | 'rad') {
+  const n = points.length;
+  const m = line.length;
+  if (n < 2 || m < 2) return;
+  // best[j]: kleinste Summe, wenn der aktuelle Punkt an einer Stelle bis j liegt; from[i][j] = diese Stelle
+  let best = new Float64Array(m);
+  const from: Int32Array[] = [];
+  for (let i = 1; i < n - 1; i++) {
+    const next = new Float64Array(m);
+    const at = new Int32Array(m);
+    for (let j = 0; j < m; j++) {
+      const cost = best[j] + haversine(points[i][1], points[i][0], line[j][1], line[j][0]);
+      if (j === 0 || cost < next[j - 1]) {
+        next[j] = cost;
+        at[j] = j;
+      } else {
+        next[j] = next[j - 1];
+        at[j] = at[j - 1];
+      }
+    }
+    best = next;
+    from.push(at);
+  }
+  let end = m - 1;
+  for (let i = n - 1; i > 0; i--) {
+    const start = i > 1 ? from[i - 2][end] : 0;
+    if (end > start) remember(knownShapes, routeKey([points[i - 1], points[i]], profile, kind), line.slice(start, end + 1), 400);
+    end = start;
+  }
 }
 
 /** Route aus einer fertigen Linie (GPX-Datei oder gefahrene Tour) */
@@ -182,39 +282,40 @@ export function thinLine(line: RoutePoint[], max = 3000): RoutePoint[] {
   return out;
 }
 
-/**
- * Route mit gemischten Abschnitten: straight[i] = Abschnitt von Punkt i-1 zu Punkt i als gerade Linie
- * (wie „Off-Grid“ bei Komoot). Aufeinanderfolgende Abschnitte, die Wegen folgen, gehen in einer Anfrage an BRouter.
- * Klappt BRouter nicht, wird der Abschnitt gerade gezeichnet und `failed` gesetzt.
- */
-export async function mixedRoute(
-  points: LngLat[],
-  straight: boolean[],
-  profile: string,
-  kind: 'fuss' | 'rad',
-  signal?: AbortSignal,
-): Promise<RouteResult & { failed: boolean }> {
-  const runs: { from: number; to: number; routed: boolean }[] = [];
-  for (let i = 1; i < points.length; i++) {
-    const routed = !straight[i];
-    const last = runs[runs.length - 1];
-    if (last && last.routed === routed) last.to = i;
-    else runs.push({ from: i - 1, to: i, routed });
+/** Stück der Tour: gerade, schon bekannt (known) oder noch bei BRouter abzufragen */
+type Piece = { points: LngLat[]; routed: boolean; known?: RouteResult };
+
+/** straight[i] = Abschnitt von Punkt i-1 zu Punkt i als gerade Linie. Benachbarte unbekannte Abschnitte bleiben zusammen. */
+function piecesOf(points: LngLat[], straight: boolean[], profile: string, kind: 'fuss' | 'rad'): Piece[] {
+  const out: Piece[] = [];
+  let i = 0;
+  while (i < points.length - 1) {
+    let end = i + 1;
+    while (end < points.length - 1 && !!straight[end + 1] === !!straight[i + 1]) end++;
+    if (straight[i + 1]) {
+      const pts = points.slice(i, end + 1);
+      out.push({ points: pts, routed: false, known: straightRoute(pts, kind) });
+      i = end;
+      continue;
+    }
+    // möglichst langes bekanntes Stück ab hier
+    let known: RouteResult | undefined;
+    let j = end;
+    for (; j > i; j--) if ((known = knownRoutes.get(routeKey(points.slice(i, j + 1), profile, kind)))) break;
+    if (known) {
+      out.push({ points: points.slice(i, j + 1), routed: true, known });
+      i = j;
+      continue;
+    }
+    const last = out[out.length - 1];
+    if (last?.routed && !last.known) last.points.push(points[i + 1]);
+    else out.push({ points: [points[i], points[i + 1]], routed: true });
+    i++;
   }
-  let failed = false;
-  const results = await Promise.all(
-    runs.map(async (r) => {
-      const pts = points.slice(r.from, r.to + 1);
-      if (!r.routed) return straightRoute(pts, kind);
-      try {
-        return await brouterRoute(pts, profile, kind, signal);
-      } catch (e) {
-        if (signal?.aborted) throw e;
-        failed = true;
-        return straightRoute(pts, kind);
-      }
-    }),
-  );
+  return out;
+}
+
+function joinRoutes(results: RouteResult[], profile: string, kind: 'fuss' | 'rad', failed: boolean): RouteResult & { failed: boolean } {
   const line: RoutePoint[] = [];
   const parts: RoutePart[] = [];
   let distance = 0, ascent = 0, descent = 0;
@@ -230,6 +331,61 @@ export async function mixedRoute(
       for (const key of Object.keys(res.ways) as (keyof WayMix)[]) ways[key] += res.ways[key];
     }
   });
-  const duration = kind === 'rad' ? bikeTime(distance, ascent, profile === 'fastbike' ? 25 : 15) : hikingTime(distance, ascent, descent);
+  const duration = kind === 'rad' ? bikeTime(distance, ascent, bikeSpeed(profile)) : hikingTime(distance, ascent, descent);
   return { line, distance, ascent, descent, duration, routed: results.some((r) => r.routed), ways, parts, failed };
+}
+
+/** Route ohne Anfrage, wenn alle Abschnitte schon bekannt sind, sonst null */
+export function knownRoute(points: LngLat[], straight: boolean[], profile: string, kind: 'fuss' | 'rad') {
+  const pieces = piecesOf(points, straight, profile, kind);
+  return pieces.every((p) => p.known) ? joinRoutes(pieces.map((p) => p.known!), profile, kind, false) : null;
+}
+
+/** Was sich sofort zeichnen lässt, bis die Route da ist: bekannte Stücke und für die übrigen Abschnitte (open) gerade Linien */
+export type RouteDraft = { parts: RoutePart[]; open: LngLat[][] };
+
+export function draftRoute(points: LngLat[], straight: boolean[], profile: string, kind: 'fuss' | 'rad'): RouteDraft {
+  const parts: RoutePart[] = [];
+  const open: LngLat[][] = [];
+  for (const p of piecesOf(points, straight, profile, kind)) {
+    if (p.known) {
+      parts.push({ line: p.known.line, routed: p.routed });
+      continue;
+    }
+    for (let i = 1; i < p.points.length; i++) {
+      const pair = [p.points[i - 1], p.points[i]];
+      const shape = knownShapes.get(routeKey(pair, profile, kind));
+      if (shape) parts.push({ line: shape, routed: true });
+      else open.push(pair);
+    }
+  }
+  return { parts, open };
+}
+
+/**
+ * Route mit gemischten Abschnitten: straight[i] = Abschnitt von Punkt i-1 zu Punkt i als gerade Linie
+ * (wie „Off-Grid“ bei Komoot). BRouter wird nur nach Abschnitten gefragt, die noch nicht bekannt sind.
+ * Klappt BRouter nicht, wird der Abschnitt gerade gezeichnet und `failed` gesetzt.
+ */
+export async function mixedRoute(
+  points: LngLat[],
+  straight: boolean[],
+  profile: string,
+  kind: 'fuss' | 'rad',
+  signal?: AbortSignal,
+): Promise<RouteResult & { failed: boolean }> {
+  let failed = false;
+  const results = await Promise.all(
+    piecesOf(points, straight, profile, kind).map(async (p) => {
+      if (p.known) return p.known;
+      try {
+        return await brouterRoute(p.points, profile, kind, signal);
+      } catch (e) {
+        if (signal?.aborted) throw e;
+        failed = true;
+        return straightRoute(p.points, kind);
+      }
+    }),
+  );
+  return joinRoutes(results, profile, kind, failed);
 }

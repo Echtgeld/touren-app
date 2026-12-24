@@ -1,18 +1,20 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Gauge, Scale, Timer } from 'lucide-react-native';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ChartLegend } from '@/components/ChartLegend';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { type MapLine, RoutesMap } from '@/components/RoutesMap';
-import { Card, SectionTitle } from '@/components/ui';
+import { Card, commonFontSize, SectionTitle } from '@/components/ui';
+import { ZoomFoot } from '@/components/ZoomFoot';
 import { getPoints, getTour, speedKindOf, type Tour } from '@/lib/db';
 import { dateLong, durationExact, km, kmExact, kmh, meters, time, timeDiff } from '@/lib/format';
 import { buildProfile } from '@/lib/geo';
 import { usePcLayout } from '@/lib/platform';
-import { align, bestAndWorst, loadTrack, type Stretch } from '@/lib/routeCompare';
-import { useColors } from '@/theme/colors';
+import { align, bestAndWorst, loadTrack, type Sample, type Stretch } from '@/lib/routeCompare';
+import { trendColor, useColors } from '@/theme/colors';
 
 /** Zwei Fahrten derselben Strecke übereinander: a ist die ältere (blau), b die neuere (orange) */
 export default function CompareScreen() {
@@ -41,6 +43,13 @@ export default function CompareScreen() {
     [a, b, colorA, colorB],
   );
   const [cur, setCur, releaseCur] = useFadingCursor<number>();
+  // Gezoomter Bereich beider Diagramme (Meter von–bis), wird auf der Karte lila unterlegt
+  const [range, setRange] = useState<[number, number] | null>(null);
+  // Mit zwei Fingern im Diagramm steht die Seite still
+  const [zooming, setZooming] = useState(false);
+  const inRange = useMemo(() => (range ? samples.filter((s) => s.x >= range[0] && s.x <= range[1]) : []), [range, samples]);
+  const focus = useMemo(() => (inRange.length > 1 ? inRange.map((s) => [s.a.lon, s.a.lat]) : null), [inRange]);
+  const [tableWidth, setTableWidth] = useState(0);
   const at = cur != null ? samples[cur] : null;
   const dots = useMemo(
     () => (at ? [{ at: [at.a.lon, at.a.lat] as [number, number], color: colorA }, { at: [at.b.lon, at.b.lat] as [number, number], color: colorB }] : []),
@@ -62,26 +71,42 @@ export default function CompareScreen() {
   const lead = a.moving_time - b.moving_time;
   const signed = (v: number, text: string) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${text}`;
   const rows = [
-    { label: 'Zeit', a: durationExact(a.moving_time), b: durationExact(b.moving_time), d: timeDiff(-lead) },
-    { label: 'Gesamtzeit', a: durationExact(a.total_time), b: durationExact(b.total_time), d: timeDiff(b.total_time - a.total_time) },
-    { label: 'Distanz', a: kmExact(a.distance), b: kmExact(b.distance), d: signed(b.distance - a.distance, kmExact(Math.abs(b.distance - a.distance))) },
-    { label: 'Ø-Tempo', a: kmh(a.avg_speed), b: kmh(b.avg_speed), d: signed(b.avg_speed - a.avg_speed, kmh(Math.abs(b.avg_speed - a.avg_speed))) },
-    { label: 'Max. Tempo', a: kmh(a.max_speed), b: kmh(b.max_speed), d: signed(b.max_speed - a.max_speed, kmh(Math.abs(b.max_speed - a.max_speed))) },
-    { label: 'Aufstieg', a: meters(a.ascent), b: meters(b.ascent), d: signed(Math.round(b.ascent - a.ascent), meters(Math.abs(b.ascent - a.ascent))) },
+    // better: Differenz ist eine Verbesserung. Mehr Distanz oder Aufstieg ist weder besser noch schlechter.
+    { label: 'Zeit', better: Math.round(lead) > 0, a: durationExact(a.moving_time), b: durationExact(b.moving_time), d: timeDiff(-lead) },
+    { label: 'Gesamtzeit', better: Math.round(a.total_time - b.total_time) > 0, a: durationExact(a.total_time), b: durationExact(b.total_time), d: timeDiff(b.total_time - a.total_time) },
+    { label: 'Distanz', better: false, a: kmExact(a.distance), b: kmExact(b.distance), d: signed(b.distance - a.distance, kmExact(Math.abs(b.distance - a.distance))) },
+    { label: 'Ø-Tempo', better: faster(a.avg_speed, b.avg_speed), a: kmh(a.avg_speed), b: kmh(b.avg_speed), d: signed(b.avg_speed - a.avg_speed, kmh(Math.abs(b.avg_speed - a.avg_speed))) },
+    { label: 'Max. Tempo', better: faster(a.max_speed, b.max_speed), a: kmh(a.max_speed), b: kmh(b.max_speed), d: signed(b.max_speed - a.max_speed, kmh(Math.abs(b.max_speed - a.max_speed))) },
+    { label: 'Aufstieg', better: false, a: meters(a.ascent), b: meters(b.ascent), d: signed(Math.round(b.ascent - a.ascent), meters(Math.abs(b.ascent - a.ascent))) },
   ];
-  const stretch = (s: Stretch) => `km ${de(s.from)} bis ${de(s.to)}`;
-  const chart = { cursor: cur, onCursor: setCur, onRelease: releaseCur };
+  // alle Werte der Tabelle gleich groß, auch lange Zeiten
+  const valueSize = commonFontSize(rows.flatMap((r) => [r.a, r.b, r.d]), ((tableWidth - 3 * ROW_GAP) * CELL_FLEX) / (1 + 3 * CELL_FLEX), 15);
+  const stretch = (s: Pick<Stretch, 'from' | 'to'>) => `km ${de(s.from)} bis ${de(s.to)}`;
+  const chart = {
+    cursor: cur, onCursor: setCur, onRelease: releaseCur,
+    xRange: range, onZoom: setRange, onZoomStart: () => setZooming(true), onZoomEnd: () => setZooming(false),
+  };
+  const leadOf = (s: Sample) => s.ta - s.tb;
+  // Im Ausschnitt nur mit Nulllinie, wenn der Vorsprung dort wechselt. Sonst wäre die Kurve zu flach.
+  const crossing = inRange.some((s) => leadOf(s) > 0) && inRange.some((s) => leadOf(s) < 0);
+  const won = inRange.length > 1 ? Math.round(leadOf(inRange[inRange.length - 1]) - leadOf(inRange[0])) : 0;
+  const rangeText = range && stretch({ from: range[0], to: range[1] });
+  const foot = (text: string | null) => <ZoomFoot text={text} hint="Zwei Finger im Diagramm zoomen" onReset={() => setRange(null)} />;
 
   return (
     <>
       {/* Zurück nur über den Pfeil: Beim Ziehen im Diagramm würde sonst die ganze Seite mitwischen */}
       <Stack.Screen options={{ gestureEnabled: false }} />
       <View style={{ flex: 1, flexDirection: pc ? 'row' : 'column', backgroundColor: c.bg }}>
-        <RoutesMap lines={lines} dots={dots} />
-        <ScrollView style={pc ? { width: 480, flexGrow: 0 } : { flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 24 }}>
+        <RoutesMap lines={lines} dots={dots} focus={focus} onShowAll={() => setRange(null)} />
+        <ScrollView scrollEnabled={!zooming} style={pc ? { width: 480, flexGrow: 0 } : { flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 24 }}>
           <View style={{ gap: 6 }}>
             <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }}>
-              {!timed ? 'Vergleich' : Math.abs(lead) < 1 ? 'Gleich schnell' : `Neuere Fahrt ${durationExact(Math.abs(lead))} ${lead > 0 ? 'schneller' : 'langsamer'}`}
+              {!timed ? 'Vergleich' : Math.abs(lead) < 1 ? 'Gleich schnell' : (
+                <>
+                  Neuere Fahrt <Text style={{ color: trendColor(c, lead > 0) }}>{`${durationExact(Math.abs(lead))} ${lead > 0 ? 'schneller' : 'langsamer'}`}</Text>
+                </>
+              )}
             </Text>
             <RideLabel tour={a} color={colorA} />
             <RideLabel tour={b} color={colorB} />
@@ -101,7 +126,8 @@ export default function CompareScreen() {
                   label={(i) => `${speed(samples[i].a.speed)} / ${speed(samples[i].b.speed)} km/h`}
                   {...chart}
                 />
-                <Legend items={[{ color: colorA, label: 'ältere' }, { color: colorB, label: 'neuere' }, { color: c.muted, label: 'Höhe (zum Vergleich)' }]} />
+                <ChartLegend items={[{ color: colorA, label: 'ältere' }, { color: colorB, label: 'neuere' }, { color: c.muted, label: 'Höhe (zum Vergleich)' }]} />
+                {foot(rangeText)}
               </Card>
 
               <Card style={{ gap: 12 }}>
@@ -111,15 +137,16 @@ export default function CompareScreen() {
                   color={colorB}
                   decimals={1}
                   minRange={0.5}
-                  zero
+                  zero={!range || crossing}
                   data={samples.map((s) => ({ x: s.x, y: (s.ta - s.tb) / 60 }))}
                   label={(i) => `${timeDiff(samples[i].ta - samples[i].tb)} · ${km(samples[i].x)}`}
                   {...chart}
                 />
+                {foot(range && `Hier ${won === 0 ? 'gleich schnell' : `${durationExact(Math.abs(won))} ${won > 0 ? 'schneller' : 'langsamer'}`}`)}
                 <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted }}>
                   Steigt die Linie, ist die neuere Fahrt dort schneller. Fällt sie, ist sie langsamer. Pausen zählen nicht mit.
                 </Text>
-                {gained && <Gain label="Am meisten gewonnen" where={stretch(gained)} value={durationExact(gained.seconds)} />}
+                {gained && <Gain label="Am meisten gewonnen" where={stretch(gained)} value={durationExact(gained.seconds)} better />}
                 {lost && <Gain label="Am meisten verloren" where={stretch(lost)} value={durationExact(-lost.seconds)} />}
               </Card>
             </>
@@ -127,7 +154,7 @@ export default function CompareScreen() {
 
           <Card style={{ gap: 2 }}>
             <SectionTitle icon={Scale}>Werte</SectionTitle>
-            <View style={styles.row}>
+            <View style={styles.row} onLayout={(e) => setTableWidth(e.nativeEvent.layout.width)}>
               <Text style={styles.label} />
               <Head color={colorA} label="ältere" />
               <Head color={colorB} label="neuere" />
@@ -135,10 +162,10 @@ export default function CompareScreen() {
             </View>
             {rows.map((r) => (
               <View key={r.label} style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-                <Text style={[styles.label, { color: c.muted }]} numberOfLines={1} adjustsFontSizeToFit>{r.label}</Text>
-                <Text style={[styles.cell, { color: c.text, fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit>{r.a}</Text>
-                <Text style={[styles.cell, { color: c.text, fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit>{r.b}</Text>
-                <Text style={[styles.cell, { color: c.muted }]} numberOfLines={1} adjustsFontSizeToFit>{r.d}</Text>
+                <Text style={[styles.label, { color: c.muted }]} numberOfLines={1} allowFontScaling={false}>{r.label}</Text>
+                <Text style={[styles.cell, { color: c.text, fontWeight: '700', fontSize: valueSize }]} numberOfLines={1} allowFontScaling={false}>{r.a}</Text>
+                <Text style={[styles.cell, { color: c.text, fontWeight: '700', fontSize: valueSize }]} numberOfLines={1} allowFontScaling={false}>{r.b}</Text>
+                <Text style={[styles.cell, { color: trendColor(c, r.better), fontWeight: r.better ? '700' : '400', fontSize: valueSize }]} numberOfLines={1} allowFontScaling={false}>{r.d}</Text>
               </View>
             ))}
           </Card>
@@ -148,6 +175,7 @@ export default function CompareScreen() {
   );
 }
 
+const faster = (a: number, b: number) => Math.round((b - a) * 36) > 0;
 const de = (m: number) => (m / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const speed = (ms: number | null) => (ms == null ? '–' : (ms * 3.6).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 
@@ -167,20 +195,6 @@ function RideLabel({ tour, color }: { tour: Tour; color: string }) {
   );
 }
 
-function Legend({ items }: { items: { color: string; label: string }[] }) {
-  const c = useColors();
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 }}>
-      {items.map((x) => (
-        <View key={x.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          <Swatch color={x.color} />
-          <Text style={{ fontSize: 13, color: c.muted }}>{x.label}</Text>
-        </View>
-      ))}
-    </View>
-  );
-}
-
 function Head({ color, label }: { color: string; label: string }) {
   const c = useColors();
   return (
@@ -191,7 +205,7 @@ function Head({ color, label }: { color: string; label: string }) {
   );
 }
 
-function Gain({ label, where, value }: { label: string; where: string; value: string }) {
+function Gain({ label, where, value, better = false }: { label: string; where: string; value: string; better?: boolean }) {
   const c = useColors();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -199,13 +213,17 @@ function Gain({ label, where, value }: { label: string; where: string; value: st
         <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }}>{label}</Text>
         <Text style={{ fontSize: 13, color: c.muted }}>{where}</Text>
       </View>
-      <Text style={{ fontSize: 16, fontWeight: '700', color: c.text }}>{value}</Text>
+      <Text style={{ fontSize: 16, fontWeight: '700', color: trendColor(c, better) }}>{value}</Text>
     </View>
   );
 }
 
+/** Tabelle „Werte“: Abstand und Breite der Spalten im Verhältnis zur Beschriftung */
+const ROW_GAP = 6;
+const CELL_FLEX = 1.03;
+
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38 },
-  label: { flex: 1.25, fontSize: 13 },
-  cell: { flex: 1.15, fontSize: 14, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, minHeight: 38 },
+  label: { flex: 1, fontSize: 13 },
+  cell: { flex: CELL_FLEX, fontSize: 15, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

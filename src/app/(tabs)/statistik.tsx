@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
-import { Card, SectionTitle } from '@/components/ui';
+import { Card, RoundButton, SectionTitle } from '@/components/ui';
 import { Chip, ChipRow } from '@/components/Chip';
 import { OptionSheet } from '@/components/OptionSheet';
 import { ALL_SPORTS, sportOptions } from '@/components/SportSymbol';
@@ -13,14 +13,16 @@ import { defaultsVersion, getDefault, STATS_METRICS } from '@/lib/defaults';
 import { Section } from '@/components/Section';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { type Bar, BarChart } from '@/components/BarChart';
+import { ChartLegend } from '@/components/ChartLegend';
 import { getSetting, setSetting, listPeakVisits, listSports, listTours, type PeakVisitRow, type Sport, type Tour } from '@/lib/db';
 import { PAGE } from '@/lib/platform';
 import { summarizePeaks } from '@/lib/peakStats';
 import { RouteRow } from '@/components/RouteRow';
+import { Tiles } from '@/components/Tiles';
 import { useRepeatedRoutes } from '@/lib/useRoutes';
-import { radius, sportColors } from '@/theme/colors';
+import { sportColors } from '@/theme/colors';
 import { dateLong, duration, km, kmh, meters } from '@/lib/format';
-import { useColors } from '@/theme/colors';
+import { trendColor, useColors } from '@/theme/colors';
 
 const PERIODS = ['Alle', 'Jahr', 'Monat', 'Woche', 'Tag'] as const;
 type Period = (typeof PERIODS)[number];
@@ -355,39 +357,29 @@ export default function StatsScreen() {
           {shown.label}
         </Text>
         {shooting ? null : sel != null ? (
-          <Pressable hitSlop={8} onPress={() => setSel(null)} style={[styles.reset, { backgroundColor: c.surface2 }]}>
-            <Text style={{ fontSize: 14, fontWeight: '600', color: c.text }}>Ganzer Zeitraum</Text>
-          </Pressable>
+          <Chip fit plain label="Ganzer Zeitraum" onPress={() => setSel(null)} />
         ) : period !== 'Alle' ? (
           <>
-            <Pressable hitSlop={8} onPress={() => setOffset((o) => o - 1)} style={[styles.arrow, { backgroundColor: c.surface2 }]}>
-              <ChevronLeft size={22} color={c.text} />
-            </Pressable>
-            <Pressable hitSlop={8} disabled={offset === 0} onPress={() => setOffset((o) => Math.min(0, o + 1))} style={[styles.arrow, { backgroundColor: c.surface2 }]}>
-              <ChevronRight size={22} color={offset === 0 ? c.line : c.text} />
-            </Pressable>
+            <RoundButton icon={ChevronLeft} label="Früherer Zeitraum" onPress={() => setOffset((o) => o - 1)} />
+            <RoundButton icon={ChevronRight} label="Späterer Zeitraum" disabled={offset === 0} style={{ marginLeft: 8 }} onPress={() => setOffset((o) => Math.min(0, o + 1))} />
           </>
         ) : null}
       </View>
 
-      <View style={styles.tiles}>
-        {tiles.map((x) => (
-          <View key={x.label} style={[styles.tile, { backgroundColor: c.surface }]}>
-            <Text style={{ fontSize: 14, color: c.muted }}>{x.label}</Text>
-            <Text style={{ fontSize: 24, fontWeight: '800', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
-            {x.sub != null ? (
-              <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{x.sub || ' '}</Text>
-            ) : prevShown && (
-              <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
-                <Text style={{ fontWeight: '700', color: x.pct != null && x.pct > 0 ? '#9BB53A' : c.muted }}>
-                  {x.pct == null ? '–' : `${x.pct > 0 ? '+' : ''}${x.pct} %`}
-                </Text>
-                {` gegen ${shown.prev}`}
+      <Tiles
+        items={tiles.map((x) => ({
+          label: x.label,
+          value: x.value,
+          sub: x.sub != null ? x.sub || ' ' : prevShown ? (
+            <>
+              <Text style={{ fontWeight: '700', color: trendColor(c, x.pct != null && x.pct > 0) }}>
+                {x.pct == null ? '–' : `${x.pct > 0 ? '+' : ''}${x.pct} %`}
               </Text>
-            )}
-          </View>
-        ))}
-      </View>
+              {` gegen ${shown.prev}`}
+            </>
+          ) : undefined,
+        }))}
+      />
 
       <Card style={{ gap: 10 }}>
         <ChipRow count={2}>
@@ -395,16 +387,7 @@ export default function StatsScreen() {
           <Chip label={metric} onPress={() => setSheet('metric')} />
         </ChipRow>
         <BarChart bars={bars} unit="" axis={false} valueLabel={barLabel} selected={sel} onSelect={setSel} />
-        {chartSports.length > 1 && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 }}>
-            {chartSports.map((sp) => (
-              <View key={sp.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: colorOf(sp.id) }} />
-                <Text style={{ fontSize: 13, color: c.muted }}>{sp.name}</Text>
-              </View>
-            ))}
-          </View>
-        )}
+        {chartSports.length > 1 && <ChartLegend mark="punkt" items={chartSports.map((sp) => ({ color: colorOf(sp.id), label: sp.name }))} />}
       </Card>
 
       {bySport.list.length > 0 && (
@@ -470,6 +453,12 @@ export default function StatsScreen() {
             </Pressable>
           </>
         )}
+        {!shooting && (
+          <Pressable onPress={() => router.push('/gipfelkarte')} style={[styles.linkRow, { borderTopColor: c.line }]}>
+            <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: c.text }}>Welche fehlen dir in der Nähe?</Text>
+            <ChevronRight size={20} color={c.muted} />
+          </Pressable>
+        )}
       </Card>
 
       {allTours.length > 0 && (!shooting || !!routes?.length) && (
@@ -528,12 +517,8 @@ export default function StatsScreen() {
           <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: c.text }}>
             {month.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}
           </Text>
-          <Pressable hitSlop={8} onPress={() => setMonth((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))} style={styles.navBtn}>
-            <ChevronLeft size={22} color={c.text} />
-          </Pressable>
-          <Pressable hitSlop={8} onPress={() => setMonth((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1))} style={styles.navBtn}>
-            <ChevronRight size={22} color={c.text} />
-          </Pressable>
+          <RoundButton icon={ChevronLeft} label="Voriger Monat" onPress={() => setMonth((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))} />
+          <RoundButton icon={ChevronRight} label="Nächster Monat" style={{ marginLeft: 8 }} onPress={() => setMonth((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1))} />
         </View>
         <View style={styles.calRow}>
           {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d) => (
@@ -563,7 +548,7 @@ export default function StatsScreen() {
         visible={sheet === 'sport'}
         title="Sportarten"
         value={filter}
-        options={[ALL_SPORTS, ...sportOptions(usedSports)]}
+        options={[ALL_SPORTS, ...sportOptions(usedSports, { ids: [filter], color: c.accentText })]}
         onSelect={(id) => setFilter(id)}
         onClose={() => setSheet(null)}
       />
@@ -613,15 +598,9 @@ export default function StatsScreen() {
 
 
 const styles = StyleSheet.create({
-  review: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.card },
-  arrow: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
-  reset: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '48.5%', flexGrow: 1, borderRadius: radius.card, paddingVertical: 12, paddingHorizontal: 14, gap: 2 },
   mini: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 4 },
   peakPin: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#8A5A2B', alignItems: 'center', justifyContent: 'center' },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  navBtn: { padding: 6 },
   calRow: { flexDirection: 'row' },
   calHead: { width: `${100 / 7}%`, textAlign: 'center', fontSize: 12 },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
@@ -630,6 +609,5 @@ const styles = StyleSheet.create({
   track: { height: 10, borderRadius: 5, overflow: 'hidden' },
   fill: { height: 10, borderRadius: 5 },
   mark: { position: 'absolute', top: 0, width: 2, height: 10 },
-  recChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, maxWidth: 180 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
 });

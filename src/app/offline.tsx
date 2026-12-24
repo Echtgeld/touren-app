@@ -1,9 +1,10 @@
-import { type CameraRef, type MapRef, OfflineManager, type OfflinePack, UserLocation, Camera } from '@maplibre/maplibre-react-native';
+import { type CameraRef, type MapRef, OfflineManager, type OfflinePack, UserLocation } from '@maplibre/maplibre-react-native';
 import { Stack, useFocusEffect } from 'expo-router';
 import { Download, Trash } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { MapCamera } from '@/components/MapCamera';
 import { AppMap } from '@/components/AppMap';
 import { Button, Card, SectionTitle } from '@/components/ui';
 import { radius, useColors } from '@/theme/colors';
@@ -90,7 +91,7 @@ export default function OfflineMaps() {
       <View style={[styles.mapBox, { borderColor: c.line }]}>
         {appActive && (
         <AppMap ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} cameraRef={cameraRef}>
-          <Camera ref={cameraRef} initialViewState={{ center: [10.45, 51.16], zoom: 5 }} trackUserLocation="default" />
+          <MapCamera ref={cameraRef} initialViewState={{ center: [10.45, 51.16], zoom: 5 }} trackUserLocation="default" />
           <UserLocation />
         </AppMap>
         )}
