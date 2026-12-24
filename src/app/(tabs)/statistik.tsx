@@ -548,7 +548,7 @@ export default function StatsScreen() {
         visible={sheet === 'sport'}
         title="Sportarten"
         value={filter}
-        options={[ALL_SPORTS, ...sportOptions(usedSports)]}
+        options={[ALL_SPORTS, ...sportOptions(usedSports, { ids: [filter], color: c.accentText })]}
         onSelect={(id) => setFilter(id)}
         onClose={() => setSheet(null)}
       />
