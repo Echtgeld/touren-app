@@ -1,6 +1,6 @@
 import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, OfflineManager, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, ArrowLeftRight, ChevronDown, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Navigation, Pencil, Repeat, Save, Search, Share2, Square, SquareCheck, Star, Trash, Undo2, X } from 'lucide-react-native';
+import { ArrowLeft, ArrowLeftRight, ChevronDown, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, House, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Navigation, Pencil, Repeat, Save, Search, Share2, Square, SquareCheck, Star, Trash, Undo2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ import { deletePlan, getLastSport, getPlan, getSetting, getSport, listSports, li
 import { duration, km, kmh, meters, kmExact } from '@/lib/format';
 import { gradeColors, haversine, type ProfilePoint } from '@/lib/geo';
 import { sharePlanGpx } from '@/lib/importExport';
+import { getHome, homePlace } from '@/lib/home';
 import { peaksInBounds } from '@/lib/peaks';
 import type { Place } from '@/lib/placeSearch';
 import { brouterProfile, type LngLat, mixedRoute, type RouteResult, routeFromLine, type RoutePoint, straightRoute, type WayMix } from '@/lib/routing';
@@ -269,14 +270,19 @@ export default function PlanEditor() {
     };
   }, [view]);
 
+  // Zuhause als schneller Vorschlag, beim Öffnen der Suche frisch gelesen
+  const home = useMemo(() => (searchOpen ? getHome() : null), [searchOpen]);
+
   /** Suchtreffer gewählt: Karte dorthin und gleich die rote Markierung setzen */
-  function pick(p: Place) {
+  function pick(p: Place, remember = true) {
     setSearchOpen(false);
     if (needStart) setStart([p.lon, p.lat]);
     else openPin([p.lon, p.lat], null, p.name, true);
-    const next = [p, ...recent.filter((x) => x.key !== p.key)].slice(0, 6);
-    setRecent(next);
-    setSetting('planRecentPlaces', JSON.stringify(next));
+    if (remember) {
+      const next = [p, ...recent.filter((x) => x.key !== p.key)].slice(0, 6);
+      setRecent(next);
+      setSetting('planRecentPlaces', JSON.stringify(next));
+    }
     if (needStart) return;
     if (p.bbox && (p.bbox[2] - p.bbox[0] > 0.01 || p.bbox[3] - p.bbox[1] > 0.01)) {
       cameraRef.current?.fitBounds(fitBox(p.bbox, mapSize, fit), { padding: fit, duration: 800 });
@@ -1217,6 +1223,7 @@ export default function PlanEditor() {
         visible={searchOpen}
         title="Ort oder Gipfel suchen"
         near={view?.center ?? center}
+        quick={home ? [{ key: 'zuhause', icon: House, name: 'Zuhause', detail: home.name, onPress: () => pick(homePlace(home), false) }] : []}
         recent={recent}
         onClearRecent={() => { setRecent([]); setSetting('planRecentPlaces', '[]'); }}
         onHere={async () => {
@@ -1226,7 +1233,7 @@ export default function PlanEditor() {
           cameraRef.current?.flyTo({ center: me, zoom: Math.max(view?.zoom ?? 14, 14), duration: 600 });
           openPin(me, null, 'Mein Standort');
         }}
-        onPick={pick}
+        onPick={(p) => pick(p)}
         onClose={() => setSearchOpen(false)}
       />
 

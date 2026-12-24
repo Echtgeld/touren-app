@@ -1,7 +1,7 @@
 import { type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Expand, Flag, LocateFixed, MapPinPlus, Mountain, Navigation, Pause, Play, Route as RouteIcon, Settings, Signpost, Square, Undo2, X } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Expand, Flag, House, LocateFixed, MapPin, MapPinPlus, Mountain, Navigation, Pause, Play, Route as RouteIcon, Settings, Signpost, Square, Undo2, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppMap } from '@/components/AppMap';
 import { PlaceSheet } from '@/components/PlaceSheet';
 import { MapCamera } from '@/components/MapCamera';
+import { HomeSheet } from '@/components/HomeSheet';
+import { LocationSheet } from '@/components/LocationSheet';
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { type PeakArea, PeakLayer, peakArea, PeakPin } from '@/components/PeakLayer';
@@ -23,11 +25,12 @@ import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Button, RoundButton } from '@/components/ui';
 import { addMarker, deletePlan, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, speedKindOf, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
 import { clock, distanceParts, meterParts, meters, type Parts, speedParts } from '@/lib/format';
-import { avgSpeedReady, buildProfile, computeStats, type ProfilePoint, toLineString, type TourStats } from '@/lib/geo';
+import { avgSpeedReady, buildProfile, computeStats, haversine, type ProfilePoint, toLineString, type TourStats } from '@/lib/geo';
 import { MARKER_KINDS } from '@/lib/markers';
 import { autoDem } from '@/lib/dem';
 import { autoMatchTour } from '@/lib/mapMatch';
 import { findPeaks, mergePeaks, PEAK_RADIUS, type PeakVisit } from '@/lib/peaks';
+import { getHome } from '@/lib/home';
 import type { Place } from '@/lib/placeSearch';
 import { fillMissingPlaces } from '@/lib/places';
 import { ensurePermissions, pauseRecording, restoreRecording, resumeRecording, startRecording, stopRecording } from '@/lib/recorder';
@@ -38,7 +41,7 @@ import { getDefault } from '@/lib/defaults';
 import { type BackRoute, getBackRoute, getNavState, guideSource, locate, locateFrom, makeGuide, type NavState, resetNav, setBackRoute } from '@/lib/guideNav';
 import { planFromTour } from '@/lib/importExport';
 import { planTime } from '@/lib/planTime';
-import { brouterProfile, brouterRoute, type LngLat, type RouteResult, type RoutePoint, straightRoute, thinLine } from '@/lib/routing';
+import { brouterProfile, brouterRoute, type LngLat, routeFromLine, type RouteResult, type RoutePoint, straightRoute, thinLine } from '@/lib/routing';
 import { useAppActive } from '@/lib/useAppActive';
 
 type Value = { label: string; parts: Parts };
@@ -107,6 +110,12 @@ export default function RecordScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [goalSheet, setGoalSheet] = useState(false);
   const [near, setNear] = useState<LngLat | null>(null);
+  const [home, setHomeState] = useState(getHome);
+  const [homeSheet, setHomeSheet] = useState(false);
+  const [locationSheet, setLocationSheet] = useState(false);
+  /** Ziel-Fenster: Distanz und Ankunft am Startpunkt */
+  const [startInfo, setStartInfo] = useState('');
+  const startRequest = useRef<AbortController | null>(null);
   // Unteres Fenster: nur Zeiten, dazu die Werte oder dazu das Menü (wischen wie bei Komoot)
   const [stage, setStage] = useState<SheetStage>(1);
   const [sheetH, setSheetH] = useState(0);
@@ -312,13 +321,20 @@ export default function RecordScreen() {
     router.push({ pathname: '/plan/[id]', params: { id: String(id), from: 'aufzeichnen' } });
   }
 
+  /** Startpunkt der laufenden Aufzeichnung, davor der Anfang der Vorlage */
+  function startPoint(): LngLat | null {
+    const st = getRecordingState();
+    const first = st ? getPoints(st.tourId)[0] : null;
+    return first ? [first.lon, first.lat] : guide?.line[0] ?? null;
+  }
+
   async function backToStart() {
-    if (!guide) return;
+    const start = startPoint();
+    if (!guide || !start) return;
     setBusy('Weg zum Start wird berechnet …');
     try {
       const pos = await here();
       if (!pos) return Alert.alert('Kein Standort', 'Warte kurz, bis der Standort da ist.');
-      const start = guide.line[0];
       const { profile, kind } = routeKind(guide.sport);
       let r;
       try {
@@ -353,7 +369,7 @@ export default function RecordScreen() {
 
   /** Ziel gewählt (Suche oder langes Drücken auf die Karte): gibt es schon eine Vorlage, nachfragen */
   function chooseGoal(target: LngLat, name: string) {
-    setGoalSheet(false);
+    closeGoalSheet();
     if (!guide) return routeToGoal(target, name, false);
     setTimeout(() => {
       Alert.alert(name, 'Wie soll das Ziel dazukommen?', [
@@ -418,8 +434,60 @@ export default function RecordScreen() {
   }
 
   async function openGoalSheet() {
+    setHomeState(getHome());
+    setStartInfo('Weg wird berechnet …');
     setGoalSheet(true);
-    setNear(await here());
+    startRequest.current?.abort();
+    const ctrl = new AbortController();
+    startRequest.current = ctrl;
+    const pos = await here();
+    if (ctrl.signal.aborted) return;
+    setNear(pos);
+    const info = await wayToStart(pos, ctrl.signal);
+    if (!ctrl.signal.aborted) setStartInfo(info);
+  }
+
+  function closeGoalSheet() {
+    startRequest.current?.abort();
+    setGoalSheet(false);
+  }
+
+  /** Distanz und Ankunft am Startpunkt. Ohne Netz gilt der Weg, den man gekommen ist. */
+  async function wayToStart(pos: LngLat | null, signal: AbortSignal): Promise<string> {
+    const start = startPoint();
+    if (!pos || !start) return 'Warte noch auf den Standort';
+    if (haversine(pos[1], pos[0], start[1], start[0]) < 50) return 'Du bist am Startpunkt';
+    const st = getRecordingState();
+    const sportId = (st ? getTour(st.tourId)?.sport : null) ?? guide?.sport ?? sport ?? '';
+    const { profile, kind } = routeKind(sportId);
+    const text = (r: RouteResult) => `${distanceParts(r.distance).join(' ')} · Ankunft etwa ${clockTime(Date.now() + planTime(r.line, sportId, r.duration).main * 1000)}`;
+    // Bei schlechtem Empfang nicht lange warten
+    const limit = new AbortController();
+    const stop = () => limit.abort();
+    const timer = setTimeout(stop, 8000);
+    signal.addEventListener('abort', stop);
+    try {
+      return text(await brouterRoute([pos, start], profile, kind, limit.signal));
+    } catch {
+      const pts = st ? getPoints(st.tourId) : [];
+      if (pts.length < 2) return `${distanceParts(haversine(pos[1], pos[0], start[1], start[0])).join(' ')} Luftlinie`;
+      const track = pts.filter((p) => p.acc == null || p.acc <= 35).reverse().map((p): RoutePoint => [p.lon, p.lat, p.ele ?? undefined]);
+      return `${text(routeFromLine(thinLine(track), kind))} (wie gekommen)`;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', stop);
+    }
+  }
+
+  /** Ein zweites Fenster darf iOS erst öffnen, wenn das erste zu ist */
+  function editHome() {
+    closeGoalSheet();
+    setTimeout(() => setHomeSheet(true), 400);
+  }
+
+  function homeSaved() {
+    setHomeSheet(false);
+    setTimeout(openGoalSheet, 400);
   }
 
   /** Vom Standort über die noch nicht erreichten Wegpunkte neu berechnen */
@@ -465,13 +533,12 @@ export default function RecordScreen() {
   }
 
   /** Karte auf die ganze bisher aufgezeichnete Tour, die Vorlage und den Weg zum Start zoomen */
-  /** Zum Start: mit Vorlage deren Anfang, sonst der erste Punkt der laufenden Aufzeichnung */
+  /** Zum Startpunkt führen: Mit Vorlage bleibt sie blass sichtbar, sonst wird der Start zum Ziel */
   function goBackToStart() {
     if (guide) return backToStart();
-    const st = getRecordingState();
-    const first = st ? getPoints(st.tourId)[0] : null;
-    if (!first) return Alert.alert('Noch kein Start', 'Warte kurz, bis der erste GPS-Punkt da ist.');
-    routeToGoal([first.lon, first.lat], 'Start der Tour', false);
+    const start = startPoint();
+    if (!start) return Alert.alert('Noch kein Start', 'Warte kurz, bis der erste GPS-Punkt da ist.');
+    routeToGoal(start, 'Start der Tour', false);
   }
 
   function showWholeRoute() {
@@ -610,8 +677,10 @@ export default function RecordScreen() {
       />
 
       {busy && !guide && (
-        <View style={[styles.autoPause, { backgroundColor: c.surface, top: insets.top + 12 }, shadow]}>
-          <Text style={{ color: c.text, fontWeight: '600', fontSize: 13 }}>{busy}</Text>
+        <View pointerEvents="none" style={[styles.notes, { top: insets.top + 12 }]}>
+          <View style={[styles.pill, { backgroundColor: c.surface }, shadow]}>
+            <Text style={{ color: c.text, fontWeight: '600', fontSize: 13 }}>{busy}</Text>
+          </View>
         </View>
       )}
 
@@ -620,11 +689,26 @@ export default function RecordScreen() {
         title={guide ? 'Weiteres Ziel' : 'Ziel eingeben'}
         near={near}
         hint="Tipp: Lange auf die Karte drücken, um einen beliebigen Punkt als Ziel zu wählen."
+        quick={[
+          ...(recording || guide ? [{ key: 'start', icon: Undo2, name: 'Zurück zum Startpunkt', detail: startInfo, onPress: () => { closeGoalSheet(); goBackToStart(); } }] : []),
+          home
+            ? {
+                key: 'zuhause', icon: House, name: 'Zuhause',
+                detail: [home.name, near && `${distanceParts(haversine(near[1], near[0], home.lat, home.lon)).join(' ')} Luftlinie`].filter(Boolean).join(' · '),
+                onPress: () => chooseGoal([home.lon, home.lat], 'Zuhause'),
+              }
+            : { key: 'zuhause', icon: House, name: 'Zuhause festlegen', detail: 'Danach mit einem Tipp als Ziel wählen', onPress: editHome },
+        ]}
         onPick={(p: Place) => chooseGoal([p.lon, p.lat], p.name)}
-        onClose={() => setGoalSheet(false)}
+        onClose={closeGoalSheet}
       />
 
-      {recording && !(busy && !guide) && (
+      <HomeSheet visible={homeSheet} near={near} onClose={() => setHomeSheet(false)} onSaved={homeSaved} />
+
+      <LocationSheet visible={locationSheet} onClose={() => setLocationSheet(false)} />
+
+      {/* Mit Vorlage und offenem Menü ist zwischen Vorlage und Kartenknöpfen kein Platz */}
+      {recording && !(busy && !guide) && !(guide && stage === 2) && (
         <View pointerEvents="box-none" style={[styles.notes, { top: insets.top + (guide ? (nav || busy ? 84 : 64) : 12) }]}>
           {freshPeak && (
             <Pressable
@@ -711,7 +795,8 @@ export default function RecordScreen() {
         menu={(
           <View style={[styles.menu, { borderTopColor: c.line }]}>
             <MenuRow icon={RouteIcon} label="Tour verwalten" onPress={() => setTourMenu(true)} />
-            {hasPermission && <MenuRow icon={Flag} label={guide ? 'Zwischenstopp oder Ziel hinzufügen' : 'Ziel hinzufügen'} onPress={openGoalSheet} />}
+            {hasPermission && <MenuRow icon={Flag} label={guide ? 'Weiteres Ziel hinzufügen' : 'Ziel hinzufügen'} onPress={openGoalSheet} />}
+            <MenuRow icon={MapPin} label="Mein Standort" onPress={() => setLocationSheet(true)} />
             {recording && <MenuRow icon={MapPinPlus} label="Markierung setzen" onPress={() => setMarkerSheet(true)} />}
             {recording && <MenuRow icon={Mountain} label={`Erreichte Gipfel (${reached.length})`} onPress={() => setPeakSheet(true)} />}
             <MenuRow icon={Settings} label="Weitere Einstellungen" onPress={() => setMoreSettings(true)} />
@@ -820,8 +905,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.card,
   },
   guideRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  autoPause: { position: 'absolute', left: FLOAT_GAP, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
-  notes: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, gap: 8, alignItems: 'flex-start' },
+  notes: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, gap: 8, alignItems: 'center' },
   pill: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
   page: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 4 },
   cell: { width: '50%', alignItems: 'center', paddingHorizontal: 2 },

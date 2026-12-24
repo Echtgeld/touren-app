@@ -218,6 +218,14 @@ Code: `findPeaks` in `src/lib/peaks.ts`, `onLocations` in `src/lib/recordingExtr
 - **Mitteilung** kommt aus dem Standort-Task, also auch bei gesperrtem iPhone, je Gipfel und Aufzeichnung nur einmal. Abschaltbar unter „Gipfel melden“; Karte und Liste zeigen ihn trotzdem.
 - **Nach dem Anpassen an die Wege** kann die Spur weiter vom Gipfel weg liegen. Deshalb zählen beim Speichern auch die Original-Punkte, damit kein gemeldeter Gipfel wieder verschwindet.
 
+## Ziel-Fenster und Standort beim Aufzeichnen
+
+Code: `wayToStart` in `src/app/(tabs)/index.tsx`, `src/lib/home.ts`, `src/components/LocationSheet.tsx`.
+
+- **Zurück zum Startpunkt** meint den Start der laufenden Aufzeichnung, erst ohne Aufzeichnung den Anfang der Vorlage. Distanz und Ankunft kommen vom Weg über BRouter, nach 8 Sekunden oder ohne Netz vom aufgezeichneten Rückweg („wie gekommen“).
+- **Zuhause** liegt als Einstellung `homePlace` in der Datenbank, also auch in der Sicherung, und wird abgeglichen. Entfernen speichert einen leeren Text, damit es auf dem anderen Gerät ankommt.
+- **Höhe unter „Mein Standort“:** Im Vordergrund liefert expo-location die Höhe über dem Meer, beim Aufzeichnen im Hintergrund die über dem Ellipsoid. Hier darf deshalb nichts abgezogen werden.
+
 ## Tour als Film
 
 Code: `src/film/engine.ts` (Zeichnen und Video), `src/film/filmData.ts` (Inhalt), `src/app/film.tsx` (Seite).
