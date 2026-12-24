@@ -45,12 +45,14 @@ type ButtonProps = {
   variant?: 'primary' | 'secondary' | 'danger' | 'dark' | 'surface';
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Schriftgröße des iPhones nicht übernehmen (für Fenster mit fester Höhe) */
+  fixed?: boolean;
 };
 
 /** Höhe aller Knöpfe mit Text */
 export const BUTTON_HEIGHT = 44;
 
-export function Button({ title, icon: Icon, onPress, variant = 'primary', disabled, style }: ButtonProps) {
+export function Button({ title, icon: Icon, onPress, variant = 'primary', disabled, style, fixed }: ButtonProps) {
   const c = useColors();
   const bg = { primary: c.accent, secondary: c.surface2, danger: c.danger, dark: c.text, surface: c.surface }[variant];
   const fg = variant === 'secondary' || variant === 'surface' ? c.text : variant === 'dark' ? c.bg : c.onAccent;
@@ -62,7 +64,7 @@ export function Button({ title, icon: Icon, onPress, variant = 'primary', disabl
       style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.85 : 1 }, style]}
     >
       {Icon && <Icon size={18} color={fg} strokeWidth={2.2} />}
-      <Text style={{ flexShrink: 1, color: fg, fontSize: 15, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}>{title}</Text>
+      <Text style={{ flexShrink: 1, color: fg, fontSize: 15, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={!fixed} maxFontSizeMultiplier={1.2}>{title}</Text>
     </Pressable>
   );
 }

@@ -69,7 +69,7 @@ export default function PlansScreen() {
       keyExtractor={(p) => String(p.id)}
       ListHeaderComponent={
         <View style={{ gap: 12, marginBottom: 4 }}>
-          <Button icon={Plus} title="Neue Tour planen" onPress={() => router.push('/plan/neu')} />
+          <Button icon={Plus} title="Neue Tour planen" onPress={() => router.push('/plan/neu?from=planen')} />
           <Button icon={Mountain} title="Gipfel in deiner Nähe" variant="secondary" onPress={() => router.push('/gipfelkarte')} />
           <ChipRow count={3}>
             <SortButton fields={TOUR_SORTS} value={sort} onChange={setSort} />
@@ -83,7 +83,7 @@ export default function PlansScreen() {
             onClose={() => setSheet(null)}
             onDone={(single) => {
               setPlans(listPlans());
-              if (single) router.push(`/plan/${single}`);
+              if (single) router.push(`/plan/${single}?from=planen`);
             }}
           />
         </View>
@@ -95,7 +95,7 @@ export default function PlansScreen() {
         const both = time.mode === 'beide' && time.own != null;
         const line = JSON.stringify((JSON.parse(item.line) as number[][]).filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 300)) === 0).map((p) => [p[0], p[1]]));
         return (
-          <Pressable onPress={() => router.push(`/plan/${item.id}`)} style={styles.row}>
+          <Pressable onPress={() => router.push(`/plan/${item.id}?from=planen`)} style={styles.row}>
             <RouteThumb line={line} id={-item.id} />
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={{ fontSize: 18, fontWeight: '700', color: c.text }} numberOfLines={1}>{item.name}</Text>

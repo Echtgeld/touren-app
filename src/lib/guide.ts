@@ -40,7 +40,10 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Auf die Route tippen: Zwischenstopp genau dort
 • Punkt antippen: verschieben, entfernen oder den Weg bis dorthin umstellen. Beim Startpunkt auch Rundtour
 • „Wegen folgen“ aus: gerade, gestrichelte Linie. Das geht auch ohne Internet
-• Leiste unten, immer sichtbar: Zurück und Vorwärts (Schritte rückgängig machen oder wiederholen), Rundtour (zurück zum Start, nochmal tippen schaltet sie aus), Umkehren, Speichern, Nachfahren
+• Leiste unten, immer sichtbar: Zurück und Vorwärts (Schritte rückgängig machen oder wiederholen), Rundtour (zurück zum Start, nochmal tippen schaltet sie aus), Umkehren, Speichern, Nachfahren. „Zurück“ entfernt zuerst die rote Markierung, dann den letzten Punkt
+• Rundtour auf demselben Weg zurück: Ein Hinweis erscheint. Gibt es ohne großen Umweg einen anderen Rückweg, kannst du ihn dort übernehmen
+• Dünne gestrichelte Linie: Der Weg wird noch gesucht
+• Pfeil oben links mit ungespeicherten Punkten: Die App fragt, ob du speichern, verwerfen oder weiter planen willst
 • Zeit: aus deinem eigenen Tempo berechnet, sobald du mit der Sportart mindestens 5 km aufgezeichnet hast. In den Einstellungen unter „Zeit beim Planen“ wählst du Durchschnitt, Persönlich oder Beides
 • Strich oben am Fenster antippen oder nach oben wischen: Höhenprofil, Wegarten (z. B. Asphalt oder Schotter), höchster und tiefster Punkt
 • Runder Knopf mit Sportart-Symbol: Sportart ändern. „Rennrad“ plant auf Asphalt

@@ -18,8 +18,9 @@ const PAGES = [
 
 /** Offene Unterseiten dabei schließen, sonst sammeln sich im Hintergrund Karten an (der Browser erlaubt nur etwa 16) */
 function open(href: (typeof PAGES)[number]['href']) {
-  if (router.canDismiss()) router.dismissAll();
-  router.navigate(href);
+  // In einem Schritt, damit die Nachfrage beim Planen („noch nicht gespeichert“) den ganzen Wechsel aufhält
+  if (router.canDismiss()) router.dismissTo(href);
+  else router.navigate(href);
 }
 
 /** PC-Ansicht mit Seitenleiste oder Handy-Ansicht im Rahmen, umschaltbar */
