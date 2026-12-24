@@ -46,7 +46,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Runder Knopf mit Sportart-Symbol: Sportart ändern. „Rennrad“ plant auf Asphalt
 • Näher heranzoomen: Gipfel erscheinen mit Name und Höhe
 • Drei Punkte: Umbenennen, Bewerten, Wegpunkte als Liste, Meine Touren einblenden, GPX teilen, Löschen
-• „GPX importieren“ in der Liste: fertige Routen übernehmen, z. B. aus Komoot. Einzelne Dateien oder alle Dateien eines Ordners auf einmal
+• „Import“ in der Liste: fertige Routen (GPX) übernehmen, z. B. aus Komoot. Einzelne Dateien oder alle Dateien eines Ordners auf einmal
 
 *Nachfahren*
 • In einer Planung oder bei den drei Punkten einer Tour „Nachfahren“ tippen, danach „Starten“

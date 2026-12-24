@@ -3,7 +3,7 @@ import { CloudUpload, Mountain, Plus, Signpost } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Chip, ChipRow } from '@/components/Chip';
+import { Chip, ChipGap, ChipRow } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { GpxImportSheet } from '@/components/GpxImportSheet';
@@ -72,8 +72,9 @@ export default function PlansScreen() {
           <Button icon={Plus} title="Neue Tour planen" onPress={() => router.push('/plan/neu')} />
           <Button icon={Mountain} title="Gipfel in deiner Nähe" variant="secondary" onPress={() => router.push('/gipfelkarte')} />
           <ChipRow count={3}>
-            <SortButton fields={TOUR_SORTS} value={sort} onChange={setSort} fit />
-            <Chip fit label="GPX importieren" icon={<CloudUpload size={15} color={c.text} />} onPress={() => setSheet('import')} />
+            <SortButton fields={TOUR_SORTS} value={sort} onChange={setSort} />
+            <Chip label="Import" icon={<CloudUpload size={15} color={c.text} />} onPress={() => setSheet('import')} />
+            <ChipGap wide />
           </ChipRow>
           <GpxImportSheet
             visible={sheet === 'import'}
