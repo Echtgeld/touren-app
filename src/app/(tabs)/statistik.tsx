@@ -22,7 +22,7 @@ import { Tiles } from '@/components/Tiles';
 import { useRepeatedRoutes } from '@/lib/useRoutes';
 import { sportColors } from '@/theme/colors';
 import { dateLong, duration, km, kmh, meters } from '@/lib/format';
-import { useColors } from '@/theme/colors';
+import { trendColor, useColors } from '@/theme/colors';
 
 const PERIODS = ['Alle', 'Jahr', 'Monat', 'Woche', 'Tag'] as const;
 type Period = (typeof PERIODS)[number];
@@ -372,7 +372,7 @@ export default function StatsScreen() {
           value: x.value,
           sub: x.sub != null ? x.sub || ' ' : prevShown ? (
             <>
-              <Text style={{ fontWeight: '700', color: x.pct != null && x.pct > 0 ? '#9BB53A' : c.muted }}>
+              <Text style={{ fontWeight: '700', color: trendColor(c, x.pct != null && x.pct > 0) }}>
                 {x.pct == null ? '–' : `${x.pct > 0 ? '+' : ''}${x.pct} %`}
               </Text>
               {` gegen ${shown.prev}`}

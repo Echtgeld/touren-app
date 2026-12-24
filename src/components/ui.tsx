@@ -20,16 +20,16 @@ export function Segmented<T extends string>({ options, value, onChange, small }:
           <Pressable
             key={o}
             onPress={() => onChange(o)}
-            hitSlop={4}
+            hitSlop={small ? { top: 6, bottom: 6 } : 4}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             style={[
               { borderRadius: radius.pill, alignItems: 'center' },
-              small ? { minWidth: 88, paddingVertical: 7, paddingHorizontal: 14 } : { flex: 1, paddingVertical: 7, paddingHorizontal: 4 },
+              small ? { minWidth: 78, paddingVertical: 6, paddingHorizontal: 12 } : { flex: 1, paddingVertical: 7, paddingHorizontal: 4 },
               on && { backgroundColor: c.surface, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
             ]}
           >
-            <Text style={{ fontSize: small ? 15 : 14, fontWeight: '600', color: on ? c.text : c.muted }} numberOfLines={1} maxFontSizeMultiplier={1.2}>{o}</Text>
+            <Text style={{ fontSize: 14, fontWeight: '600', color: on ? c.text : c.muted }} numberOfLines={1} maxFontSizeMultiplier={1.2}>{o}</Text>
           </Pressable>
         );
       })}
@@ -97,7 +97,7 @@ export function SectionTitle({ children, icon: Icon }: { children: ReactNode; ic
   );
 }
 
-export type Value = { label: string; value: string };
+export type Value = { label: string; value: string; /** Farbe des Werts, z. B. bei Vergleichen (`trendColor`) */ color?: string };
 
 /** Ungefähre Breite eines Textes in fetter Schrift, in Vielfachen der Schriftgröße */
 const textWidth = (s: string) => [...s].reduce((a, ch) => a + (' .,:/·'.includes(ch) ? 0.32 : ch === 'm' ? 0.92 : 0.64), 0);
@@ -110,12 +110,12 @@ export const commonFontSize = (texts: string[], width: number, size: number) =>
   width > 0 ? Math.min(size, Math.floor((width / Math.max(1, ...texts.map(textWidth))) * 2) / 2) : size;
 
 /** Werte in gleich breiten Spalten, mittig und alle in derselben Schriftgröße. Eine unvollständige Zeile steht auch mittig. */
-export function ValueGrid({ items, columns = 3, small, gap = 14, fixed }: { items: Value[]; columns?: number; small?: boolean; /** Abstand zwischen den Zeilen */ gap?: number; /** Schriftgröße des iPhones nicht übernehmen und bei langen Texten alle gemeinsam verkleinern (für Fenster mit fester Höhe) */ fixed?: boolean }) {
+export function ValueGrid({ items, columns = 3, small, large, gap = 14, fixed }: { items: Value[]; columns?: number; small?: boolean; large?: boolean; /** Abstand zwischen den Zeilen */ gap?: number; /** Schriftgröße des iPhones nicht übernehmen und bei langen Texten alle gemeinsam verkleinern (für Fenster mit fester Höhe) */ fixed?: boolean }) {
   const c = useColors();
   const [width, setWidth] = useState(0);
   const cell = fixed ? width / columns - 2 : 0;
-  const valueSize = commonFontSize(items.map((v) => v.value), cell, small ? 15 : 17);
-  const labelSize = commonFontSize(items.map((v) => v.label), cell, small ? 11 : 12);
+  const valueSize = commonFontSize(items.map((v) => v.value), cell, small ? 15 : large ? 22 : 17);
+  const labelSize = commonFontSize(items.map((v) => v.label), cell, small ? 11 : large ? 14 : 12);
   const rows: Value[][] = [];
   for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
   return (
@@ -124,7 +124,7 @@ export function ValueGrid({ items, columns = 3, small, gap = 14, fixed }: { item
         <View key={r} style={{ flexDirection: 'row', justifyContent: 'center' }}>
           {row.map((v) => (
             <View key={v.label} style={{ width: `${100 / columns}%`, gap: 2, paddingHorizontal: 1 }}>
-              <Text style={{ fontSize: valueSize, fontWeight: '700', color: c.text, textAlign: 'center' }} numberOfLines={1} allowFontScaling={!fixed}>{v.value}</Text>
+              <Text style={{ fontSize: valueSize, fontWeight: '700', color: v.color ?? c.text, textAlign: 'center' }} numberOfLines={1} allowFontScaling={!fixed}>{v.value}</Text>
               <Text style={{ fontSize: labelSize, color: c.muted, textAlign: 'center' }} numberOfLines={1} allowFontScaling={!fixed}>{v.label}</Text>
             </View>
           ))}

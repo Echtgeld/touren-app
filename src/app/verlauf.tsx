@@ -1,8 +1,8 @@
 import { type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, ChevronLeft, ChevronRight, Expand, ZoomOut } from 'lucide-react-native';
+import { ArrowLeft, ChevronLeft, ChevronRight, Expand } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip } from '@/components/Chip';
@@ -17,9 +17,9 @@ import { RouteLayer } from '@/components/RouteLayer';
 import { RoundButton, ValueGrid } from '@/components/ui';
 import { getPoints, getTour, speedKindOf } from '@/lib/db';
 import { clock, duration, km, kmh, meters, kmExact } from '@/lib/format';
+import { ZOOM_COLOR, ZOOM_FOOT_HEIGHT, ZoomFoot } from '@/components/ZoomFoot';
 import { bounds, buildProfile, climbOf, gradeColors, gradeAt, toLineString } from '@/lib/geo';
 import { fitBox } from '@/lib/mapFit';
-import { IS_WEB } from '@/lib/platform';
 import { PROFILE_KINDS } from '@/lib/profiles';
 import { FLOAT_GAP, floatPanel, mapTop, radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
@@ -181,25 +181,11 @@ export default function ProfileView() {
         />
         {/* Legende und Fußzeile haben eine feste Höhe: Das Fenster bleibt beim Umschalten und Zoomen gleich groß */}
         <View style={styles.legend}>{kind.id === 'hoehe' ? <GradeLegend size={12} /> : <SpeedLegend size={12} />}</View>
-        <View style={styles.foot}>
-          {range ? (
-            <>
-              <View style={{ width: 14, height: 6, borderRadius: 3, backgroundColor: ZOOM_COLOR }} />
-              <Text style={{ flex: 1, fontSize: 13, color: c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
-                {km(range[1] - range[0])}
-                {rangeClimb(rangePts)}
-              </Text>
-              <Pressable hitSlop={8} onPress={showAll} style={[styles.reset, { backgroundColor: c.surface2 }]}>
-                <ZoomOut size={14} color={c.text} />
-                <Text style={{ fontSize: 12, fontWeight: '600', color: c.text }} allowFontScaling={false}>Ganze Tour</Text>
-              </Pressable>
-            </>
-          ) : (
-            <Text style={{ flex: 1, fontSize: 13, color: c.muted, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
-              {IS_WEB ? 'Mausrad im Diagramm zoomt' : 'Ziehen zeigt die Stelle, zwei Finger zoomen'}
-            </Text>
-          )}
-        </View>
+        <ZoomFoot
+          text={range ? `${km(range[1] - range[0])}${rangeClimb(rangePts)}` : null}
+          hint="Ziehen zeigt die Stelle, zwei Finger zoomen"
+          onReset={showAll}
+        />
       </View>
 
       <OptionSheet
@@ -213,9 +199,6 @@ export default function ProfileView() {
     </View>
   );
 }
-
-/** Farbe des gezoomten Bereichs auf der Karte */
-const ZOOM_COLOR = '#7048E8';
 
 /** Auf- und Abstieg im gezoomten Bereich */
 function rangeClimb(pts: { ele: number | null }[]) {
@@ -234,13 +217,10 @@ const HEAD_HEIGHT = 32;
 const VALUES_HEIGHT = 40;
 const CHART_HEIGHT = 130;
 const LEGEND_HEIGHT = 16;
-const FOOT_HEIGHT = 26;
-const PANEL_HEIGHT = 2 * PAD + HEAD_HEIGHT + VALUES_HEIGHT + CHART_HEIGHT + LEGEND_HEIGHT + FOOT_HEIGHT + 4 * ROW_GAP;
+const PANEL_HEIGHT = 2 * PAD + HEAD_HEIGHT + VALUES_HEIGHT + CHART_HEIGHT + LEGEND_HEIGHT + ZOOM_FOOT_HEIGHT + 4 * ROW_GAP;
 
 const styles = StyleSheet.create({
   panel: { ...floatPanel, padding: PAD, gap: ROW_GAP },
   legend: { height: LEGEND_HEIGHT, justifyContent: 'center' },
-  foot: { height: FOOT_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
   head: { height: HEAD_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  reset: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, height: FOOT_HEIGHT, borderRadius: radius.pill },
 });

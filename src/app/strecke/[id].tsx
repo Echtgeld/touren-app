@@ -14,7 +14,7 @@ import { dateLong, durationExact, km, kmh, speedDiff, time, timeDiff } from '@/l
 import { usePcLayout } from '@/lib/platform';
 import { deviations, loadTrack, sameWay } from '@/lib/routeCompare';
 import { fastest, routeName, routeOf } from '@/lib/sameRoute';
-import { FLOAT_GAP, radius, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, radius, shadow, trendColor, useColors } from '@/theme/colors';
 
 const METRICS = ['Zeit', 'Ø-Tempo'] as const;
 /** Farben abweichender Wege, auch bei Farbsehschwäche untereinander und vom Blau der Strecke zu unterscheiden */
@@ -154,8 +154,8 @@ export default function RouteScreen() {
             </View>
 
             {byAge.length > 1 && best && (
-              // Bewusst flach, damit über der Liste mehr Platz für die Karte bleibt
-              <Card style={{ gap: 4, paddingTop: 8, paddingBottom: 12 }}>
+              // Höchstens so hoch, dass der Bereich am Handy zusammen mit der Karte auf den Bildschirm passt (414 × 896)
+              <Card style={{ gap: 6, paddingTop: 12, paddingBottom: 14 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <SectionTitle icon={TrendingUp}>Entwicklung</SectionTitle>
                   <Segmented small options={METRICS} value={metric} onChange={setMetric} />
@@ -167,10 +167,10 @@ export default function RouteScreen() {
                   format={(v) => (isTime ? durationExact(v) : kmh(v))}
                   runs={byAge.map((t) => ({ value: valueOf(t), short: shortDate(t.started_at), text: `${dateLong(t.started_at)} · ${durationExact(t.moving_time)} · ${kmh(t.avg_speed)}` }))}
                 />
-                <View style={{ height: 2 }} />
                 <ValueGrid
                   columns={2}
                   gap={8}
+                  large
                   fixed
                   items={
                     isTime
@@ -178,13 +178,13 @@ export default function RouteScreen() {
                           { label: 'Bestzeit', value: durationExact(best.moving_time) },
                           { label: 'Durchschnitt', value: durationExact(totalTime / timed.length) },
                           { label: 'Zuletzt', value: durationExact(timed[0].moving_time) },
-                          { label: 'Seit Beginn', value: timeDiff(timed[0].moving_time - byAge[0].moving_time) },
+                          { label: 'Seit Beginn', value: timeDiff(timed[0].moving_time - byAge[0].moving_time), color: trendColor(c, Math.round(timed[0].moving_time - byAge[0].moving_time) < 0) },
                         ]
                       : [
                           { label: 'Bestes', value: kmh(byAge[bestIdx].avg_speed) },
                           { label: 'Durchschnitt', value: kmh(timed.reduce((a, t) => a + t.distance, 0) / totalTime) },
                           { label: 'Zuletzt', value: kmh(timed[0].avg_speed) },
-                          { label: 'Seit Beginn', value: speedDiff(timed[0].avg_speed - byAge[0].avg_speed) },
+                          { label: 'Seit Beginn', value: speedDiff(timed[0].avg_speed - byAge[0].avg_speed), color: trendColor(c, Math.round((timed[0].avg_speed - byAge[0].avg_speed) * 36) > 0) },
                         ]
                   }
                 />
@@ -220,7 +220,7 @@ export default function RouteScreen() {
                       <View style={{ alignItems: 'flex-end', gap: 2 }}>
                         <Text style={{ fontSize: 15, fontWeight: '700', color: c.text, fontVariant: ['tabular-nums'] }}>{t.moving_time > 0 ? durationExact(t.moving_time) : '–'}</Text>
                         {best && t.moving_time > 0 && (
-                          <Text style={{ fontSize: 13, color: t.id === best.id ? c.accentText : c.muted, fontWeight: t.id === best.id ? '700' : '400', fontVariant: ['tabular-nums'] }}>
+                          <Text style={{ fontSize: 13, color: trendColor(c, t.id === best.id), fontWeight: t.id === best.id ? '700' : '400', fontVariant: ['tabular-nums'] }}>
                             {t.id === best.id ? 'Bestzeit' : timeDiff(t.moving_time - best.moving_time)}
                           </Text>
                         )}

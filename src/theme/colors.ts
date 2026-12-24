@@ -57,6 +57,9 @@ export function useColors(): Colors {
   return useColorScheme() === 'dark' ? dark : light;
 }
 
+/** Farbregel für Vergleiche: grün = besser als vorher oder Bestwert, grau = schlechter oder gleich, nie rot */
+export const trendColor = (c: Colors, better: boolean) => (better ? c.accentText : c.muted);
+
 export const useDark = () => useColorScheme() === 'dark';
 
 export const radius = { s: 9, m: 12, card: 16, l: 22, pill: 999 };

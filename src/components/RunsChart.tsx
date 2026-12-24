@@ -1,19 +1,19 @@
 import { useState } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { IS_WEB } from '@/lib/platform';
 import { pressPoint } from '@/lib/pressPoint';
 import { useColors } from '@/theme/colors';
 
-export type RunValue = { value: number; /** Beschriftung an der Achse unten */ short: string; /** Text unter dem Diagramm, solange die Maus auf dem Punkt steht */ text: string };
+export type RunValue = { value: number; /** Beschriftung an der Achse unten */ short: string; /** Text anstelle der Daten an der Achse, solange die Maus auf dem Punkt steht */ text: string };
 
 /** So nah (Punkte) muss ein Tipp an einer Fahrt liegen */
 const REACH = 26;
-const PAD = { left: 66, right: 14, top: 20, bottom: 22 };
+const PAD = { left: 66, right: 8, top: 20, bottom: 22 };
 
 /** Entwicklung über alle Fahrten einer Strecke, älteste links. Antippen öffnet die Tour, am PC zeigt die Maus darüber Datum und Werte. */
-export function RunsChart({ runs, best, format, onOpen, height = 122 }: { runs: RunValue[]; /** Index der besten Fahrt */ best: number; format: (v: number) => string; /** Fahrt angetippt (Index) */ onOpen: (i: number) => void; height?: number }) {
+export function RunsChart({ runs, best, format, onOpen, height = 164 }: { runs: RunValue[]; /** Index der besten Fahrt */ best: number; format: (v: number) => string; /** Fahrt angetippt (Index) */ onOpen: (i: number) => void; height?: number }) {
   const c = useColors();
   const [w, setW] = useState(0);
   const [sel, setSel] = useState<number | null>(null);
@@ -50,6 +50,7 @@ export function RunsChart({ runs, best, format, onOpen, height = 122 }: { runs: 
       }
     : {};
   return (
+    <View style={{ gap: 2 }}>
       <Pressable
         onLayout={(e) => setW(e.nativeEvent.layout.width)}
         style={{ height }}
@@ -63,7 +64,7 @@ export function RunsChart({ runs, best, format, onOpen, height = 122 }: { runs: 
         {w > 0 && (
           <Svg width={w} height={height} pointerEvents="none">
             {[lo, (lo + hi) / 2, hi].map((t) => (
-              <Line key={`l${t}`} x1={PAD.left} x2={w - PAD.right} y1={y(t)} y2={y(t)} stroke={c.line} strokeDasharray="3 4" />
+              <Line key={`l${t}`} x1={PAD.left} x2={w} y1={y(t)} y2={y(t)} stroke={c.line} strokeDasharray="3 4" />
             ))}
             {[lo, (lo + hi) / 2, hi].map((t) => (
               <SvgText key={`t${t}`} x={PAD.left - 8} y={y(t) + 4} fontSize={12} fill={c.muted} textAnchor="end">{format(t)}</SvgText>
@@ -73,21 +74,25 @@ export function RunsChart({ runs, best, format, onOpen, height = 122 }: { runs: 
             {runs.map((_, i) => (
               <Circle key={i} cx={x(i)} cy={y(runs[i].value)} r={i === shown || i === best ? 6.5 : r} fill={i === best ? c.route : c.accent} stroke={c.surface} strokeWidth={2} />
             ))}
-            {best >= 0 && (
-              <SvgText x={x(best)} y={y(runs[best].value) - 11} fontSize={12} fontWeight="bold" fill={c.text} textAnchor={anchor(best)}>Beste</SvgText>
-            )}
+            {/* erst mit Rand in der Kartenfarbe, damit die Schrift auch über der Linie lesbar ist */}
+            {best >= 0 &&
+              [c.surface, undefined].map((halo) => (
+                <SvgText key={halo ?? 'text'} x={x(best)} y={y(runs[best].value) - 11} fontSize={12} fontWeight="bold" fill={halo ?? c.text} stroke={halo} strokeWidth={halo ? 5 : 0} strokeLinejoin="round" textAnchor={anchor(best)}>Beste</SvgText>
+              ))}
             {shown != null ? (
               <SvgText x={w / 2} y={height - 5} fontSize={13} fontWeight="bold" fill={c.text} textAnchor="middle">{runs[shown].text}</SvgText>
             ) : (
               <>
                 {[0, runs.length - 1].map((i) => (
-                  <SvgText key={`x${i}`} x={x(i)} y={height - 5} fontSize={12} fill={c.muted} textAnchor={anchor(i)}>{runs[i].short}</SvgText>
+                  <SvgText key={`x${i}`} x={i ? w : x(i)} y={height - 5} fontSize={12} fill={c.muted} textAnchor={anchor(i)}>{runs[i].short}</SvgText>
                 ))}
-                <SvgText x={PAD.left + iw / 2} y={height - 5} fontSize={14} fontWeight="600" fill={c.text} textAnchor="middle">Punkt öffnet die Tour</SvgText>
               </>
             )}
           </Svg>
         )}
       </Pressable>
+      {/* eigene Zeile außerhalb der Zeichnung: steht bei jeder Zahl von Fahrten an derselben Stelle */}
+      <Text style={{ fontSize: 14, lineHeight: 19, fontWeight: '600', color: c.text, textAlign: 'center' }} numberOfLines={1} maxFontSizeMultiplier={1.2}>Punkt öffnet die Tour</Text>
+    </View>
   );
 }
