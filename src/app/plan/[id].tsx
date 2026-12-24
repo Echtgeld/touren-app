@@ -1262,8 +1262,8 @@ export default function PlanEditor() {
             <View style={{ gap: 8 }}>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {/* Links Start und Ziel, zusammen so breit wie „Wegen folgen“, rechts der Zwischenstopp */}
-                <View style={{ flex: 1, flexDirection: 'row', gap: 8 }}>{pinModes.slice(0, -1).map(modeChoice)}</View>
-                {pinModes.slice(-1).map(modeChoice)}
+                <View style={styles.column}>{pinModes.slice(0, -1).map(modeChoice)}</View>
+                <View style={styles.column}>{pinModes.slice(-1).map(modeChoice)}</View>
               </View>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {goal && points.length === 0 ? (
@@ -1522,6 +1522,7 @@ const styles = StyleSheet.create({
   sheet: { left: FLOAT_GAP, right: FLOAT_GAP, bottom: FLOAT_GAP, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 },
   // Alle Knöpfe im Fenster eines neuen Punkts: gleich hoch, zwei je Zeile gleich breit
   half: { flexGrow: 1, flexShrink: 1, flexBasis: 0, height: 42, minHeight: 42, paddingVertical: 0, paddingHorizontal: 6 },
+  column: { flex: 1, flexDirection: 'row', gap: 8 },
   choice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: radius.pill },
   radioDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   tool: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 5.5, borderWidth: 1.5, borderRadius: radius.m },
