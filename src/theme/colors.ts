@@ -1,43 +1,55 @@
 import { useColorScheme } from 'react-native';
 
-// Farben wie in der Einkaufsliste: hell/dunkel automatisch, grüner Akzent, weiße Karten.
+import { IS_WEB } from '@/lib/platform';
+
+// Farben an Komoot angelehnt (dunkel aus Screenshots abgelesen): warmes Grau, gelbgrüner Akzent. Hell/dunkel automatisch.
+// Im hellen Modus ist der Akzent dunkler, damit Schrift und Symbole auf Weiß lesbar bleiben.
 const light = {
-  bg: '#F2F3F5',
+  bg: '#F4F2EC',
   surface: '#FFFFFF',
-  surface2: '#F2F4F1',
-  text: '#1B1D1F',
-  muted: '#6F7479',
-  line: '#E7E9EC',
-  accent: '#3F8F4B',
-  accentSoft: '#E4F1E5',
-  accentText: '#2D6B37',
+  surface2: '#E9E6DC',
+  text: '#1B1A16',
+  muted: '#6D6A63',
+  line: '#E5E2D9',
+  accent: '#6A7114',
+  accentSoft: '#EEF0CF',
+  accentText: '#565C0E',
   danger: '#D64545',
   route: '#E8642C',
   /** Linie einer Tour auf Karten und in Vorschauen (blau wie bei Komoot, gleich wie beim Planen) */
   track: '#2F6FDE',
-  /** runde Knöpfe auf Karten: deutlich abgesetzt von der Karte */
-  mapButton: '#FFFFFF',
-  mapButtonBorder: 'rgba(0,0,0,0.12)',
+  /** Höhenprofil ohne starke Steigung */
+  elevation: '#7DA534',
+  /** Knöpfe auf Karten wie bei Komoot: leicht durchscheinend, kaum sichtbarer Rand, kein Schatten */
+  mapButton: 'rgba(255,255,255,0.78)',
+  mapButtonBorder: 'rgba(0,0,0,0.08)',
+  /** Symbol eines eingeschalteten Kartenknopfs (blau wie der Standortpunkt) */
+  mapButtonActive: '#1F62D6',
   onAccent: '#FFFFFF',
 };
 
 const dark: typeof light = {
-  bg: '#0F1112',
-  surface: '#1B1E20',
-  surface2: '#25292B',
-  text: '#EEF0F1',
-  muted: '#9AA1A6',
-  line: '#2C3033',
-  accent: '#5CB86A',
-  accentSoft: '#1F3324',
-  accentText: '#8FD49A',
-  danger: '#FF6B6B',
-  route: '#FF7A3D',
+  bg: '#1B1A16',
+  surface: '#32312F',
+  surface2: '#454442',
+  text: '#EEEDE9',
+  muted: '#ABA9A4',
+  line: '#4A4947',
+  accent: '#C1C054',
+  accentSoft: '#4A4A2A',
+  accentText: '#D3D67C',
+  danger: '#FF8A75',
+  route: '#F98F52',
   track: '#2F6FDE',
-  mapButton: '#30353A',
-  mapButtonBorder: 'rgba(255,255,255,0.28)',
-  onAccent: '#FFFFFF',
+  elevation: '#88AD3C',
+  mapButton: 'rgba(40,39,37,0.66)',
+  mapButtonBorder: 'rgba(255,255,255,0.10)',
+  mapButtonActive: '#8AB8FF',
+  onAccent: '#1B1A16',
 };
+
+/** Punkte einer Route auf der Karte wie bei Komoot, die Beschriftung darauf ist dunkel */
+export const POINT = { start: '#B1B88F', via: '#EEEDE9', end: '#F9BF99', text: '#1B1A16' };
 
 export type Colors = typeof light;
 
@@ -49,6 +61,24 @@ export const useDark = () => useColorScheme() === 'dark';
 
 export const radius = { s: 9, m: 12, card: 16, l: 22, pill: 999 };
 
+/** Abstand aller schwebenden Fenster und Knöpfe zum Bildschirmrand, seitlich und unten gleich */
+export const FLOAT_GAP = 12;
+/** Durchmesser der runden Knöpfe auf Karten, für den Finger größer als für die Maus */
+export const MAP_BUTTON = IS_WEB ? 32 : 40;
+/** Symbole in den Kartenknöpfen */
+export const MAP_ICON = IS_WEB ? 16 : 20;
+/** Der Finger trifft auch knapp daneben: mindestens 44 Punkte Tippfläche */
+export const MAP_BUTTON_SLOP = IS_WEB ? 6 : 4;
+/** Oberkante der Knöpfe oben auf der Karte. Der sichere Bereich reicht am iPhone tiefer als Uhr und Akku. */
+export const mapTop = (inset: number) => (inset >= 40 ? inset - 6 : inset + 8);
+/** Form aller runden Kartenknöpfe */
+export const mapButtonBox = { width: MAP_BUTTON, height: MAP_BUTTON, borderRadius: MAP_BUTTON / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' } as const;
+/** Schwebendes Fenster am unteren Bildschirmrand, unten runder, passend zu den Ecken des iPhones */
+export const floatPanel = {
+  position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, bottom: FLOAT_GAP,
+  borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, borderBottomLeftRadius: 34, borderBottomRightRadius: 34,
+} as const;
+
 export const shadow = {
   shadowColor: '#101828',
   shadowOpacity: 0.08,
@@ -57,7 +87,7 @@ export const shadow = {
   elevation: 2,
 };
 
-/** Schatten der Kartenknöpfe, kräftiger als bei Karten, damit sie sich von der Karte abheben */
+/** Kräftiger Schatten für farbige Knöpfe über Karten */
 export const mapShadow = {
   shadowColor: '#000000',
   shadowOpacity: 0.3,

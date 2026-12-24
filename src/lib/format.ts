@@ -13,6 +13,24 @@ export function duration(seconds: number) {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')} h` : `${m}:${String(sec).padStart(2, '0')} min`;
 }
 
+/** Dauer immer mit Sekunden, zum Vergleichen von Fahrten: „1:02:10 h“, „44:18 min“ */
+export function durationExact(seconds: number) {
+  const s = Math.floor(seconds);
+  return s < 3600 ? duration(s) : `${clock(s)} h`;
+}
+
+/** Zeitunterschied mit Vorzeichen: „+2:10 min“, „−0:45 min“ */
+export function timeDiff(seconds: number) {
+  const s = Math.round(seconds);
+  return `${s > 0 ? '+' : s < 0 ? '−' : '±'}${durationExact(Math.abs(s))}`;
+}
+
+/** Tempounterschied mit Vorzeichen: „+0,4 km/h“ (Eingabe in m/s) */
+export function speedDiff(ms: number) {
+  const v = Math.round(ms * 36);
+  return `${v > 0 ? '+' : v < 0 ? '−' : '±'}${kmh(Math.abs(v) / 36)}`;
+}
+
 export const dateLong = (ms: number) =>
   new Date(ms).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
 

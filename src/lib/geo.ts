@@ -20,10 +20,11 @@ export type TourStats = {
   avgSpeed: number; // m/s, bezogen auf Bewegungszeit
   maxSpeed: number; // m/s
   currentSpeed: number | null; // m/s
+  farthest: number; // m, größte Entfernung vom Startpunkt (Luftlinie)
 };
 
-/** Punkt für Profile: x = zurückgelegte Distanz in m */
-export type ProfilePoint = { d: number; ele: number | null; speed: number | null; lat: number; lon: number; t: number };
+/** Punkt für Profile: d = zurückgelegte Distanz in m, mt = Bewegungszeit bis hierher in s */
+export type ProfilePoint = { d: number; ele: number | null; speed: number | null; lat: number; lon: number; t: number; mt: number };
 
 const R = 6371000;
 const MAX_ACCURACY = 35; // ungenauere Punkte ignorieren (m)
@@ -131,6 +132,14 @@ function smoothElevation(points: TrackPoint[], window = 5): (number | null)[] {
   });
 }
 
+/** Anteil der Zeit zwischen zwei Punkten, der als Bewegung zählt: dt oder 0 */
+function movingPart(d: number, dt: number) {
+  if (dt <= 0 || d / dt < MOVING_SPEED) return 0;
+  // Längere Lücke, in der man aber eindeutig weitergekommen ist (z. B. fehlende GPS-Punkte):
+  // zählt als Bewegung, sonst wird die Bewegungszeit viel zu kurz.
+  return dt <= MAX_GAP || d / dt <= MAX_GAP_SPEED ? dt : 0;
+}
+
 export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: number | null, kind: SpeedKind = 'fuss'): TourStats {
   const points = usablePoints(raw);
   const eles = smoothElevation(points);
@@ -141,6 +150,7 @@ export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: num
   let ascent = 0;
   let descent = 0;
   let maxSpeed = 0;
+  let farthest = 0;
   let minEle: number | null = null;
   let maxEle: number | null = null;
   let refEle: number | null = null;
@@ -160,16 +170,14 @@ export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: num
       }
     }
     if (i === 0) continue;
+    farthest = Math.max(farthest, haversine(points[0].lat, points[0].lon, points[i].lat, points[i].lon));
     const a = points[i - 1];
     const b = points[i];
     if (a.seg !== b.seg) continue; // keine Verbindung über eine Pause hinweg
     const d = haversine(a.lat, a.lon, b.lat, b.lon);
     const dt = (b.t - a.t) / 1000;
     distance += d;
-    if (dt > 0 && dt <= MAX_GAP && d / dt >= MOVING_SPEED) movingTime += dt;
-    // Längere Lücke, in der man aber eindeutig weitergekommen ist (z. B. fehlende GPS-Punkte):
-    // zählt als Bewegung, sonst wird die Bewegungszeit viel zu kurz.
-    else if (dt > MAX_GAP && d / dt >= MOVING_SPEED && d / dt <= MAX_GAP_SPEED) movingTime += dt;
+    movingTime += movingPart(d, dt);
     const s = speeds[i];
     if (s != null && s < 60) maxSpeed = Math.max(maxSpeed, s);
   }
@@ -188,7 +196,16 @@ export function computeStats(raw: TrackPoint[], startedAt: number, endedAt?: num
     avgSpeed: movingTime > 0 ? distance / movingTime : 0,
     maxSpeed,
     currentSpeed: last?.speed != null && last.speed >= 0 ? last.speed : null,
+    farthest,
   };
+}
+
+/**
+ * Ob das Ø-Tempo beim Aufzeichnen schon etwas aussagt. Kurz nach dem Start springt das GPS um einige
+ * Meter, das ergibt bei wenigen Sekunden Bewegungszeit ein viel zu hohes Tempo.
+ */
+export function avgSpeedReady(s: TourStats) {
+  return s.distance >= 100 && s.movingTime >= 60 && s.farthest >= 50;
 }
 
 /**
@@ -275,11 +292,14 @@ export function buildProfile(raw: TrackPoint[], kind: SpeedKind = 'fuss'): Profi
   const speeds = smoothSpeeds(points, dist, minT, maxT).map((v) => (v != null && v >= MOVING_SPEED ? v : null));
   const out: ProfilePoint[] = [];
   let d = 0;
+  let mt = 0;
   for (let i = 0; i < points.length; i++) {
     if (i > 0 && points[i - 1].seg === points[i].seg) {
-      d += haversine(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon);
+      const step = haversine(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon);
+      d += step;
+      mt += movingPart(step, (points[i].t - points[i - 1].t) / 1000);
     }
-    out.push({ d, ele: eles[i], speed: speeds[i], lat: points[i].lat, lon: points[i].lon, t: points[i].t });
+    out.push({ d, ele: eles[i], speed: speeds[i], lat: points[i].lat, lon: points[i].lon, t: points[i].t, mt });
   }
   return out;
 }

@@ -3,18 +3,21 @@ import { ArchiveRestore, BookOpen, ChevronDown, ChevronUp, Boxes, Check, Downloa
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { Chip } from '@/components/Chip';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Avatar, AVATARS } from '@/components/Avatar';
 import { DefaultsSection } from '@/components/DefaultsSection';
+import { PlanTimeSection } from '@/components/PlanTimeSection';
+import { HomeSection } from '@/components/HomeSection';
 import { GuideText } from '@/components/GuideText';
 import { VoiceSection } from '@/components/VoiceSection';
 import { RecordingSettings } from '@/components/RecordingSettings';
 import { Section } from '@/components/Section';
 import { Button, Segmented } from '@/components/ui';
-import { daysSinceBackup, exportBackup, importBackup } from '@/lib/backup';
+import { daysSinceBackup, exportBackup, importBackup, restartApp } from '@/lib/backup';
 import { pickAvatarPhoto } from '@/lib/avatarPhoto';
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/theme/appearance';
-import { addSport, type Collection, deleteCollection, getSetting, hideSport, listCollections, listSports, renameCollection, reorderSports, setSetting, type Sport, updateSport } from '@/lib/db';
+import { addSport, type Collection, deleteCollection, getRecordingState, getSetting, hideSport, listCollections, listSports, renameCollection, reorderSports, setSetting, type Sport, updateSport } from '@/lib/db';
 import { GUIDE, SERVICES } from '@/lib/guide';
 import { VERSION_TEXT } from '@/lib/version';
 import { placeNamesEnabled, setPlaceNamesEnabled } from '@/lib/places';
@@ -70,9 +73,19 @@ export default function SettingsScreen() {
   }
 
   async function onRestore() {
+    // Danach startet die App neu, das würde die Aufzeichnung unterbrechen. Am PC wird nie aufgezeichnet,
+    // eine Sicherung vom iPhone kann den Vermerk aber mitbringen.
+    if (!IS_WEB && getRecordingState()) return Alert.alert('Gerade nicht möglich', 'Beende zuerst die laufende Aufzeichnung.');
     try {
       const r = await importBackup();
-      if (r) Alert.alert('Wiederhergestellt', `${r.imported} Touren übernommen${r.skipped ? `, ${r.skipped} waren schon vorhanden` : ''}.`);
+      if (!r) return;
+      const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+      const text = [
+        `Übernommen: ${n(r.imported, 'Tour', 'Touren')}, ${n(r.plans, 'Planung', 'Planungen')}, ${n(r.collections, 'Sammlung', 'Sammlungen')}.`,
+        r.skipped ? `Schon vorhanden: ${n(r.skipped, 'Tour', 'Touren')}.` : '',
+        r.settings ? 'Auch Einstellungen wurden übernommen. Summit startet dafür jetzt neu.' : '',
+      ];
+      Alert.alert('Wiederhergestellt', text.filter(Boolean).join('\n'), [{ text: 'OK', onPress: () => { if (r.settings) restartApp(); } }]);
       reload();
     } catch (e) {
       Alert.alert('Wiederherstellen fehlgeschlagen', `Die Datei ist keine Touren-Sicherung. (${String(e)})`);
@@ -139,7 +152,7 @@ export default function SettingsScreen() {
                 setAvatar(e);
                 setSetting('profileAvatar', e);
               }}
-              style={[styles.iconPick, { backgroundColor: e === avatar ? c.accent : c.surface2 }]}
+              style={[styles.iconPick, { backgroundColor: e === avatar ? c.accentSoft : c.surface2, borderColor: e === avatar ? c.accent : 'transparent' }]}
             >
               <Text style={{ fontSize: 28 }}>{e}</Text>
             </Pressable>
@@ -236,9 +249,7 @@ export default function SettingsScreen() {
           {MAP_TYPES.map((m) => {
             const on = m.id === mapType.id;
             return (
-              <Pressable key={m.id} onPress={() => setMapType(m.id)} style={[styles.chip, { backgroundColor: on ? c.accent : c.surface2 }]}>
-                <Text style={{ fontSize: 15, fontWeight: '600', color: on ? c.onAccent : c.text }}>{m.label}</Text>
-              </Pressable>
+              <Chip key={m.id} fit plain label={m.label} active={on} onPress={() => setMapType(m.id)} />
             );
           })}
         </View>
@@ -246,6 +257,10 @@ export default function SettingsScreen() {
       </Section>
 
       <DefaultsSection sports={sports} />
+
+      <HomeSection />
+
+      <PlanTimeSection sports={sports} />
 
       {!IS_WEB && <VoiceSection />}
 
@@ -311,8 +326,8 @@ export default function SettingsScreen() {
       >
         <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
           {IS_WEB
-            ? 'Speichert alle Touren in einer Datei. Eine Sicherung vom iPhone kannst du hier laden, und umgekehrt.'
-            : 'Speichert alle Touren in einer Datei, z. B. in „Dateien“, auf dem PC oder per AirDrop. Damit kannst du alles auf ein neues iPhone übernehmen.'}
+            ? 'Speichert alles in einer Datei: Touren, Planungen, Sammlungen und Einstellungen. Eine Sicherung vom iPhone kannst du hier laden, und umgekehrt.'
+            : 'Speichert alles in einer Datei: Touren, Planungen, Sammlungen und Einstellungen. Lege sie z. B. in „Dateien“, auf dem PC oder per AirDrop ab. Damit kannst du alles auf ein neues iPhone übernehmen.'}
         </Text>
         <Button
           variant="secondary"
@@ -376,9 +391,9 @@ export default function SettingsScreen() {
               <Pressable
                 key={key}
                 onPress={() => setDraft((d) => (d ? { ...d, icon: key } : d))}
-                style={[styles.iconPick, { backgroundColor: on ? c.accent : c.surface2 }]}
+                style={[styles.iconPick, { backgroundColor: on ? c.accentSoft : c.surface2, borderColor: on ? c.accent : 'transparent' }]}
               >
-                <SportSymbol icon={key} size={24} color={on ? c.onAccent : undefined} />
+                <SportSymbol icon={key} size={24} color={on ? c.accentText : undefined} />
               </Pressable>
             );
           })}
@@ -394,9 +409,8 @@ const styles = StyleSheet.create({
   iconBtn: { padding: 6 },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill },
   label: { fontSize: 15, fontWeight: '600', marginTop: 14, marginBottom: 6 },
   input: { borderRadius: radius.m, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
   iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  iconPick: { width: 52, height: 52, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center' },
+  iconPick: { width: 52, height: 52, borderWidth: 2, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center' },
 });

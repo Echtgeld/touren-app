@@ -9,7 +9,7 @@ Alle Daten bleiben auf dem Gerät, es gibt kein Konto und keinen Server.
 
 ## Am PC
 
-`npm ci && npm run web:datei` baut die App als eine einzige Datei: `dist/Summit-PC.html`. Doppelklick genügt, ein Server ist nicht nötig.
+`npm ci && npm run web:datei` baut die App als eine einzige Datei: `dist/Summit-PC <Datum> <Uhrzeit>.html`, der Name trägt die Version. Doppelklick genügt, ein Server ist nicht nötig.
 `npm run web` startet sie zum Entwickeln. Aufbau und Abgleich: [docs/pc-seite.md](docs/pc-seite.md).
 
 ## Fahrplan

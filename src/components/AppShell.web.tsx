@@ -9,9 +9,9 @@ import { radius, shadow, useColors } from '@/theme/colors';
 import { outside, setPhoneView, useLayout } from '@/web/viewMode';
 
 const PAGES = [
-  { href: '/profil', label: 'Touren', icon: Footprints, match: /^\/($|profil|tour|verlauf|zuschneiden)/ },
-  { href: '/planen', label: 'Planen', icon: Signpost, match: /^\/plan/ },
-  { href: '/statistik', label: 'Statistik', icon: ChartColumn, match: /^\/(statistik|gipfel)/ },
+  { href: '/profil', label: 'Touren', icon: Footprints, match: /^\/($|profil|tour|verlauf|zuschneiden|film)/ },
+  { href: '/planen', label: 'Planen', icon: Signpost, match: /^\/(plan|gipfelkarte)/ },
+  { href: '/statistik', label: 'Statistik', icon: ChartColumn, match: /^\/(statistik|gipfel(?!karte)|strecke|vergleich)/ },
   { href: '/einstellungen', label: 'Einstellungen', icon: Settings, match: /^\/einstellungen/ },
   { href: '/abgleich', label: 'Mit Handy abgleichen', icon: RefreshCw, match: /^\/abgleich/ },
 ] as const;

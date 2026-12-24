@@ -1,3 +1,4 @@
+import { reloadAppAsync } from 'expo';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -27,7 +28,10 @@ export function daysSinceBackup(): number | null {
   return v ? Math.floor((Date.now() - v) / 86_400_000) : null;
 }
 
-/** Touren aus einer Sicherungsdatei übernehmen (bestehende bleiben erhalten). */
+/** App neu laden, damit wiederhergestellte Einstellungen überall gelten */
+export const restartApp = () => reloadAppAsync();
+
+/** Fehlendes aus einer Sicherungsdatei übernehmen, Vorhandenes bleibt unverändert. */
 export async function importBackup() {
   const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
   if (res.canceled) return null;

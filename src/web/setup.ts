@@ -27,8 +27,8 @@ Object.assign(Appearance, {
 /* ---------- Hinweisfenster ---------- */
 
 const VARS: Record<Scheme, string> = {
-  light: '--flaeche:#fff;--flaeche2:#f2f4f1;--text:#1b1d1f;--linie:#e7e9ec;--rot:#d64545;--akzent:#3f8f4b',
-  dark: '--flaeche:#1b1e20;--flaeche2:#25292b;--text:#eef0f1;--linie:#2c3033;--rot:#ff6b6b;--akzent:#3f8f4b',
+  light: '--flaeche:#fff;--flaeche2:#e9e6dc;--text:#1b1a16;--linie:#e5e2d9;--rot:#d64545;--akzent:#6a7114;--auf-akzent:#fff',
+  dark: '--flaeche:#32312f;--flaeche2:#454442;--text:#eeede9;--linie:#4a4947;--rot:#ff8a75;--akzent:#c1c054;--auf-akzent:#1b1a16',
 };
 
 type Job = { title: string; text?: string; buttons: AlertButton[]; input?: string };

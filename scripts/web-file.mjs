@@ -1,9 +1,15 @@
 // Packt den Web-Bau (dist/) in eine einzige Datei, die sich am PC per Doppelklick öffnen lässt.
 // Aufruf: node scripts/web-file.mjs [Ziel], vorher „npm run web:build“.
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 
-const target = process.argv[2] ?? 'dist/Summit-PC.html';
+// Der Dateiname trägt dieselbe Version wie die Anzeige in der App, z. B. „Summit-PC 2026-12-22 21-01.html“
+const built = readFileSync('src/buildInfo.web.ts', 'utf8').match(/(\d{2})\.(\d{2})\.(\d{4}), (\d{2}):(\d{2})/);
+if (!built) throw new Error('Keine Version in src/buildInfo.web.ts, zuerst „npm run web:build“ ausführen');
+const [, day, month, year, hour, minute] = built;
+const target = process.argv[2] ?? `dist/Summit-PC ${year}-${month}-${day} ${hour}-${minute}.html`;
+// ältere Fassungen im Ausgabeordner entfernen, damit nur die neueste dort liegt
+for (const f of readdirSync('dist')) if (/^Summit-PC.*\.html$/.test(f)) rmSync(join('dist', f));
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.gif': 'image/gif' };
 const walk = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : [join(dir, f)]));
 

@@ -9,6 +9,11 @@
       html, body { height: 100%; margin: 0; }
       html { overflow: hidden; background: #dfe3e6; }
       /* clip statt hidden: sonst kann der Browser die ganze Seite verschieben */
+      /* Schmaler Scrollbalken ohne weiße Fläche, Breite wie SCROLLBAR in platform.web.ts */
+      ::-webkit-scrollbar { width: 8px; height: 8px; }
+      ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: rgba(140, 138, 130, 0.6); border-radius: 4px; }
+      @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: rgba(140, 138, 130, 0.6) transparent; } }
       body { overflow: hidden; overflow: clip; font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; }
       #root { display: flex; height: 100%; flex: 1; overflow: hidden; overflow: clip; }
       #start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #6f7479; }
@@ -28,10 +33,12 @@
       html.pc [aria-modal] > div > :only-child > * { width: 100%; max-width: 480px; align-self: center; }
 
       .maplibregl-map { font: inherit; }
+      /* sonst schwarz auf dunklem Grund */
+      .maplibregl-map .maplibregl-ctrl-attrib a { color: inherit; }
       .maplibregl-marker { cursor: pointer; }
       .summit-kreis { width: 18px; height: 18px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .4); box-sizing: border-box; }
       input, textarea { outline: none; }
-      :focus-visible:not(input):not(textarea) { outline: 2px solid #3f8f4b; outline-offset: 2px; }
+      :focus-visible:not(input):not(textarea) { outline: 2px solid #8a9130; outline-offset: 2px; }
 
       .hinweis { position: fixed; inset: 0; z-index: 10000; background: rgba(0, 0, 0, .4); display: flex; align-items: center; justify-content: center; padding: 24px; }
       .hinweis > div { width: 100%; max-width: 400px; max-height: 90%; overflow: auto; background: var(--flaeche); color: var(--text); border-radius: 20px; padding: 20px; box-sizing: border-box; }
@@ -40,7 +47,7 @@
       .hinweis input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px 12px; margin-bottom: 14px; border-radius: 12px; border: 1px solid var(--linie); background: var(--flaeche2); color: var(--text); }
       .hinweis button { display: block; width: 100%; font: inherit; font-size: 16px; font-weight: 600; padding: 12px; margin-top: 8px; border: 0; border-radius: 12px; background: var(--flaeche2); color: var(--text); cursor: pointer; }
       .hinweis button.rot { color: var(--rot); }
-      .hinweis button.haupt { background: var(--akzent); color: #fff; }
+      .hinweis button.haupt { background: var(--akzent); color: var(--auf-akzent); }
     </style>
     <script>
       /*

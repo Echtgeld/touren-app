@@ -16,10 +16,10 @@ export type RoutePart = { line: RoutePoint[]; routed: boolean };
 export type RouteResult = { line: RoutePoint[]; distance: number; ascent: number; descent: number; duration: number; routed: boolean; ways?: WayMix | null; parts?: RoutePart[] };
 
 export const WAY_KINDS: { key: keyof WayMix; label: string; color: string }[] = [
-  { key: 'asphalt', label: 'Asphalt', color: '#495057' },
-  { key: 'schotter', label: 'Schotter', color: '#C08A4B' },
-  { key: 'pfad', label: 'Pfad', color: '#2F9E44' },
-  { key: 'unbekannt', label: 'Unbekannt', color: '#CED4DA' },
+  { key: 'asphalt', label: 'Asphalt', color: '#8C929E' },
+  { key: 'schotter', label: 'Schotter', color: '#CBC2B3' },
+  { key: 'pfad', label: 'Pfad', color: '#BA925E' },
+  { key: 'unbekannt', label: 'Unbekannt', color: '#7C7A75' },
 ];
 
 /** Wegart aus den OSM-Merkmalen eines Abschnitts, z. B. „highway=track surface=gravel tracktype=grade2“ */
@@ -76,6 +76,9 @@ export function hikingTime(distance: number, ascent: number, descent: number) {
   return (Math.max(h, v) + Math.min(h, v) / 2) * 3600;
 }
 
+/** Durchschnittstempo in der Ebene (km/h) je BRouter-Profil */
+export const bikeSpeed = (profile: string) => (profile === 'fastbike' ? 25 : 15);
+
 /** Fahrzeit grob: 15 km/h (Rennrad 25 km/h) plus 10 Minuten je 100 Hm */
 export function bikeTime(distance: number, ascent: number, kmh = 15) {
   return (distance / 1000 / kmh) * 3600 + (ascent / 100) * 600;
@@ -112,9 +115,14 @@ export function straightRoute(points: LngLat[], kind: 'fuss' | 'rad'): RouteResu
   return { line, distance, ascent: 0, descent: 0, duration: kind === 'rad' ? bikeTime(distance, 0) : hikingTime(distance, 0, 0), routed: false };
 }
 
+/** Letzte Antworten: Die Vorschau zur roten Markierung und die Route danach fragen oft dasselbe */
+const recentRoutes = new Map<string, RouteResult>();
+
 export async function brouterRoute(points: LngLat[], profile: string, kind: 'fuss' | 'rad', signal?: AbortSignal): Promise<RouteResult> {
   const lonlats = points.map((p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`).join('|');
   const url = `https://brouter.de/brouter?lonlats=${encodeURIComponent(lonlats)}&profile=${profile}&alternativeidx=0&format=geojson`;
+  const known = recentRoutes.get(`${kind} ${url}`);
+  if (known) return known;
   const res = await fetch(url, { signal });
   const text = await res.text();
   if (!res.ok || !text.trim().startsWith('{')) throw new Error(text.slice(0, 200) || `Fehler ${res.status}`);
@@ -127,8 +135,11 @@ export async function brouterRoute(points: LngLat[], profile: string, kind: 'fus
   const distance = Number(props['track-length']) || lengthOf(line);
   const { up, down } = climb(line);
   const ascent = Number(props['filtered ascend']) || up;
-  const duration = kind === 'rad' ? bikeTime(distance, ascent, profile === 'fastbike' ? 25 : 15) : hikingTime(distance, ascent, down);
-  return { line, distance, ascent, descent: down, duration, routed: true, ways };
+  const duration = kind === 'rad' ? bikeTime(distance, ascent, bikeSpeed(profile)) : hikingTime(distance, ascent, down);
+  const result: RouteResult = { line, distance, ascent, descent: down, duration, routed: true, ways };
+  recentRoutes.set(`${kind} ${url}`, result);
+  if (recentRoutes.size > 20) recentRoutes.delete(recentRoutes.keys().next().value!);
+  return result;
 }
 
 /** Route aus einer fertigen Linie (GPX-Datei oder gefahrene Tour) */
@@ -222,6 +233,6 @@ export async function mixedRoute(
       for (const key of Object.keys(res.ways) as (keyof WayMix)[]) ways[key] += res.ways[key];
     }
   });
-  const duration = kind === 'rad' ? bikeTime(distance, ascent, profile === 'fastbike' ? 25 : 15) : hikingTime(distance, ascent, descent);
+  const duration = kind === 'rad' ? bikeTime(distance, ascent, bikeSpeed(profile)) : hikingTime(distance, ascent, descent);
   return { line, distance, ascent, descent, duration, routed: results.some((r) => r.routed), ways, parts, failed };
 }

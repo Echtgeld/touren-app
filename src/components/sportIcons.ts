@@ -20,3 +20,12 @@ export const BikeUphill = createLucideIcon('bike-uphill', [
   ['circle', { cx: '7.4', cy: '15.25', r: '2.8', key: 'rad-hinten' }],
   ['path', { d: 'M2 21.5 22 16.1', key: 'steigung' }],
 ]);
+
+/** Rennrad: Rad mit Rennlenker, ohne Fahrer (Lucide „bike“ ist dasselbe Bild wie „person-cycling“) */
+export const RoadBike = createLucideIcon('road-bike', [
+  ['circle', { cx: '5.5', cy: '16.5', r: '3.5', key: 'rad-hinten' }],
+  ['circle', { cx: '18.5', cy: '16.5', r: '3.5', key: 'rad-vorn' }],
+  ['path', { d: 'M5.5 16.5 8.7 9.5h7.5l-4.7 7z', key: 'rahmen' }],
+  ['path', { d: 'M11.5 16.5 8 6.5M6.5 6.5h3.2', key: 'sattel' }],
+  ['path', { d: 'M18.5 16.5 15.3 6h2.7a1.6 1.6 0 0 1 0 3.2', key: 'lenker' }],
+]);

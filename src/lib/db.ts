@@ -2,7 +2,8 @@ import * as SQLite from 'expo-sqlite';
 
 import { computeStats, simplifyLine, type SpeedKind, type TourStats, type TrackPoint } from './geo';
 import { geoidHeight } from './geoid';
-import { findPeaks, type PeakVisit } from './peaks';
+import { findPeaks, mergePeaks, type PeakVisit } from './peaks';
+import { type RestoreResult, restoreFrom } from './restoreDb';
 import { brouterProfile } from './routing';
 import { applyDelta, getStand, setupSync, type Stand, touchTour, writeDelta } from './syncDb';
 
@@ -108,6 +109,9 @@ db.execSync(`
 
 // Höhen aus dem Geländemodell je Tour als JSON [[t, Höhe], …] (siehe dem.ts), '' = nicht verfügbar
 db.execSync('CREATE TABLE IF NOT EXISTS tour_dem (tour_id INTEGER PRIMARY KEY, data TEXT NOT NULL)');
+
+// Eigenes Tempo je Tour als Zwischenspeicher (siehe planTime.ts), stamp = Stand der Tour bei der Auswertung
+db.execSync('CREATE TABLE IF NOT EXISTS tour_pace (tour_id INTEGER PRIMARY KEY, stamp TEXT NOT NULL, data TEXT NOT NULL)');
 
 // Spalten, die später dazugekommen sind
 for (const col of ['rating INTEGER', 'source TEXT', 'ways TEXT']) {
@@ -290,10 +294,34 @@ export function setDem(tourId: number, dem: [number, number][] | null) {
   if (tour?.ended_at) finishTour(tourId, tour.ended_at);
 }
 
+/** Eigenes Tempo einer Tour aus dem Zwischenspeicher */
+export function getTourPace(tourId: number): { stamp: string; data: string } | null {
+  return db.getFirstSync<{ stamp: string; data: string }>('SELECT stamp, data FROM tour_pace WHERE tour_id = ?', tourId);
+}
+
+export function setTourPace(tourId: number, stamp: string, data: string) {
+  db.runSync('INSERT OR REPLACE INTO tour_pace (tour_id, stamp, data) VALUES (?, ?, ?)', tourId, stamp, data);
+}
+
 /** Tempo-Glättung je Sportart: Rad oder zu Fuß */
 export function speedKindOf(sportId: string | null | undefined): SpeedKind {
   const sp = sportId ? getSport(sportId) : null;
   return brouterProfile(sp?.icon, sp?.name).kind;
+}
+
+/**
+ * Das Symbol 'mtb' war früher ein Berg und wurde deshalb auch für Bergsteigen und Ähnliches gewählt. Seit es ein
+ * Fahrrad zeigt, bekommen diese Sportarten das Berg-Symbol. Sie zählen dann auch bei Tempo und Wegen als zu Fuß.
+ */
+export function fixMountainIcons() {
+  const wrong = db
+    .getAllSync<Sport>("SELECT * FROM sports WHERE icon = 'mtb' AND id <> 'mtb'")
+    .filter((s) => /berg|alpin|hochtour|kletter|gipfel|wander/i.test(s.name) && !/rad|bike|mtb/i.test(s.name));
+  for (const s of wrong) {
+    updateSport(s.id, s.name, 'alpine');
+    const tours = db.getAllSync<{ id: number; ended_at: number }>('SELECT id, ended_at FROM tours WHERE sport = ? AND ended_at IS NOT NULL', s.id);
+    for (const t of tours) finishTour(t.id, t.ended_at);
+  }
 }
 
 /**
@@ -435,6 +463,7 @@ export function deleteTour(id: number) {
     db.runSync('DELETE FROM points WHERE tour_id = ?', id);
     db.runSync('DELETE FROM matched_points WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tour_dem WHERE tour_id = ?', id);
+    db.runSync('DELETE FROM tour_pace WHERE tour_id = ?', id);
     db.runSync('DELETE FROM markers WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tour_peaks WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tour_collections WHERE tour_id = ?', id);
@@ -461,65 +490,16 @@ export function checkpoint() {
   db.execSync('PRAGMA wal_checkpoint(TRUNCATE);');
 }
 
-/** Übernimmt Touren und Sportarten aus einer Sicherungsdatei. Vorhandene Touren (gleiche Startzeit) bleiben unverändert. */
-export function mergeBackup(path: string): { imported: number; skipped: number } {
-  const result = { imported: 0, skipped: 0 };
-  db.execSync(`ATTACH DATABASE '${path.replace(/'/g, "''")}' AS backup`);
-  try {
-    db.execSync('INSERT OR IGNORE INTO sports (id, name, icon, sort, hidden) SELECT id, name, icon, sort, hidden FROM backup.sports');
-    const cols = db.getAllSync<{ name: string }>("SELECT name FROM pragma_table_info('tours', 'backup')").map((c) => c.name);
-    const tours = db.getAllSync<Record<string, unknown> & { id: number; started_at: number }>(
-      'SELECT * FROM backup.tours WHERE ended_at IS NOT NULL',
-    );
-    for (const t of tours) {
-      if (db.getFirstSync('SELECT id FROM tours WHERE started_at = ?', t.started_at)) {
-        result.skipped++;
-        continue;
-      }
-      db.withTransactionSync(() => {
-        const keep = cols.filter((c) => c !== 'id' && TOUR_COLUMNS.has(c));
-        const r = db.runSync(
-          `INSERT INTO tours (${keep.join(', ')}) VALUES (${keep.map(() => '?').join(', ')})`,
-          keep.map((c) => (t[c] ?? null) as SQLite.SQLiteBindValue),
-        );
-        db.runSync(
-          'INSERT INTO points (tour_id, t, lat, lon, ele, acc, speed, seg) SELECT ?, t, lat, lon, ele, acc, speed, seg FROM backup.points WHERE tour_id = ?',
-          Number(r.lastInsertRowId), t.id,
-        );
-        try {
-          db.runSync(
-            'INSERT INTO markers (tour_id, t, lat, lon, kind, note) SELECT ?, t, lat, lon, kind, note FROM backup.markers WHERE tour_id = ?',
-            Number(r.lastInsertRowId), t.id,
-          );
-        } catch {
-          // ältere Sicherung ohne Markierungen
-        }
-      });
-      result.imported++;
-    }
-    try {
-      db.execSync(
-        `INSERT INTO plans (name, sport, created_at, waypoints, line, routed, distance, ascent, descent, duration)
-           SELECT name, sport, created_at, waypoints, line, routed, distance, ascent, descent, duration FROM backup.plans
-           WHERE created_at NOT IN (SELECT created_at FROM plans)`,
-      );
-    } catch {
-      // ältere Sicherung ohne geplante Touren
-    }
-  } finally {
-    db.execSync('DETACH DATABASE backup');
-  }
+/** Übernimmt aus einer Sicherungsdatei, was hier fehlt (siehe restoreDb.ts) */
+export function mergeBackup(path: string): RestoreResult {
+  const result = restoreFrom(db, path);
   backfillLines();
+  fixMountainIcons();
   fixGeoidHeights(); // Touren aus älteren Sicherungen
   if (result.imported > 0) setSetting('peaksVersion', '');
   backfillPeaks();
   return result;
 }
-
-const TOUR_COLUMNS = new Set([
-  'name', 'sport', 'started_at', 'ended_at', 'distance', 'total_time', 'moving_time', 'ascent', 'descent',
-  'min_ele', 'max_ele', 'avg_speed', 'max_speed', 'place', 'line', 'source', 'notes', 'rating', 'ways', 'ele_fix',
-]);
 
 /* ---------- Abgleich zwischen iPhone und PC (siehe syncDb.ts) ---------- */
 
@@ -527,7 +507,11 @@ export const syncStand = () => getStand(db);
 /** Änderungen für die andere Seite in die leere Datei `path` schreiben */
 export const syncWrite = (path: string, other: Stand) => writeDelta(db, path, other);
 /** Änderungen der anderen Seite einlesen */
-export const syncApply = (path: string) => applyDelta(db, path);
+export const syncApply = (path: string) => {
+  const result = applyDelta(db, path);
+  fixMountainIcons();
+  return result;
+};
 
 /* ---------- Tour zuschneiden ---------- */
 
@@ -614,6 +598,8 @@ function savePeaks(tourId: number, points: TrackPoint[]) {
   let found: PeakVisit[] = [];
   try {
     found = findPeaks(points);
+    // Beim Aufzeichnen gemeldete Gipfel bleiben, auch wenn die an die Wege angepasste Spur etwas weiter weg liegt
+    if (hasMatchedPoints(tourId)) found = mergePeaks(found, findPeaks(getRawPoints(tourId)));
   } catch {
     // Gipfel sind ein Extra, die Tour soll trotzdem gespeichert werden
   }

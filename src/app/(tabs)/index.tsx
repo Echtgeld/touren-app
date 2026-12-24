@@ -1,38 +1,47 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
+import { type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Expand, Flag, LocateFixed, MapPinPlus, Navigation, Pause, Play, Route as RouteIcon, Settings, Signpost, Square, Undo2, X } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Expand, Flag, House, LocateFixed, MapPin, MapPinPlus, Mountain, Navigation, Pause, Play, Route as RouteIcon, Settings, Signpost, Square, Undo2, X } from 'lucide-react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
-import { GoalSheet } from '@/components/GoalSheet';
-import { MapTypeButton } from '@/components/MapTypeButton';
+import { PlaceSheet } from '@/components/PlaceSheet';
+import { MapCamera } from '@/components/MapCamera';
+import { HomeSheet } from '@/components/HomeSheet';
+import { LocationSheet } from '@/components/LocationSheet';
+import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
-import { BottomSheet } from '@/components/BottomSheet';
+import { type PeakArea, PeakLayer, peakArea, PeakPin } from '@/components/PeakLayer';
+import { BottomSheet, SheetRow } from '@/components/BottomSheet';
 import { OptionSheet } from '@/components/OptionSheet';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RecordingSettings } from '@/components/RecordingSettings';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
+import { type SheetStage, SwipeSheet } from '@/components/SwipeSheet';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
-import { Button } from '@/components/ui';
+import { Button, RoundButton } from '@/components/ui';
 import { addMarker, deletePlan, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, speedKindOf, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
-import { clock, distanceParts, meterParts, type Parts, speedParts } from '@/lib/format';
-import { buildProfile, computeStats, type ProfilePoint, toLineString, type TourStats } from '@/lib/geo';
+import { clock, distanceParts, meterParts, meters, type Parts, speedParts } from '@/lib/format';
+import { avgSpeedReady, buildProfile, computeStats, haversine, type ProfilePoint, toLineString, type TourStats } from '@/lib/geo';
 import { MARKER_KINDS } from '@/lib/markers';
 import { autoDem } from '@/lib/dem';
 import { autoMatchTour } from '@/lib/mapMatch';
+import { findPeaks, mergePeaks, PEAK_RADIUS, type PeakVisit } from '@/lib/peaks';
+import { getHome } from '@/lib/home';
 import type { Place } from '@/lib/placeSearch';
 import { fillMissingPlaces } from '@/lib/places';
 import { ensurePermissions, pauseRecording, restoreRecording, resumeRecording, startRecording, stopRecording } from '@/lib/recorder';
-import { mapShadow, radius, shadow, useColors } from '@/theme/colors';
+import { boxOf, fitBox } from '@/lib/mapFit';
+import { FLOAT_GAP, radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { getDefault } from '@/lib/defaults';
 import { type BackRoute, getBackRoute, getNavState, guideSource, locate, locateFrom, makeGuide, type NavState, resetNav, setBackRoute } from '@/lib/guideNav';
 import { planFromTour } from '@/lib/importExport';
-import { brouterProfile, brouterRoute, type LngLat, type RouteResult, type RoutePoint, straightRoute, thinLine } from '@/lib/routing';
+import { planTime } from '@/lib/planTime';
+import { brouterProfile, brouterRoute, type LngLat, routeFromLine, type RouteResult, type RoutePoint, straightRoute, thinLine } from '@/lib/routing';
 import { useAppActive } from '@/lib/useAppActive';
 
 type Value = { label: string; parts: Parts };
@@ -87,7 +96,6 @@ export default function RecordScreen() {
   const [rec, setRec] = useState<RecordingState>(getRecordingState());
   const [stats, setStats] = useState<TourStats | null>(null);
   const [shape, setShape] = useState<GeoJSON.Feature | null>(null);
-  const [compact, setCompact] = useState(false);
   const [markers, setMarkers] = useState<Marker[]>([]);
   const [profile, setProfile] = useState<ProfilePoint[]>([]);
   const [standing, setStanding] = useState(false);
@@ -102,11 +110,34 @@ export default function RecordScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [goalSheet, setGoalSheet] = useState(false);
   const [near, setNear] = useState<LngLat | null>(null);
-  // Menü unter Starten/Pause wie bei Komoot, aufklappbar über den Griff
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [home, setHomeState] = useState(getHome);
+  const [homeSheet, setHomeSheet] = useState(false);
+  const [locationSheet, setLocationSheet] = useState(false);
+  /** Ziel-Fenster: Distanz und Ankunft am Startpunkt */
+  const [startInfo, setStartInfo] = useState('');
+  const startRequest = useRef<AbortController | null>(null);
+  // Unteres Fenster: nur Zeiten, dazu die Werte oder dazu das Menü (wischen wie bei Komoot)
+  const [stage, setStage] = useState<SheetStage>(1);
+  const [sheetH, setSheetH] = useState(0);
   const [tourMenu, setTourMenu] = useState(false);
   const [moreSettings, setMoreSettings] = useState(false);
   const cameraRef = useRef<CameraRef>(null);
+  const win = useWindowDimensions();
+  // Oberkante des unteren Fensters, darüber stehen die Kartenknöpfe
+  const sheetTop = barSpace + 8 + sheetH;
+  const showBox = useRef((_line: Parameters<typeof boxOf>[0]) => {});
+  showBox.current = (line) => {
+    const box = boxOf(line);
+    if (!box) return;
+    const padding = { top: insets.top + (guide ? 90 : 24), bottom: sheetTop + 24, left: 40, right: 70 };
+    setFollow(false);
+    cameraRef.current?.fitBounds(fitBox(box, win, padding), { padding, duration: 800 });
+  };
+  // Gipfel: Bereich der Karte, für den sie geladen sind, und die auf dieser Aufzeichnung erreichten
+  const [area, setArea] = useState<PeakArea | null>(null);
+  const [peaks, setPeaks] = useState<PeakVisit[]>([]);
+  const [peakSheet, setPeakSheet] = useState(false);
+  const peakScan = useRef<{ tourId: number; count: number; found: PeakVisit[] }>({ tourId: 0, count: 0, found: [] });
   const lastView = useRef<{ center: [number, number]; zoom: number } | null>(null);
 
   useEffect(() => {
@@ -130,6 +161,14 @@ export default function RecordScreen() {
     setShape(toLineString(pts));
     setMarkers(listMarkers(s.tourId));
     setProfile(buildProfile(pts, kind));
+    // Gipfel mit derselben Erkennung wie bei der gespeicherten Tour, nach dem ersten Mal nur auf den neuen Punkten
+    const scan = peakScan.current;
+    if (scan.tourId !== s.tourId || pts.length < scan.count) Object.assign(scan, { tourId: s.tourId, count: 0, found: [] });
+    if (pts.length > scan.count) {
+      scan.found = mergePeaks(scan.found, findPeaks(pts.slice(Math.max(0, scan.count - 1))));
+      scan.count = pts.length;
+    }
+    setPeaks(scan.found);
     // Auto-Pause: kein neuer Punkt seit 20 s oder zu langsam → Bewegungszeit steht
     const last = pts[pts.length - 1];
     setStanding(!s.paused && !!last && (Date.now() - last.t > 20_000 || (last.speed != null && last.speed >= 0 && last.speed < 0.6)));
@@ -155,13 +194,8 @@ export default function RecordScreen() {
       setBack(getBackRoute());
       setGuide((prev) => {
         if (g && g.key !== prev?.key && !getRecordingState()) {
-          const xs = g.line.map((p) => p[0]);
-          const ys = g.line.map((p) => p[1]);
           setFollow(false);
-          setTimeout(() => cameraRef.current?.fitBounds(
-            [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
-            { padding: { top: 120, bottom: 260, left: 40, right: 40 }, duration: 800 },
-          ), 300);
+          setTimeout(() => showBox.current(g.line), 300);
         }
         return g;
       });
@@ -210,6 +244,7 @@ export default function RecordScreen() {
     setShape(null);
     setFollow(true);
     setPage(0);
+    setStage(1);
     await startRecording(sport);
     refresh();
   }
@@ -286,13 +321,20 @@ export default function RecordScreen() {
     router.push({ pathname: '/plan/[id]', params: { id: String(id), from: 'aufzeichnen' } });
   }
 
+  /** Startpunkt der laufenden Aufzeichnung, davor der Anfang der Vorlage */
+  function startPoint(): LngLat | null {
+    const st = getRecordingState();
+    const first = st ? getPoints(st.tourId)[0] : null;
+    return first ? [first.lon, first.lat] : guide?.line[0] ?? null;
+  }
+
   async function backToStart() {
-    if (!guide) return;
+    const start = startPoint();
+    if (!guide || !start) return;
     setBusy('Weg zum Start wird berechnet …');
     try {
       const pos = await here();
       if (!pos) return Alert.alert('Kein Standort', 'Warte kurz, bis der Standort da ist.');
-      const start = guide.line[0];
       const { profile, kind } = routeKind(guide.sport);
       let r;
       try {
@@ -301,12 +343,9 @@ export default function RecordScreen() {
         r = straightRoute([pos, start], kind);
         Alert.alert('Ohne Netz', 'Der Weg zum Start ist nur als gerade Linie eingezeichnet.');
       }
-      setBackRoute({ line: thinLine(r.line), duration: r.duration });
+      setBackRoute({ line: thinLine(r.line), duration: planTime(r.line, guide.sport, r.duration).main });
       reloadGuide();
-      const xs = r.line.map((p) => p[0]);
-      const ys = r.line.map((p) => p[1]);
-      setFollow(false);
-      cameraRef.current?.fitBounds([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], { padding: { top: 140, bottom: 280, left: 40, right: 40 }, duration: 800 });
+      showBox.current(r.line);
     } finally {
       setBusy(null);
     }
@@ -330,7 +369,7 @@ export default function RecordScreen() {
 
   /** Ziel gewählt (Suche oder langes Drücken auf die Karte): gibt es schon eine Vorlage, nachfragen */
   function chooseGoal(target: LngLat, name: string) {
-    setGoalSheet(false);
+    closeGoalSheet();
     if (!guide) return routeToGoal(target, name, false);
     setTimeout(() => {
       Alert.alert(name, 'Wie soll das Ziel dazukommen?', [
@@ -388,18 +427,67 @@ export default function RecordScreen() {
       setSetting('guideTour', `p:${nid}`);
       setBackRoute(null);
       reloadGuide();
-      const xs = r.line.map((p) => p[0]);
-      const ys = r.line.map((p) => p[1]);
-      setFollow(false);
-      cameraRef.current?.fitBounds([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], { padding: { top: 140, bottom: 280, left: 40, right: 80 }, duration: 800 });
+      showBox.current(r.line);
     } finally {
       setBusy(null);
     }
   }
 
   async function openGoalSheet() {
+    setHomeState(getHome());
+    setStartInfo('Weg wird berechnet …');
     setGoalSheet(true);
-    setNear(await here());
+    startRequest.current?.abort();
+    const ctrl = new AbortController();
+    startRequest.current = ctrl;
+    const pos = await here();
+    if (ctrl.signal.aborted) return;
+    setNear(pos);
+    const info = await wayToStart(pos, ctrl.signal);
+    if (!ctrl.signal.aborted) setStartInfo(info);
+  }
+
+  function closeGoalSheet() {
+    startRequest.current?.abort();
+    setGoalSheet(false);
+  }
+
+  /** Distanz und Ankunft am Startpunkt. Ohne Netz gilt der Weg, den man gekommen ist. */
+  async function wayToStart(pos: LngLat | null, signal: AbortSignal): Promise<string> {
+    const start = startPoint();
+    if (!pos || !start) return 'Warte noch auf den Standort';
+    if (haversine(pos[1], pos[0], start[1], start[0]) < 50) return 'Du bist am Startpunkt';
+    const st = getRecordingState();
+    const sportId = (st ? getTour(st.tourId)?.sport : null) ?? guide?.sport ?? sport ?? '';
+    const { profile, kind } = routeKind(sportId);
+    const text = (r: RouteResult) => `${distanceParts(r.distance).join(' ')} · Ankunft etwa ${clockTime(Date.now() + planTime(r.line, sportId, r.duration).main * 1000)}`;
+    // Bei schlechtem Empfang nicht lange warten
+    const limit = new AbortController();
+    const stop = () => limit.abort();
+    const timer = setTimeout(stop, 8000);
+    signal.addEventListener('abort', stop);
+    try {
+      return text(await brouterRoute([pos, start], profile, kind, limit.signal));
+    } catch {
+      const pts = st ? getPoints(st.tourId) : [];
+      if (pts.length < 2) return `${distanceParts(haversine(pos[1], pos[0], start[1], start[0])).join(' ')} Luftlinie`;
+      const track = pts.filter((p) => p.acc == null || p.acc <= 35).reverse().map((p): RoutePoint => [p.lon, p.lat, p.ele ?? undefined]);
+      return `${text(routeFromLine(thinLine(track), kind))} (wie gekommen)`;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', stop);
+    }
+  }
+
+  /** Ein zweites Fenster darf iOS erst öffnen, wenn das erste zu ist */
+  function editHome() {
+    closeGoalSheet();
+    setTimeout(() => setHomeSheet(true), 400);
+  }
+
+  function homeSaved() {
+    setHomeSheet(false);
+    setTimeout(openGoalSheet, 400);
   }
 
   /** Vom Standort über die noch nicht erreichten Wegpunkte neu berechnen */
@@ -445,36 +533,42 @@ export default function RecordScreen() {
   }
 
   /** Karte auf die ganze bisher aufgezeichnete Tour, die Vorlage und den Weg zum Start zoomen */
-  /** Zum Start: mit Vorlage deren Anfang, sonst der erste Punkt der laufenden Aufzeichnung */
+  /** Zum Startpunkt führen: Mit Vorlage bleibt sie blass sichtbar, sonst wird der Start zum Ziel */
   function goBackToStart() {
     if (guide) return backToStart();
-    const st = getRecordingState();
-    const first = st ? getPoints(st.tourId)[0] : null;
-    if (!first) return Alert.alert('Noch kein Start', 'Warte kurz, bis der erste GPS-Punkt da ist.');
-    routeToGoal([first.lon, first.lat], 'Start der Tour', false);
+    const start = startPoint();
+    if (!start) return Alert.alert('Noch kein Start', 'Warte kurz, bis der erste GPS-Punkt da ist.');
+    routeToGoal(start, 'Start der Tour', false);
   }
 
   function showWholeRoute() {
     const recorded: number[][] = shape?.geometry.type === 'MultiLineString' ? shape.geometry.coordinates.flat() : [];
-    const all = [...recorded, ...(guide?.line ?? []), ...(back?.line ?? [])];
-    if (!all.length) return;
-    const xs = all.map((p) => p[0]);
-    const ys = all.map((p) => p[1]);
+    showBox.current([...recorded, ...(guide?.line ?? []), ...(back?.line ?? [])]);
+  }
+
+  /** Kompass: Die Karte dreht nur nach Norden, wenn sie dem Standort gerade nicht folgt */
+  function turnNorth(turn: () => void) {
+    if (!follow) return turn();
     setFollow(false);
-    cameraRef.current?.fitBounds([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], { padding: { top: 140, bottom: 280, left: 40, right: 80 }, duration: 800 });
+    setTimeout(turn, 50);
+    setTimeout(() => setFollow(true), 500);
   }
 
   const recording = rec != null;
+  const reached = useMemo(() => (recording ? peaks : []), [recording, peaks]);
+  // Nach dem Erreichen steht der Gipfel ein paar Minuten oben auf der Karte
+  const newest = reached[reached.length - 1];
+  const freshPeak = newest && Date.now() - newest.t < 3 * 60_000 ? newest : null;
   const pages: Value[][] = [
     [
       { label: 'Distanz', parts: distanceParts(stats?.distance ?? 0) },
-      { label: 'Tempo', parts: speedParts(stats?.currentSpeed ?? null) },
+      { label: 'Tempo', parts: speedParts(standing || rec?.paused ? 0 : stats?.currentSpeed ?? null) },
       { label: 'Aufstieg', parts: meterParts(stats?.ascent ?? 0) },
       { label: 'Abstieg', parts: meterParts(stats?.descent ?? 0) },
     ],
     [
       { label: 'Höhe', parts: meterParts(stats?.currentEle ?? null) },
-      { label: 'Ø-Tempo', parts: speedParts(stats && stats.movingTime > 0 ? stats.avgSpeed : null) },
+      { label: 'Ø-Tempo', parts: speedParts(stats && avgSpeedReady(stats) ? stats.avgSpeed : null) },
       { label: 'Tiefster Punkt', parts: meterParts(stats?.minEle ?? null) },
       { label: 'Höchster Punkt', parts: meterParts(stats?.maxEle ?? null) },
     ],
@@ -485,7 +579,16 @@ export default function RecordScreen() {
       {appActive && (
       <AppMap
         style={StyleSheet.absoluteFill}
-        mapStyle={mapStyle} controlsTop={insets.top + 16 + (1 + (guide || recording ? 1 : 0) + (hasPermission ? 1 : 0)) * 58} controlsRight={19}
+        mapStyle={mapStyle}
+        cameraRef={cameraRef}
+        controlsTop={insets.top + (guide ? 80 : 8)}
+        controlsBottom={sheetTop + 8}
+        onNorth={turnNorth}
+        controls={[
+          (guide || recording) && <MapRoundButton key="alles" icon={Expand} label="Ganze Tour anzeigen" onPress={showWholeRoute} />,
+          hasPermission && <MapRoundButton key="ort" icon={LocateFixed} label="Mein Standort" active={follow} onPress={() => setFollow(true)} />,
+          <MapTypeButton key="typ" scope="aufzeichnen" />,
+        ]}
         onLongPress={(e) => {
           const [lon, lat] = e.nativeEvent.lngLat;
           Alert.alert('Hierher navigieren?', 'Der Weg vom Standort zu diesem Punkt wird berechnet und als Vorlage zum Nachfahren angezeigt.', [
@@ -496,12 +599,14 @@ export default function RecordScreen() {
         onRegionDidChange={(e) => {
           // Ausschnitt merken: Im Hintergrund wird die Karte entfernt und danach hier wieder geöffnet
           lastView.current = { center: e.nativeEvent.center, zoom: e.nativeEvent.zoom };
+          const { bounds, zoom } = e.nativeEvent;
+          setArea((prev) => peakArea(prev, bounds as PeakArea['bounds'], zoom));
         }}
         onRegionWillChange={(e) => {
           if (e.nativeEvent.userInteraction) setFollow(false);
         }}
       >
-        <Camera
+        <MapCamera
           ref={cameraRef}
           initialViewState={lastView.current ?? { center: [10.45, 51.16], zoom: 5 }}
           trackUserLocation={hasPermission && follow ? 'default' : undefined}
@@ -519,6 +624,7 @@ export default function RecordScreen() {
           </GeoJSONSource>
         )}
         {shape && <RouteLayer shape={shape} />}
+        <PeakLayer area={area} reached={reached} />
         {recording && <MarkerLayer markers={markers} />}
         {hasPermission && <UserLocation heading />}
       </AppMap>
@@ -570,42 +676,57 @@ export default function RecordScreen() {
         onClose={() => setGuideSheet(false)}
       />
 
-      <View style={[styles.fabs, { top: insets.top + 12 }]}>
-        <MapTypeButton scope="aufzeichnen" />
-        {(guide || recording) && (
-          <Pressable style={[styles.fab, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, mapShadow]} onPress={showWholeRoute} accessibilityLabel="Ganze Tour anzeigen">
-            <Expand size={22} color={c.text} strokeWidth={2.4} />
-          </Pressable>
-        )}
-        {hasPermission && (
-          <Pressable
-            accessibilityLabel="Mein Standort"
-            style={[styles.fab, { backgroundColor: follow ? c.accent : c.mapButton, borderColor: follow ? c.accent : c.mapButtonBorder }, mapShadow]}
-            onPress={() => setFollow(true)}
-          >
-            <LocateFixed size={22} color={follow ? c.onAccent : c.text} strokeWidth={2.4} />
-          </Pressable>
-        )}
-      </View>
-
       {busy && !guide && (
-        <View style={[styles.autoPause, { backgroundColor: c.surface, top: insets.top + 12 }, shadow]}>
-          <Text style={{ color: c.text, fontWeight: '600', fontSize: 13 }}>{busy}</Text>
+        <View pointerEvents="none" style={[styles.notes, { top: insets.top + 12 }]}>
+          <View style={[styles.pill, { backgroundColor: c.surface }, shadow]}>
+            <Text style={{ color: c.text, fontWeight: '600', fontSize: 13 }}>{busy}</Text>
+          </View>
         </View>
       )}
 
-      <GoalSheet
+      <PlaceSheet
         visible={goalSheet}
+        title={guide ? 'Weiteres Ziel' : 'Ziel eingeben'}
         near={near}
-        hasGoal={!!guide}
+        hint="Tipp: Lange auf die Karte drücken, um einen beliebigen Punkt als Ziel zu wählen."
+        quick={[
+          ...(recording || guide ? [{ key: 'start', icon: Undo2, name: 'Zurück zum Startpunkt', detail: startInfo, onPress: () => { closeGoalSheet(); goBackToStart(); } }] : []),
+          home
+            ? {
+                key: 'zuhause', icon: House, name: 'Zuhause',
+                detail: [home.name, near && `${distanceParts(haversine(near[1], near[0], home.lat, home.lon)).join(' ')} Luftlinie`].filter(Boolean).join(' · '),
+                onPress: () => chooseGoal([home.lon, home.lat], 'Zuhause'),
+              }
+            : { key: 'zuhause', icon: House, name: 'Zuhause festlegen', detail: 'Danach mit einem Tipp als Ziel wählen', onPress: editHome },
+        ]}
         onPick={(p: Place) => chooseGoal([p.lon, p.lat], p.name)}
-        onClose={() => setGoalSheet(false)}
+        onClose={closeGoalSheet}
       />
 
-      {recording && standing && !(busy && !guide) && (
-        <View style={[styles.autoPause, { backgroundColor: c.surface, top: insets.top + (guide ? (nav || busy ? 84 : 64) : 12) }, shadow]}>
-          <Pause size={14} color={c.accent} />
-          <Text style={{ color: c.text, fontWeight: '600', fontSize: 13 }}>Auto-Pause · Bewegungszeit steht</Text>
+      <HomeSheet visible={homeSheet} near={near} onClose={() => setHomeSheet(false)} onSaved={homeSaved} />
+
+      <LocationSheet visible={locationSheet} onClose={() => setLocationSheet(false)} />
+
+      {/* Mit Vorlage und offenem Menü ist zwischen Vorlage und Kartenknöpfen kein Platz */}
+      {recording && !(busy && !guide) && !(guide && stage === 2) && (
+        <View pointerEvents="box-none" style={[styles.notes, { top: insets.top + (guide ? (nav || busy ? 84 : 64) : 12) }]}>
+          {freshPeak && (
+            <Pressable
+              onPress={() => setPeakSheet(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Erreichte Gipfel anzeigen"
+              style={[styles.pill, { backgroundColor: c.surface }, shadow]}
+            >
+              <PeakPin size={22} />
+              <Text style={{ flexShrink: 1, color: c.text, fontWeight: '700', fontSize: 15 }} numberOfLines={1}>{`Gipfel erreicht: ${freshPeak.name}`}</Text>
+            </Pressable>
+          )}
+          {standing && (
+            <View style={[styles.pill, { backgroundColor: c.surface }, shadow]}>
+              <Pause size={14} color={c.accent} />
+              <Text style={{ color: c.text, fontWeight: '600', fontSize: 13 }}>Auto-Pause · Bewegungszeit steht</Text>
+            </View>
+          )}
         </View>
       )}
 
@@ -628,95 +749,94 @@ export default function RecordScreen() {
         onClose={() => setMarkerSheet(false)}
       />
 
-      <View style={[styles.sheet, { backgroundColor: c.surface, bottom: barSpace + 6 }, shadow]}>
-        <Pressable hitSlop={12} onPress={() => setMenuOpen((v) => !v)} accessibilityLabel={menuOpen ? 'Menü zuklappen' : 'Menü aufklappen'} style={{ alignSelf: 'stretch', alignItems: 'center', paddingVertical: 4 }}>
-          <View style={[styles.handle, { backgroundColor: c.muted }]} />
-        </Pressable>
-        {recording ? (
-          <>
-            {!compact && (
-            <View onLayout={(e) => setPageWidth(e.nativeEvent.layout.width)}>
-              {pageWidth > 0 && (
-                <ScrollView
-                  horizontal
-                  pagingEnabled
-                  showsHorizontalScrollIndicator={false}
-                  onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / pageWidth))}
-                >
-                  {pages.map((values, i) => (
-                    <View key={i} style={[styles.page, { width: pageWidth }]}>
-                      {values.map((v) => (
-                        <View key={v.label} style={styles.cell}>
-                          <Text style={styles.valueRow} numberOfLines={1} adjustsFontSizeToFit>
-                            <Text style={[styles.value, { color: c.text }]}>{v.parts[0]}</Text>
-                            <Text style={[styles.unit, { color: c.text }]}> {v.parts[1]}</Text>
-                          </Text>
-                          <Text style={[styles.label, { color: c.muted }]}>{v.label}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  ))}
-                  <View style={{ width: pageWidth, justifyContent: 'center' }}>
-                    {profile.filter((p) => p.ele != null).length > 1 ? (
-                      <ProfileChart data={profile.map((p) => ({ x: p.d, y: p.ele }))} unit="m" color={c.accent} height={96} />
-                    ) : (
-                      <Text style={[styles.label, { color: c.muted }]}>Höhenprofil erscheint nach den ersten Metern</Text>
-                    )}
+      <SwipeSheet
+        stage={recording ? stage : stage === 2 ? 2 : 1}
+        onStage={setStage}
+        onHeight={setSheetH}
+        style={{ left: FLOAT_GAP, right: FLOAT_GAP, bottom: barSpace + 8 }}
+        upper={recording && (
+          <View onLayout={(e) => setPageWidth(e.nativeEvent.layout.width)}>
+            {pageWidth > 0 && (
+              <ScrollView
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / pageWidth))}
+              >
+                {pages.map((values, i) => (
+                  <View key={i} style={[styles.page, { width: pageWidth }]}>
+                    {values.map((v) => (
+                      <View key={v.label} style={styles.cell}>
+                        <Text style={styles.valueRow} numberOfLines={1} adjustsFontSizeToFit>
+                          <Text style={[styles.value, { color: c.text }]}>{v.parts[0]}</Text>
+                          <Text style={[styles.unit, { color: c.text }]}> {v.parts[1]}</Text>
+                        </Text>
+                        <Text style={[styles.label, { color: c.muted }]}>{v.label}</Text>
+                      </View>
+                    ))}
                   </View>
-                </ScrollView>
-              )}
-              <View style={styles.dots}>
-                {[...pages, null].map((_, i) => (
-                  <View key={i} style={[styles.dot, { backgroundColor: i === page ? c.accent : c.line }]} />
                 ))}
-              </View>
-            </View>
+                <View style={{ width: pageWidth, justifyContent: 'center' }}>
+                  {profile.filter((p) => p.ele != null).length > 1 ? (
+                    <ProfileChart data={profile.map((p) => ({ x: p.d, y: p.ele }))} unit="m" color={c.elevation} height={96} />
+                  ) : (
+                    <Text style={[styles.label, { color: c.muted }]}>Höhenprofil erscheint nach den ersten Metern</Text>
+                  )}
+                </View>
+              </ScrollView>
             )}
-
-            <View style={[styles.fixed, { backgroundColor: c.surface2 }]}>
-              <View style={styles.timeRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.time, { color: c.text }]}>{clock(stats?.movingTime ?? 0)}</Text>
-                  <Text style={[styles.label, { color: c.muted, textAlign: 'left' }]}>Bewegungszeit</Text>
-                </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={[styles.time, { color: c.text }]}>{clock(stats?.totalTime ?? 0)}</Text>
-                  <Text style={[styles.label, { color: c.muted, textAlign: 'right' }]}>Gesamtzeit</Text>
-                </View>
-                <Pressable onPress={() => setCompact((v) => !v)} style={[styles.collapse, { backgroundColor: c.surface }]} hitSlop={6}>
-                  {compact ? <ChevronUp size={20} color={c.text} /> : <ChevronDown size={20} color={c.text} />}
-                </Pressable>
-              </View>
-              <View style={styles.buttons}>
-                {/* wie bei Komoot: „Fortsetzen“ zeigt schon, dass pausiert ist */}
-                <Button
-                  style={{ flex: 1, paddingVertical: 11 }}
-                  variant={rec?.paused ? 'primary' : 'dark'}
-                  icon={rec?.paused ? Play : Pause}
-                  title={rec?.paused ? 'Fortsetzen' : 'Pause'}
-                  onPress={onPauseToggle}
-                />
-                <Button style={{ flex: 1, paddingVertical: 11 }} variant="danger" icon={Square} title="Beenden" onPress={onStop} />
-              </View>
+            <View style={styles.dots}>
+              {[...pages, null].map((_, i) => (
+                <View key={i} style={[styles.dot, { backgroundColor: i === page ? c.accent : c.line }]} />
+              ))}
             </View>
-          </>
+          </View>
+        )}
+        menu={(
+          <View style={[styles.menu, { borderTopColor: c.line }]}>
+            <MenuRow icon={RouteIcon} label="Tour verwalten" onPress={() => setTourMenu(true)} />
+            {hasPermission && <MenuRow icon={Flag} label={guide ? 'Weiteres Ziel hinzufügen' : 'Ziel hinzufügen'} onPress={openGoalSheet} />}
+            <MenuRow icon={MapPin} label="Mein Standort" onPress={() => setLocationSheet(true)} />
+            {recording && <MenuRow icon={MapPinPlus} label="Markierung setzen" onPress={() => setMarkerSheet(true)} />}
+            {recording && <MenuRow icon={Mountain} label={`Erreichte Gipfel (${reached.length})`} onPress={() => setPeakSheet(true)} />}
+            <MenuRow icon={Settings} label="Weitere Einstellungen" onPress={() => setMoreSettings(true)} />
+          </View>
+        )}
+      >
+        {recording ? (
+          <View style={[styles.fixed, { backgroundColor: c.surface2 }]}>
+            <View style={styles.timeRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.time, { color: c.text }]}>{clock(stats?.movingTime ?? 0)}</Text>
+                <Text style={[styles.label, { color: c.muted, textAlign: 'left' }]}>Bewegungszeit</Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={[styles.time, { color: c.text }]}>{clock(stats?.totalTime ?? 0)}</Text>
+                <Text style={[styles.label, { color: c.muted, textAlign: 'right' }]}>Gesamtzeit</Text>
+              </View>
+              <RoundButton variant="surface" icon={stage === 0 ? ChevronUp : ChevronDown} label={stage === 0 ? 'Werte aufklappen' : 'Fenster zuklappen'} onPress={() => setStage(stage === 0 ? 1 : 0)} />
+            </View>
+            <View style={styles.buttons}>
+              {/* wie bei Komoot: „Fortsetzen“ zeigt schon, dass pausiert ist */}
+              <Button
+                style={{ flex: 1 }}
+                variant={rec?.paused ? 'primary' : 'dark'}
+                icon={rec?.paused ? Play : Pause}
+                title={rec?.paused ? 'Fortsetzen' : 'Pause'}
+                onPress={onPauseToggle}
+              />
+              <Button style={{ flex: 1 }} variant="danger" icon={Square} title="Beenden" onPress={onStop} />
+            </View>
+          </View>
         ) : (
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingBottom: 2 }}>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingTop: 2 }}>
             <View style={{ flex: 1 }}>
               <SportPicker sports={sports} value={sport} onChange={setSport} compact />
             </View>
             <Button style={{ flex: 1 }} icon={Play} title="Starten" onPress={onStart} />
           </View>
         )}
-        {menuOpen && (
-          <View style={[styles.menu, { borderTopColor: c.line }]}>
-            <MenuRow icon={RouteIcon} label="Tour verwalten" onPress={() => setTourMenu(true)} />
-            {hasPermission && <MenuRow icon={Flag} label={guide ? 'Zwischenstopp oder Ziel hinzufügen' : 'Ziel hinzufügen'} onPress={openGoalSheet} />}
-            {recording && <MenuRow icon={MapPinPlus} label="Markierung setzen" onPress={() => setMarkerSheet(true)} />}
-            <MenuRow icon={Settings} label="Weitere Einstellungen" onPress={() => setMoreSettings(true)} />
-          </View>
-        )}
-      </View>
+      </SwipeSheet>
 
       <OptionSheet
         visible={tourMenu}
@@ -746,6 +866,21 @@ export default function RecordScreen() {
       <BottomSheet visible={moreSettings} title="Weitere Einstellungen" onClose={() => setMoreSettings(false)}>
         <RecordingSettings />
       </BottomSheet>
+
+      <BottomSheet visible={peakSheet && recording} title="Erreichte Gipfel" onClose={() => setPeakSheet(false)}>
+        {reached.map((p) => (
+          <SheetRow
+            key={p.id}
+            icon={<PeakPin />}
+            label={p.name}
+            right={<Text style={{ fontSize: 15, color: c.muted }}>{[p.ele != null && meters(p.ele), clockTime(p.t)].filter(Boolean).join(' · ')}</Text>}
+          />
+        ))}
+        <Text style={{ fontSize: 15, lineHeight: 21, color: c.muted, paddingVertical: 12 }}>
+          {reached.length ? 'Diese Gipfel stehen später auch in der gespeicherten Tour.' : 'Noch kein Gipfel erreicht.'}
+          {` Ein Gipfel zählt, sobald du näher als ${PEAK_RADIUS} m herankommst.`}
+        </Text>
+      </BottomSheet>
     </View>
   );
 }
@@ -763,27 +898,15 @@ function MenuRow({ icon: Icon, label, onPress }: { icon: typeof Play; label: str
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  menu: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 4 },
+  menu: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 8 },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 6 },
-  fabs: { position: 'absolute', right: 16, gap: 12 },
   guideChip: {
-    position: 'absolute', left: 16, right: 80, gap: 2,
+    position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, gap: 2,
     paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.card,
   },
   guideRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  autoPause: { position: 'absolute', left: 16, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
-  fab: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  sheet: {
-    position: 'absolute',
-    left: 8,
-    right: 8,
-    bottom: 8,
-    borderRadius: radius.l,
-    padding: 10,
-    paddingTop: 4,
-    gap: 6,
-  },
-  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3 },
+  notes: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, gap: 8, alignItems: 'center' },
+  pill: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
   page: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 4 },
   cell: { width: '50%', alignItems: 'center', paddingHorizontal: 2 },
   valueRow: { textAlign: 'center' },
@@ -795,6 +918,5 @@ const styles = StyleSheet.create({
   fixed: { borderRadius: radius.card, padding: 10, gap: 6 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   time: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-  collapse: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   buttons: { flexDirection: 'row', gap: 10 },
 });

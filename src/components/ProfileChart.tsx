@@ -25,6 +25,10 @@ type Props = {
   bands?: (string | null)[];
   /** zweite, graue Kurve im Hintergrund (z. B. Höhe hinter der Geschwindigkeit), eigener Maßstab */
   background?: (number | null)[];
+  /** zweite Kurve im selben Maßstab (z. B. Tempo der anderen Fahrt), gleiche Länge wie data */
+  second?: { y: (number | null)[]; color: string };
+  /** Werte über und unter 0: Die Fläche beginnt an der Nulllinie */
+  zero?: boolean;
   /** Gezoomter Ausschnitt [von, bis] in Metern; ohne = ganze Strecke */
   xRange?: [number, number] | null;
   /** Mit zwei Fingern zoomen: liefert den neuen Ausschnitt (null = ganze Strecke) */
@@ -37,7 +41,7 @@ type Props = {
 
 const PAD = { left: 50, right: 12, top: 12, bottom: 24 };
 
-export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background, bands, xRange, onZoom, onZoomEnd, onRelease }: Props) {
+export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background, bands, second, zero, xRange, onZoom, onZoomEnd, onRelease }: Props) {
   const colors = useColors();
   const [w, setW] = useState(0);
   // Zwei-Finger-Zoom: Abstand und Ausschnitt beim Aufsetzen
@@ -68,6 +72,8 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
   const spanX = Math.max(1, x1 - x0);
   const inView = valid.filter((p) => p.x >= x0 && p.x <= x1);
   const yList = (inView.length > 1 ? inView : valid).map((p) => p.y);
+  if (second) second.y.forEach((y, i) => y != null && data[i].x >= x0 && data[i].x <= x1 && yList.push(y));
+  if (zero) yList.push(0);
   let minY = Math.min(...yList);
   let maxY = Math.max(...yList);
   if (maxY - minY < minRange) {
@@ -86,9 +92,19 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
   const step = Math.max(1, Math.floor(valid.length / 300));
   const thin = valid.filter((_, k) => k % step === 0 || k === valid.length - 1);
   const line = thin.map((p, k) => `${k ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
-  const area = `${line} L${sx(thin[thin.length - 1].x).toFixed(1)},${PAD.top + ih} L${sx(thin[0].x).toFixed(1)},${PAD.top + ih} Z`;
+  const base = zero ? sy(0) : PAD.top + ih;
+  const area = `${line} L${sx(thin[thin.length - 1].x).toFixed(1)},${base} L${sx(thin[0].x).toFixed(1)},${base} Z`;
+  const line2 = second
+    ? data
+        .map((p, i) => ({ x: p.x, y: second.y[i] }))
+        .filter((p): p is { x: number; y: number } => p.y != null && p.x >= x0 && p.x <= x1)
+        .map((p, k) => `${k ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`)
+        .join(' ')
+    : '';
   const fmt = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: decimals });
-  const ticksY = [minY, (minY + maxY) / 2, maxY];
+  // Mit Nulllinie: 0 statt der Mitte, Ränder nur mit genug Abstand zur 0
+  const far = (maxY - minY) * 0.15;
+  const ticksY = zero ? [...(minY < -far ? [minY] : []), 0, ...(maxY > far ? [maxY] : [])] : [minY, (minY + maxY) / 2, maxY];
   const ticksX = [0, 0.25, 0.5, 0.75, 1];
 
   // Index des Punktes, der der angetippten x-Position am nächsten liegt
@@ -224,17 +240,19 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
             <Line key={`g${t}`} x1={PAD.left} x2={w - PAD.right} y1={sy(t)} y2={sy(t)} stroke={colors.line} strokeWidth={1} strokeDasharray="3 4" />
           ))}
           {bgPath ? <Path d={bgPath} stroke={colors.muted} strokeWidth={2} fill="none" strokeOpacity={0.7} /> : null}
-          <Path d={area} fill={color} fillOpacity={0.22} />
+          {zero && <Line x1={PAD.left} x2={w - PAD.right} y1={sy(0)} y2={sy(0)} stroke={colors.muted} strokeWidth={1} />}
+          <Path d={area} fill={color} fillOpacity={second ? 0.1 : 0.22} />
           {bandPaths.map((b, k) => (
             <Path key={`ba${k}`} d={b.area} fill={b.color} fillOpacity={0.45} />
           ))}
           <Path d={line} stroke={color} strokeWidth={2.5} fill="none" />
+          {line2 ? <Path d={line2} stroke={second!.color} strokeWidth={2.5} fill="none" /> : null}
           {bandPaths.map((b, k) => (
             <Path key={`bl${k}`} d={b.line} stroke={b.color} strokeWidth={3} fill="none" />
           ))}
           {ticksY.map((t) => (
             <SvgText key={`t${t}`} x={PAD.left - 6} y={sy(t) + 4} fontSize={11} fill={colors.muted} textAnchor="end">
-              {`${fmt(t)} ${unit === 'km/h' ? '' : unit}`.trim()}
+              {`${fmt(t)} ${unit}`}
             </SvgText>
           ))}
           {ticksX.map((f, k) => (
@@ -253,6 +271,7 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
             <>
               <Line x1={sx(cur.x)} x2={sx(cur.x)} y1={PAD.top - 8} y2={PAD.top + ih} stroke={colors.text} strokeWidth={1.5} />
               {cur.y != null && <Circle cx={sx(cur.x)} cy={sy(cur.y)} r={6} fill={color} stroke="#ffffff" strokeWidth={2} />}
+              {second?.y[cursor!] != null && <Circle cx={sx(cur.x)} cy={sy(second.y[cursor!]!)} r={6} fill={second.color} stroke="#ffffff" strokeWidth={2} />}
             </>
           )}
         </Svg>
@@ -270,14 +289,12 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
           </Text>
         </View>
       )}
-      {unit === 'km/h' && <Text style={[styles.unit, { color: colors.muted }]}>km/h</Text>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   tip: { position: 'absolute', top: -30, width: 160, paddingVertical: 4, borderRadius: 8 },
-  unit: { position: 'absolute', top: -4, left: 0, fontSize: 11 },
 });
 
 /**

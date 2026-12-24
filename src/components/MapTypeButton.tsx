@@ -2,10 +2,10 @@ import type { CameraRef } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { Layers, LocateFixed } from 'lucide-react-native';
 import { type RefObject, useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { OptionSheet } from '@/components/OptionSheet';
-import { mapShadow, useColors } from '@/theme/colors';
+import { MAP_BUTTON_SLOP, MAP_ICON, mapButtonBox, useColors } from '@/theme/colors';
 import { MAP_TYPES, type MapScope, useMapType } from '@/theme/map';
 
 /** Runder Knopf auf der Karte, öffnet die Auswahl des Kartentyps */
@@ -16,8 +16,8 @@ export function MapTypeButton({ style, scope }: { style?: object; scope: MapScop
 
   return (
     <>
-      <Pressable style={[styles.fab, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, mapShadow, style]} onPress={() => setOpen(true)}>
-        <Layers size={22} color={c.text} strokeWidth={2.4} />
+      <Pressable accessibilityLabel="Kartentyp" hitSlop={MAP_BUTTON_SLOP} style={[mapButtonBox, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, style]} onPress={() => setOpen(true)}>
+        <Layers size={MAP_ICON} color={c.text} strokeWidth={1.8} />
       </Pressable>
       <OptionSheet
         visible={open}
@@ -31,16 +31,12 @@ export function MapTypeButton({ style, scope }: { style?: object; scope: MapScop
   );
 }
 
-const styles = StyleSheet.create({
-  fab: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-});
-
 /** Runder Knopf in gleicher Größe wie der Kartentyp-Knopf, z. B. „alles zeigen“ */
 export function MapRoundButton({ icon: Icon, onPress, style, label, active }: { icon: typeof Layers; onPress: () => void; style?: object; label: string; active?: boolean }) {
   const c = useColors();
   return (
-    <Pressable accessibilityLabel={label} style={[styles.fab, { backgroundColor: active ? c.accent : c.mapButton, borderColor: active ? c.accent : c.mapButtonBorder }, mapShadow, style]} onPress={onPress}>
-      <Icon size={22} color={active ? c.onAccent : c.text} strokeWidth={2.4} />
+    <Pressable accessibilityLabel={label} hitSlop={MAP_BUTTON_SLOP} style={[mapButtonBox, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, style]} onPress={onPress}>
+      <Icon size={MAP_ICON} color={active ? c.mapButtonActive : c.text} strokeWidth={active ? 2.2 : 1.8} />
     </Pressable>
   );
 }

@@ -1,24 +1,27 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
+import { type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Expand, ZoomOut } from 'lucide-react-native';
+import { ArrowLeft, ChevronLeft, ChevronRight, Expand, ZoomOut } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Chip } from '@/components/Chip';
 import { AppMap } from '@/components/AppMap';
+import { MapCamera } from '@/components/MapCamera';
 import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { SpeedLegend } from '@/components/ChartLegend';
 import { GradeLegend } from '@/components/GradeLegend';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
-import { ValueGrid } from '@/components/ui';
+import { RoundButton, ValueGrid } from '@/components/ui';
 import { getPoints, getTour, speedKindOf } from '@/lib/db';
 import { clock, duration, km, kmh, meters, kmExact } from '@/lib/format';
 import { bounds, buildProfile, climbOf, gradeColors, gradeAt, toLineString } from '@/lib/geo';
+import { fitBox } from '@/lib/mapFit';
 import { IS_WEB } from '@/lib/platform';
 import { PROFILE_KINDS } from '@/lib/profiles';
-import { radius, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, floatPanel, mapTop, radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
 
@@ -45,7 +48,8 @@ export default function ProfileView() {
   const [range, setRange] = useState<[number, number] | null>(null);
   const cameraRef = useRef<CameraRef>(null);
   const [showMe, setShowMe] = useState(false);
-  const PADDING = { top: insets.top + 70, bottom: GAP + PANEL_HEIGHT + 24, left: 40, right: 70 };
+  const PADDING = { top: insets.top + 70, bottom: FLOAT_GAP + PANEL_HEIGHT + 24, left: 40, right: 70 };
+  const win = useWindowDimensions();
 
   const rangePts = useMemo(() => (range ? profile.filter((q) => q.d >= range[0] && q.d <= range[1]) : []), [range, profile]);
   const rangeShape = useMemo<GeoJSON.Feature | null>(
@@ -58,22 +62,22 @@ export default function ProfileView() {
 
   function showAll() {
     setRange(null);
-    if (bbox) cameraRef.current?.fitBounds(bbox, { padding: PADDING, duration: 500 });
+    if (bbox) cameraRef.current?.fitBounds(fitBox(bbox, win, PADDING), { padding: PADDING, duration: 500 });
   }
 
   function fitRange() {
     if (rangePts.length < 2) {
-      if (bbox) cameraRef.current?.fitBounds(bbox, { padding: PADDING, duration: 500 });
+      if (bbox) cameraRef.current?.fitBounds(fitBox(bbox, win, PADDING), { padding: PADDING, duration: 500 });
       return;
     }
     let w = Infinity, so = Infinity, e = -Infinity, n = -Infinity;
     for (const q of rangePts) {
       w = Math.min(w, q.lon); e = Math.max(e, q.lon); so = Math.min(so, q.lat); n = Math.max(n, q.lat);
     }
-    cameraRef.current?.fitBounds([w, so, e, n], { padding: PADDING, duration: 500 });
+    cameraRef.current?.fitBounds(fitBox([w, so, e, n], win, PADDING), { padding: PADDING, duration: 500 });
   }
   const kind = PROFILE_KINDS[kindIdx];
-  const color = kind.id === 'hoehe' ? c.accent : c.route;
+  const color = kind.id === 'hoehe' ? c.elevation : c.route;
 
   const p = cursor != null ? profile[cursor] : null;
   const marker = useMemo<GeoJSON.Feature | null>(
@@ -113,8 +117,19 @@ export default function ProfileView() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {appActive && (
-      <AppMap style={StyleSheet.absoluteFill} mapStyle={mapStyle} controlsTop={insets.top + 178} controlsRight={19} attributionPosition={{ bottom: GAP + PANEL_HEIGHT + 6, right: 12 }}>
-        {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: PADDING }} />}
+      <AppMap
+        style={StyleSheet.absoluteFill}
+        mapStyle={mapStyle}
+        cameraRef={cameraRef}
+        controlsTop={mapTop(insets.top)}
+        controlsBottom={FLOAT_GAP + PANEL_HEIGHT + 8}
+        controls={[
+          <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={showAll} />,
+          <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
+          <MapTypeButton key="typ" scope="verlauf" />,
+        ]}
+      >
+        {bbox && <MapCamera ref={cameraRef} initialViewState={{ bounds: fitBox(bbox, win, PADDING), padding: PADDING }} />}
         <RouteLayer shape={shape} />
         {rangeShape && (
           <GeoJSONSource id="bereich" data={rangeShape}>
@@ -133,33 +148,15 @@ export default function ProfileView() {
 
       {/* Wischen vom Rand zurück ausschalten, sonst bewegt sich beim Ziehen im Diagramm die ganze Seite */}
       <Stack.Screen options={{ gestureEnabled: false }} />
-      <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} style={{ position: 'absolute', top: insets.top + 8, left: 16 }} />
-      <MapTypeButton scope="verlauf" style={{ position: 'absolute', top: insets.top + 8, right: 16 }} />
-      <MapRoundButton
-        icon={Expand}
-        label="Ganze Tour zeigen"
-        onPress={showAll}
-        style={{ position: 'absolute', top: insets.top + 64, right: 16 }}
-      />
-      <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={{ position: 'absolute', top: insets.top + 120, right: 16 }} />
+      <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} style={{ position: 'absolute', top: mapTop(insets.top), left: FLOAT_GAP }} />
 
       {/* schwebendes Fenster wie bei Komoot */}
       <View style={[styles.panel, { backgroundColor: c.surface, height: PANEL_HEIGHT }, shadow]}>
         <View style={styles.head}>
-          <Pressable onPress={() => setPick(true)} style={[styles.select, { backgroundColor: c.surface2 }]}>
-            <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>{kind.label}</Text>
-            <ChevronDown size={18} color={c.text} />
-          </Pressable>
+          <Chip fit small label={kind.label} onPress={() => setPick(true)} />
           <View style={{ flex: 1 }} />
-          <Pressable
-            style={[styles.arrow, { backgroundColor: c.surface2 }]}
-            onPress={() => setKindIdx((k) => (k + PROFILE_KINDS.length - 1) % PROFILE_KINDS.length)}
-          >
-            <ChevronLeft size={20} color={c.text} />
-          </Pressable>
-          <Pressable style={[styles.arrow, { backgroundColor: c.surface2 }]} onPress={() => setKindIdx((k) => (k + 1) % PROFILE_KINDS.length)}>
-            <ChevronRight size={20} color={c.text} />
-          </Pressable>
+          <RoundButton icon={ChevronLeft} label="Vorheriges Diagramm" onPress={() => setKindIdx((k) => (k + PROFILE_KINDS.length - 1) % PROFILE_KINDS.length)} />
+          <RoundButton icon={ChevronRight} label="Nächstes Diagramm" onPress={() => setKindIdx((k) => (k + 1) % PROFILE_KINDS.length)} />
         </View>
 
         <View style={{ height: VALUES_HEIGHT }}>
@@ -230,11 +227,10 @@ function fmtGrade(g: number | null) {
   return g == null ? '–' : `${g.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 }
 
-/** Schwebendes Fenster: links, rechts und unten gleicher Abstand, immer gleich hoch */
-const GAP = 12;
+/** Schwebendes Fenster, immer gleich hoch */
 const PAD = 14;
 const ROW_GAP = 10;
-const HEAD_HEIGHT = 40;
+const HEAD_HEIGHT = 32;
 const VALUES_HEIGHT = 40;
 const CHART_HEIGHT = 130;
 const LEGEND_HEIGHT = 16;
@@ -242,15 +238,9 @@ const FOOT_HEIGHT = 26;
 const PANEL_HEIGHT = 2 * PAD + HEAD_HEIGHT + VALUES_HEIGHT + CHART_HEIGHT + LEGEND_HEIGHT + FOOT_HEIGHT + 4 * ROW_GAP;
 
 const styles = StyleSheet.create({
-  panel: {
-    position: 'absolute', left: GAP, right: GAP, bottom: GAP, padding: PAD, gap: ROW_GAP,
-    // unten runder, passend zu den Ecken des iPhone-Bildschirms
-    borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, borderBottomLeftRadius: 34, borderBottomRightRadius: 34,
-  },
+  panel: { ...floatPanel, padding: PAD, gap: ROW_GAP },
   legend: { height: LEGEND_HEIGHT, justifyContent: 'center' },
   foot: { height: FOOT_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
   head: { height: HEAD_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  select: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill },
   reset: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, height: FOOT_HEIGHT, borderRadius: radius.pill },
-  arrow: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });

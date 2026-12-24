@@ -4,7 +4,8 @@ import { Children, createContext, isValidElement, type ReactNode, type Ref, useC
 import { createPortal } from 'react-dom';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { useLayout } from '../viewMode';
+import { useColors, useDark } from '@/theme/colors';
+
 import { register } from './fileSystem';
 
 /**
@@ -106,11 +107,12 @@ function fitPadding(map: GL.Map, p?: Partial<Padding>): Padding {
   return { top: full.top * fy, bottom: full.bottom * fy, left: full.left * fx, right: full.right * fx };
 }
 
-const MAX_FIT_ZOOM = 17;
+// Maßstab steht dann auf 50 m, wie MIN_METERS_PER_POINT in mapFit.ts
+const MAX_FIT_ZOOM = 16.4;
 
 /* ---------- Karte ---------- */
 
-type ViewEvent = { nativeEvent: { center: LngLat; zoom: number; bounds: Bounds; userInteraction: boolean } };
+type ViewEvent = { nativeEvent: { center: LngLat; zoom: number; bearing: number; bounds: Bounds; userInteraction: boolean } };
 type PressEvent = { nativeEvent: { lngLat: LngLat; point: [number, number] } };
 
 export type MapRef = {
@@ -120,12 +122,11 @@ export type MapRef = {
   getZoom: () => Promise<number>;
 };
 
-type Corner = { top?: number; right?: number; bottom?: number };
+type Corner = { left?: number; bottom?: number; right?: number };
 export type MapProps = {
   ref?: Ref<MapRef>;
   style?: ViewStyle | ViewStyle[];
   mapStyle: string | StyleSpecification;
-  compassPosition?: Corner;
   attributionPosition?: Corner;
   onPress?: (e: PressEvent) => void;
   onLongPress?: (e: PressEvent) => void;
@@ -135,7 +136,7 @@ export type MapProps = {
   children?: ReactNode;
   logo?: boolean;
   compass?: boolean;
-  compassHiddenFacingNorth?: boolean;
+  attribution?: boolean;
 };
 
 type CameraProps = {
@@ -144,11 +145,11 @@ type CameraProps = {
   trackUserLocation?: string;
 };
 
-/** Startansicht steht im Kind <Camera>, die Karte braucht sie aber schon beim Anlegen */
+/** Startansicht steht im Kind <MapCamera>, die Karte braucht sie aber schon beim Anlegen */
 function startView(children: ReactNode): CameraProps['initialViewState'] {
   let found: CameraProps['initialViewState'];
   Children.forEach(children, (ch) => {
-    if (isValidElement<CameraProps>(ch) && ch.type === Camera) found = ch.props.initialViewState;
+    if (isValidElement<CameraProps>(ch) && 'initialViewState' in ch.props) found = ch.props.initialViewState;
   });
   return found;
 }
@@ -178,14 +179,14 @@ function toBlob(map: GL.Map): Promise<Blob> {
   });
 }
 
-export function Map({ ref, style, mapStyle, compassPosition, attributionPosition, children, ...props }: MapProps) {
+export function Map({ ref, style, mapStyle, attributionPosition, children, ...props }: MapProps) {
+  const c = useColors();
+  const dark = useDark();
   const box = useRef<HTMLDivElement>(null);
   const order = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<MapState | null>(null);
   const cb = useRef(props);
   cb.current = props;
-  const layout = useLayout();
-
   useEffect(() => {
     const view = startView(children);
     const map = new maplibregl.Map({
@@ -193,10 +194,11 @@ export function Map({ ref, style, mapStyle, compassPosition, attributionPosition
       style: mapStyle as string,
       center: view?.center ?? [10.45, 51.16],
       zoom: view?.zoom ?? 5,
-      attributionControl: { compact: true },
+      attributionControl: false,
       pitchWithRotate: false,
     });
     if (view?.bounds) map.fitBounds(view.bounds, { padding: fitPadding(map, view.padding), maxZoom: MAX_FIT_ZOOM, duration: 0 });
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
     const s = new MapState(map, () => Array.from(order.current?.querySelectorAll<HTMLElement>('[data-ebene]') ?? []).map((e) => e.dataset.ebene!));
 
     // Quellenangabe: 5 Sekunden als Text, danach nur noch der i-Knopf wie auf dem iPhone (so erlaubt es OpenStreetMap)
@@ -209,7 +211,7 @@ export function Map({ ref, style, mapStyle, compassPosition, attributionPosition
     const viewEvent = (e: { originalEvent?: unknown }): ViewEvent => {
       const c = map.getCenter();
       const b = map.getBounds();
-      return { nativeEvent: { center: [c.lng, c.lat], zoom: map.getZoom(), bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], userInteraction: !!e.originalEvent } };
+      return { nativeEvent: { center: [c.lng, c.lat], zoom: map.getZoom(), bearing: map.getBearing(), bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], userInteraction: !!e.originalEvent } };
     };
     map.on('movestart', (e) => cb.current.onRegionWillChange?.(viewEvent(e)));
     map.on('move', (e) => cb.current.onRegionIsChanging?.(viewEvent(e)));
@@ -266,23 +268,14 @@ export function Map({ ref, style, mapStyle, compassPosition, attributionPosition
     state.map.setStyle(mapStyle as string, { diff: false });
   }, [state, mapStyle]);
 
-  // Kompass an die Stelle setzen, die die Seite vorgibt. Plus und Minus gibt es nur in der PC-Ansicht (Maus statt zwei Finger).
-  const { top = 0, right = 0 } = compassPosition ?? {};
   useEffect(() => {
-    if (!state) return;
-    const nav = new maplibregl.NavigationControl({ showZoom: layout === 'pc', showCompass: true });
-    state.map.addControl(nav, 'top-right');
-    const el = box.current!.querySelector<HTMLElement>('.maplibregl-ctrl-group')!;
-    // Der Kompass ist hier 29 statt 40 breit, deshalb etwas weiter nach links: mittig unter den runden Knöpfen
-    Object.assign(el.style, { position: 'absolute', margin: '0', top: `${top}px`, right: `${right + 5}px` });
-    return () => {
-      state.map.removeControl(nav);
-    };
-  }, [state, layout, top, right]);
-
-  useEffect(() => {
-    const el = box.current!.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right');
-    if (el) Object.assign(el.style, { bottom: `${attributionPosition?.bottom ?? 0}px`, right: `${attributionPosition?.right ?? 0}px` });
+    const el = box.current!.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-left');
+    if (el) Object.assign(el.style, { bottom: `${attributionPosition?.bottom ?? 0}px`, left: `${attributionPosition?.left ?? 0}px`, right: `${attributionPosition?.right ?? 0}px` });
+    // i-Knopf wie die anderen Kartenknöpfe
+    const info = el?.querySelector<HTMLElement>('.maplibregl-ctrl-attrib');
+    if (info) Object.assign(info.style, { background: c.mapButton, color: c.text, margin: '0', fontSize: '11px', lineHeight: '20px' });
+    const icon = info?.querySelector<HTMLElement>('.maplibregl-ctrl-attrib-button');
+    if (icon) Object.assign(icon.style, { backgroundColor: 'transparent', filter: dark ? 'invert(1)' : 'none' });
   });
 
   useImperativeHandle(ref, () => ({
@@ -313,6 +306,8 @@ export function Map({ ref, style, mapStyle, compassPosition, attributionPosition
 export type CameraRef = {
   fitBounds: (b: Bounds, o?: { padding?: Partial<Padding>; duration?: number }) => void;
   flyTo: (o: { center: LngLat; zoom?: number; duration?: number }) => void;
+  zoomTo: (zoom: number, o?: { duration?: number }) => void;
+  setStop: (o: { bearing?: number; padding?: Partial<Padding>; duration?: number; easing?: string }) => void;
 };
 
 export function Camera({ ref }: CameraProps) {
@@ -320,6 +315,9 @@ export function Camera({ ref }: CameraProps) {
   useImperativeHandle(ref, () => ({
     fitBounds: (b, o) => state?.map.fitBounds(b, { padding: fitPadding(state.map, o?.padding), duration: o?.duration ?? 0, maxZoom: MAX_FIT_ZOOM }),
     flyTo: ({ center, zoom, duration }) => state?.map.flyTo({ center, zoom, duration }),
+    zoomTo: (zoom, o) => state?.map.zoomTo(zoom, { duration: o?.duration }),
+    // Der Randabstand bleibt hier nie bestehen: Maus und Kompass drehen beide um die Bildschirmmitte
+    setStop: ({ bearing, duration }) => state?.map.easeTo({ bearing, duration }),
   }), [state]);
   return null;
 }
