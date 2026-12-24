@@ -1,4 +1,4 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
+import { type CameraRef, GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ArrowDownRight, ArrowUpRight, Expand, MoveHorizontal, Scissors, Timer, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
@@ -6,6 +6,7 @@ import { Alert, type GestureResponderEvent, Pressable, StyleSheet, Text, useWind
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
+import { MapCamera } from '@/components/MapCamera';
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { ProfileChart } from '@/components/ProfileChart';
 import { TrimFlag } from '@/components/TrimFlag';
@@ -14,7 +15,7 @@ import { clock, kmExact, meters, time } from '@/lib/format';
 import { bounds, buildProfile, climbOf } from '@/lib/geo';
 import { fitBox } from '@/lib/mapFit';
 import { useAppActive } from '@/lib/useAppActive';
-import { FLOAT_GAP, floatPanel, MAP_BUTTON, mapShadow, radius, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, floatPanel, MAP_BUTTON, mapShadow, mapTop, radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
 /** Abstände des Diagramms (wie in ProfileChart), damit Regler und Kurve übereinander liegen */
@@ -122,14 +123,14 @@ export default function TrimScreen() {
           style={StyleSheet.absoluteFill}
           mapStyle={mapStyle}
           cameraRef={cameraRef}
-          controlsTop={insets.top + 8 + MAP_BUTTON + 8}
+          controlsTop={mapTop(insets.top) + MAP_BUTTON + 8}
           controlsBottom={FLOAT_GAP + panelH + 8}
           controls={[
             <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={showAll} />,
             <MapTypeButton key="typ" scope="tour" />,
           ]}
         >
-          {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: fitBox(bbox, win, PADDING), padding: PADDING }} />}
+          {bbox && <MapCamera ref={cameraRef} initialViewState={{ bounds: fitBox(bbox, win, PADDING), padding: PADDING }} />}
           <GeoJSONSource id="cutA" data={lines.cutA}>
             <Layer id="cutA-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': CUT_COLOR, 'line-width': 4 }} />
           </GeoJSONSource>
@@ -150,16 +151,16 @@ export default function TrimScreen() {
       )}
 
       {/* oben: Bestätigen und Schließen */}
-      <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
+      <View style={[styles.top, { top: mapTop(insets.top) }]} pointerEvents="box-none">
         {/* Blau wie die Linie, die übrig bleibt: Grün geht auf Satellitenbildern unter */}
-        <Pressable onPress={onSave} disabled={!changed} style={[styles.confirm, changed ? { backgroundColor: c.track, borderColor: '#FFFFFF' } : { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, mapShadow]}>
-          <Scissors size={18} color={changed ? '#FFFFFF' : c.muted} />
-          <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: '700', color: changed ? '#FFFFFF' : c.muted }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
+        <Pressable onPress={onSave} disabled={!changed} style={[styles.confirm, changed ? [{ backgroundColor: c.track, borderColor: '#FFFFFF' }, mapShadow] : { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }]}>
+          <Scissors size={18} color={changed ? '#FFFFFF' : c.text} />
+          <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: '700', color: changed ? '#FFFFFF' : c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
             Zuschneiden bestätigen
           </Text>
         </Pressable>
       </View>
-      <MapRoundButton icon={X} label="Abbrechen" onPress={() => router.back()} style={{ position: 'absolute', top: insets.top + 8, right: FLOAT_GAP }} />
+      <MapRoundButton icon={X} label="Abbrechen" onPress={() => router.back()} style={{ position: 'absolute', top: mapTop(insets.top), right: FLOAT_GAP }} />
 
       {/* schwebendes Fenster */}
       <View style={[styles.panel, { backgroundColor: c.surface }, shadow]} onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))}>
@@ -194,7 +195,7 @@ export default function TrimScreen() {
             )}
           </View>
           <View pointerEvents="none">
-            <ProfileChart data={profile.map((p) => ({ x: p.d, y: p.ele ?? 0 }))} unit="m" color={c.accent} height={120} />
+            <ProfileChart data={profile.map((p) => ({ x: p.d, y: p.ele ?? 0 }))} unit="m" color={c.elevation} height={120} />
             {/* abgeschnittene Teile grau überdecken */}
             {w > 0 && (
               <>

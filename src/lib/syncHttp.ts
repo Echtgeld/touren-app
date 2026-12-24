@@ -5,6 +5,9 @@ import { Buffer } from 'buffer';
  * (react-native-tcp-socket am iPhone, node:net in den Tests).
  */
 
+// Achtung: Am iPhone (Hermes) liefert Buffer.subarray nur ein einfaches Uint8Array, dessen toString Zahlen statt Text ergibt.
+// Für Text deshalb immer Buffer.slice nehmen. In Node und im Browser fällt der Unterschied nicht auf.
+
 export type Socket = {
   on: (event: 'data' | 'error' | 'close', fn: (arg: never) => void) => unknown;
   write: (data: Uint8Array, encoding?: undefined, cb?: (e?: Error | null) => void) => unknown;
@@ -57,9 +60,9 @@ export function serve(createServer: CreateServer, allow: (r: Omit<Request, 'body
           if (size > MAX_HEAD) answer({ status: 400 });
           return;
         }
-        head = parseHead(all.subarray(0, end).toString('latin1'));
+        head = parseHead(all.slice(0, end).toString('latin1'));
         want = Number(head.headers['content-length'] ?? 0);
-        const rest = all.subarray(end + 4);
+        const rest = all.slice(end + 4);
         parts = [rest];
         size = rest.length;
         if (head.method === 'OPTIONS') return void answer({ status: 204 });
@@ -68,7 +71,7 @@ export function serve(createServer: CreateServer, allow: (r: Omit<Request, 'body
         if (!Number.isFinite(want) || want < 0 || want > MAX_BODY) return void answer({ status: 413 });
       }
       if (size < want) return;
-      const body = Buffer.concat(parts).subarray(0, want);
+      const body = Buffer.concat(parts).slice(0, want);
       const req = { ...head, body: new Uint8Array(body) };
       done = true;
       handle(req)

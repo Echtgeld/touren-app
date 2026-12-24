@@ -1,11 +1,12 @@
-import { Camera, type CameraRef, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
+import { type CameraRef, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Check, ChevronRight, Ellipsis, Expand, Image as ImageIcon, Images, Mic, Mountain, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, TrendingUp, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronRight, Ellipsis, Expand, Film, Image as ImageIcon, Images, Mic, Mountain, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, TrendingUp, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
+import { MapCamera } from '@/components/MapCamera';
 import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { OptionSheet } from '@/components/OptionSheet';
@@ -14,26 +15,27 @@ import { GradeLegend } from '@/components/GradeLegend';
 import { NameDialog } from '@/components/NameDialog';
 import { WayBar } from '@/components/WayBar';
 import { fetchTourWays } from '@/lib/tourWays';
-import { findSameRoute } from '@/lib/sameRoute';
+import { fastest, routeOf } from '@/lib/sameRoute';
 import type { WayMix } from '@/lib/routing';
 import { ShareCard, shareTourImage } from '@/components/ShareCard';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
-import { Button, Card, KEYBOARD_DONE_ID, KeyboardDoneBar, ValueGrid } from '@/components/ui';
+import { Button, Card, KEYBOARD_DONE_ID, KeyboardDoneBar, RoundButton, ValueGrid } from '@/components/ui';
 import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, hasMatchedPoints, listCollections, listTours, listMarkers, listSports, listTourPeaks, setMatchedPoints, setSetting, setTourCollections, speedKindOf, updateTourInfo } from '@/lib/db';
 import { autoDem } from '@/lib/dem';
 import { matchTour } from '@/lib/mapMatch';
 import { markerEmoji, markerLabel } from '@/lib/markers';
 import { useTourPhotos } from '@/lib/photos';
-import { dateLong, duration, km, kmh, meters, time, kmExact } from '@/lib/format';
+import { dateLong, duration, durationExact, km, kmh, meters, time, kmExact } from '@/lib/format';
 import { bounds, buildProfile, gradeColors, toLineString } from '@/lib/geo';
 import { planFromTour, shareTourGpx } from '@/lib/importExport';
 import { BottomSheet } from '@/components/BottomSheet';
 import { SportSymbol } from '@/components/SportSymbol';
-import { IS_WEB, usePcLayout } from '@/lib/platform';
+import { Tiles } from '@/components/Tiles';
+import { IS_WEB, SCROLLBAR, usePcLayout } from '@/lib/platform';
 import { fitBox } from '@/lib/mapFit';
-import { FLOAT_GAP, MAP_BUTTON, radius, useColors } from '@/theme/colors';
+import { FLOAT_GAP, MAP_BUTTON, mapTop, radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
 
@@ -95,13 +97,10 @@ export default function TourDetail() {
     }
   }, [tour]);
 
-  // „Diese Strecke“: alle Fahrten auf derselben Strecke
-  const sameRuns = useMemo(() => (tour?.ended_at ? findSameRoute(tour, listTours()) : []), [tour]);
-  const fastestId = useMemo(() => {
-    let best: { id: number; t: number } | null = null;
-    for (const r of sameRuns) if (r.tour.moving_time > 0 && (!best || r.tour.moving_time < best.t)) best = { id: r.tour.id, t: r.tour.moving_time };
-    return best?.id ?? null;
-  }, [sameRuns]);
+  // „Diese Strecke“: alle Fahrten auf derselben Strecke, danach die in Gegenrichtung
+  const route = useMemo(() => (tour?.ended_at ? routeOf(tour.id, listTours()) : null), [tour]);
+  const sameRuns = route ? [...route.runs.map((t) => ({ tour: t, reversed: false })), ...route.opposite.map((t) => ({ tour: t, reversed: true }))] : [];
+  const fastestId = route && route.runs.length > 1 ? fastest(route.runs)?.id : null;
 
   if (!tour) {
     return (
@@ -181,7 +180,7 @@ export default function TourDetail() {
     setVersion((v) => v + 1);
   }
 
-  const top = insets.top + 8;
+  const top = mapTop(insets.top);
   const mapHeight = insets.top + 356;
   const mapPadding = { top: insets.top + 64, bottom: 44, left: 40, right: 70 };
   const box = bbox && fitBox(bbox, { width, height: mapHeight }, mapPadding);
@@ -201,7 +200,7 @@ export default function TourDetail() {
           <MapTypeButton key="typ" scope="tour" />,
         ]}
       >
-        {box && <Camera ref={cameraRef} initialViewState={{ bounds: box, padding: mapPadding }} />}
+        {box && <MapCamera ref={cameraRef} initialViewState={{ bounds: box, padding: mapPadding }} />}
         <RouteLayer shape={shape} />
         {peaks.map((p) => (
           <MapMarker key={`g${p.id}`} id={`g${p.id}`} lngLat={[p.lon, p.lat]} onPress={() => Alert.alert(p.name, [p.ele != null ? meters(p.ele) : null, time(p.t)].filter(Boolean).join(' · '))}>
@@ -225,7 +224,8 @@ export default function TourDetail() {
   const mapButtons = (
     <>
       <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} style={{ position: 'absolute', top, left: FLOAT_GAP }} />
-      <MapRoundButton icon={Ellipsis} label="Mehr" onPress={() => setMenu(true)} style={{ position: 'absolute', top, right: FLOAT_GAP }} />
+      {/* am PC liegt der Scrollbalken neben der Karte, der Knopf soll trotzdem über den Kartenknöpfen stehen */}
+      <MapRoundButton icon={Ellipsis} label="Mehr" onPress={() => setMenu(true)} style={{ position: 'absolute', top, right: FLOAT_GAP + (pc ? 0 : SCROLLBAR) }} />
     </>
   );
 
@@ -280,17 +280,14 @@ export default function TourDetail() {
             )}
           </View>
 
-          <Card>
-            <ValueGrid
-              columns={2}
-              items={[
-                { label: 'Zeit', value: duration(tour.moving_time) },
-                { label: 'Distanz', value: kmExact(tour.distance) },
-                { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
-                { label: 'Aufstieg', value: meters(tour.ascent) },
-              ]}
-            />
-          </Card>
+          <Tiles
+            items={[
+              { label: 'Zeit', value: duration(tour.moving_time) },
+              { label: 'Distanz', value: kmExact(tour.distance) },
+              { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
+              { label: 'Aufstieg', value: meters(tour.ascent) },
+            ]}
+          />
 
           {tour.notes ? (
             <Card style={{ gap: 6 }}>
@@ -325,7 +322,7 @@ export default function TourDetail() {
             <ChartHead title="Höhenprofil" art="hoehe" icon={TrendingUp} />
             <ProfileChart
               unit="m"
-              color={c.accent}
+              color={c.elevation}
               data={profile.map((p) => ({ x: p.d, y: p.ele }))}
               bands={grades}
               cursor={cur?.art === 'hoehe' ? cur.i : null}
@@ -405,11 +402,12 @@ export default function TourDetail() {
 
           {sameRuns.length > 1 && (
             <Card style={{ gap: 4 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <Pressable onPress={() => router.push(`/strecke/${tour.id}`)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4, opacity: pressed ? 0.6 : 1 })}>
                 <Repeat size={20} color={c.accent} />
                 <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }}>Diese Strecke</Text>
-                <Text style={{ color: c.muted }}>{sameRuns.length}× gefahren</Text>
-              </View>
+                <Text style={{ color: c.muted }}>Vergleichen</Text>
+                <ChevronRight size={22} color={c.muted} />
+              </Pressable>
               {sameRuns.map((r) => {
                 const self = r.tour.id === tour.id;
                 const fast = r.tour.id === fastestId;
@@ -431,7 +429,7 @@ export default function TourDetail() {
                       </View>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ color: c.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{duration(r.tour.moving_time)}</Text>
+                      <Text style={{ color: c.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{durationExact(r.tour.moving_time)}</Text>
                       <Text style={{ color: c.muted, fontSize: 13 }}>{kmh(r.tour.avg_speed)}</Text>
                     </View>
                     {!self && <ChevronRight size={18} color={c.muted} />}
@@ -439,7 +437,7 @@ export default function TourDetail() {
                 );
               })}
               <Text style={{ color: c.muted, fontSize: 13, lineHeight: 18, marginTop: 4 }}>
-                Gleiche Sportart, Start und Ziel je unter 300 m entfernt, Distanz ± 10 % und mindestens 90 % der Strecke höchstens 50 m daneben. Zeit = Bewegungszeit.
+                Gleiche Sportart, Start und Ziel je unter 300 m entfernt, Distanz ± 10 % und mindestens 90 % der Strecke höchstens 50 m daneben. Zeit = Bewegungszeit. Die schnellste gilt nur für die gleiche Richtung.
               </Text>
             </Card>
           )}
@@ -502,7 +500,7 @@ export default function TourDetail() {
         </View>
       </ScrollView>
       {!pc && pastMap && (
-        <View style={[styles.topBar, { height: top + 48, paddingTop: insets.top, backgroundColor: c.bg, borderBottomColor: c.line }]}>
+        <View style={[styles.topBar, { height: top + MAP_BUTTON + 8, paddingTop: top, paddingBottom: 8, backgroundColor: c.bg, borderBottomColor: c.line }]}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1}>{tour.name}</Text>
         </View>
       )}
@@ -520,13 +518,7 @@ export default function TourDetail() {
             style={[styles.input, { flex: 1, backgroundColor: c.surface2, color: c.text }]}
           />
           {!IS_WEB && (
-          <Pressable
-            accessibilityLabel="Name per Sprache"
-            onPress={() => setVoice(true)}
-            style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Mic size={20} color={c.onAccent} />
-          </Pressable>
+          <RoundButton icon={Mic} label="Name per Sprache" variant="primary" onPress={() => setVoice(true)} />
           )}
         </View>
         <NameDialog
@@ -612,8 +604,9 @@ export default function TourDetail() {
           { id: 'edit', label: 'Bearbeiten', icon: <Pencil size={22} color={c.text} /> },
           ...(IS_WEB ? [] : [{ id: 'follow', label: 'Nachfahren', icon: <Navigation size={22} color={c.text} /> }]),
           { id: 'plan', label: 'Als Planung speichern', icon: <Signpost size={22} color={c.text} /> },
-          { id: 'gpx', label: 'GPX teilen', icon: <Share2 size={22} color={c.text} /> },
+          { id: 'gpx', label: IS_WEB ? 'GPX speichern' : 'GPX teilen', icon: <Share2 size={22} color={c.text} /> },
           { id: 'image', label: 'Übersicht als Bild teilen', icon: <ImageIcon size={22} color={c.text} /> },
+          { id: 'film', label: 'Als Film teilen', icon: <Film size={22} color={c.text} /> },
           matched
             ? { id: 'unmatch', label: 'Original-Spur verwenden', icon: <RouteIcon size={22} color={c.text} /> }
             : { id: 'match', label: matchBusy ? 'Wird an Wege angepasst …' : 'Spur an Wege anpassen', icon: <RouteIcon size={22} color={c.text} /> },
@@ -631,6 +624,7 @@ export default function TourDetail() {
             }
             if (id === 'gpx') shareTourGpx(tourId);
             if (id === 'image') onShareImage();
+            if (id === 'film') router.push({ pathname: '/film', params: { id: String(tourId) } });
             if (id === 'match') onMatch();
             if (id === 'unmatch') {
               setMatchedPoints(tourId, null);

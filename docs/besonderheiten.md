@@ -163,3 +163,78 @@ Sollte expo-location künftig auch im Hintergrund die Höhe über dem Meer liefe
 - **Höhenmeter:** Höhe über ±5 Punkte gemittelt, gezählt wird erst ab 4 m Änderung (filtert GPS-Rauschen).
 - **Steigung im Höhenprofil:** über ±40 m gemittelt, Farben ab 8 %, 12 % und 18 % wie bei Komoot.
 - **Spur an Wege anpassen:** Nach dem Beenden geht die Spur an den Valhalla-Dienst der FOSSGIS (OpenStreetMap). Passen weniger als die Hälfte der Punkte, bleibt der Abschnitt wie aufgezeichnet. Eingefügte Wegpunkte bekommen eine Zeit, die zwischen den Nachbarpunkten interpoliert ist. Die Original-Spur bleibt gespeichert.
+
+## Gleiche Strecken (Meine Strecken)
+
+Code: `src/lib/sameRoute.ts` (Einteilung), `src/lib/routeCompare.ts` (Abweichungen und Zeitabstand), `src/lib/path.ts`.
+
+- **Gleich** heißt: gleiche Sportart, Start und Ziel je höchstens 300 m entfernt, Distanz ± 10 %, 90 % der Punkte höchstens 50 m neben der anderen Linie, in beide Richtungen geprüft.
+- **Richtung:** Hin und zurück sind getrennte Strecken. Bei Rundtouren entscheidet der Vergleich an neun Stellen. Geht es auf demselben Weg hin und zurück, gibt es keine Gegenrichtung.
+- **Einteilung:** Jede Tour wird nur mit einem Vorbild je Strecke verglichen. Das verhindert Ketten (5 km passt zu 5,4 km, das zu 5,9 km …) und ist schnell: 600 Touren in etwa 0,4 s ohne JIT, vorher 31 s mit jedem Paar.
+- **Vorbild** ist die Fahrt, deren Weg die anderen am ehesten folgen, nicht die neueste. Sonst wäre nach einem Umweg der übliche Weg die Abweichung.
+- **Anderer Weg** auf der Karte: mehr als 30 m neben dem Vorbild und mindestens 100 m lang. Kürzeres ist meist GPS-Schwankung.
+- **Vorsprung:** 400 Stellen der älteren Fahrt werden der nächstgelegenen Stelle der neueren zugeordnet, nur vorwärts und nahe der erwarteten Distanz. Verglichen wird die Bewegungszeit, am Ende steht deshalb genau der Unterschied der Bewegungszeiten.
+
+## Persönliche Zeit beim Planen
+
+Code: `src/lib/pace.ts` (Berechnung), `src/lib/planTime.ts` (Touren auswerten, Einstellung). Einstellung „Zeit beim Planen“: Durchschnitt, Persönlich (voreingestellt) oder Beides.
+
+- **Eigenes Tempo:** Die letzten 30 Touren einer Sportart werden in Stücke von etwa 200 m zerlegt. Bis 4 % Steigung zählt ein Stück als eben, sonst als bergauf oder bergab. Daraus entstehen drei Werte: Tempo in der Ebene und zusätzliche Zeit je Höhenmeter bergauf und bergab. Gerechnet wird mit der Bewegungszeit, Pausen sind nicht enthalten.
+- **Geplante Strecke:** wird genauso zerlegt, damit Tour und Planung zusammenpassen. Gerade Linien ohne Höhen rechnen mit dem Tempo in der Ebene.
+- **Mindestmenge:** 5 km je Sportart. Fehlen ebene Stücke (unter 2 km) oder Höhenmeter (unter 100 m bergauf bzw. bergab), gilt dafür der Durchschnitt, angepasst daran, wie schnell man insgesamt ist.
+- **Weggelassen:** Stücke mit unmöglichem Tempo oder Steigtempo, z. B. Seilbahn oder Autofahrt.
+- **Durchschnitt:** wie bisher DIN 33466 zu Fuß, 15 km/h (Rennrad 25 km/h) plus 10 Minuten je 100 Hm auf dem Rad. In der Planung gespeichert ist immer der Durchschnitt, die persönliche Zeit wird beim Anzeigen berechnet und passt sich neuen Touren an.
+- **Tempo in den Einstellungen:** zeigt die Werte der gewählten Auswahl. Beim Durchschnitt bergauf und bergab wird die mittlere Steigung der eigenen Touren eingesetzt (ohne Touren 10 %), damit beide Zeilen vergleichbar sind.
+- **Beim Nachfahren** nutzt die Ankunftszeit die persönliche Zeit, wenn sie eingestellt ist.
+- **Zwischenspeicher:** Tabelle `tour_pace`, je Tour. Ändern sich Distanz, Zeit, Höhenmeter oder Radfahren/zu Fuß, wird die Tour neu ausgewertet. Bei Änderungen an `tourSums` muss `PACE_VERSION` hochgezählt werden.
+
+Geprüft an den GPX-Dateien vom Dezember 2026. Die Zeit jeder Tour wurde nur aus den jeweils anderen Touren berechnet (Bewegungszeit in Minuten):
+
+| Tour | wirklich | Durchschnitt | persönlich |
+|---|---|---|---|
+| 05.12., 12,7 km, 326 Hm | 159 | 247 | 193 |
+| 05.12., 13,8 km, 328 Hm (gleiche Tour, zweite Datei) | 152 | 259 | 209 |
+| 12.12., 6,1 km, flach | 66 | 91 | 62 |
+| 12.12., 5,5 km, flach (gleiche Tour, zweite Datei) | 71 | 99 | 66 |
+| 18.12., 3,2 km, 34 Hm | 29 | 54 | 38 |
+| 18.12., 3,3 km, 46 Hm (gleiche Tour, zweite Datei) | 29 | 59 | 40 |
+
+Das sind nur drei verschiedene Touren. Die bergige war dabei die einzige mit Höhenmetern, bergauf und bergab galt dort also der angepasste Durchschnitt.
+
+## Gipfel in deiner Nähe
+
+Code: `src/app/gipfelkarte.tsx`, `src/lib/peakMap.ts`.
+
+- **Fehlt** ist jeder benannte Gipfel der eingebauten Liste, den noch keine Tour erreicht hat (näher als 50 m, alle Sportarten und Jahre).
+- **Ausdünnen:** Unter Zoomstufe 13 steht je Feld von etwa 46 Bildschirmpunkten nur der höchste Gipfel. Die Felder hängen an der Erde, damit beim Verschieben keine Gipfel verschwinden. Die Zahlen und die Liste zählen trotzdem alle im Ausschnitt.
+- **Liste:** höchstens 60 Gipfel. Distanz ist Luftlinie vom Standort, ohne Standort von der Kartenmitte.
+- **Tour dorthin:** Planen öffnet sich mit dem Gipfel als Ziel (`ziel=lon,lat`). Ohne Standort oder mit „Anderer Start“ fragt das Fenster zuerst nach dem Start.
+
+## Gipfel beim Aufzeichnen
+
+Code: `findPeaks` in `src/lib/peaks.ts`, `onLocations` in `src/lib/recordingExtras.ts`, `src/components/PeakLayer.tsx`.
+
+- **Gleiche Erkennung** wie bei der gespeicherten Tour (näher als 50 m, nur Punkte mit Genauigkeit bis 35 m), offline aus der eingebauten Liste.
+- **Mitteilung** kommt aus dem Standort-Task, also auch bei gesperrtem iPhone, je Gipfel und Aufzeichnung nur einmal. Abschaltbar unter „Gipfel melden“; Karte und Liste zeigen ihn trotzdem.
+- **Nach dem Anpassen an die Wege** kann die Spur weiter vom Gipfel weg liegen. Deshalb zählen beim Speichern auch die Original-Punkte, damit kein gemeldeter Gipfel wieder verschwindet.
+
+## Ziel-Fenster und Standort beim Aufzeichnen
+
+Code: `wayToStart` in `src/app/(tabs)/index.tsx`, `src/lib/home.ts`, `src/components/LocationSheet.tsx`.
+
+- **Zurück zum Startpunkt** meint den Start der laufenden Aufzeichnung, erst ohne Aufzeichnung den Anfang der Vorlage. Distanz und Ankunft kommen vom Weg über BRouter, nach 8 Sekunden oder ohne Netz vom aufgezeichneten Rückweg („wie gekommen“).
+- **Zuhause** liegt als Einstellung `homePlace` in der Datenbank, also auch in der Sicherung, und wird abgeglichen. Entfernen speichert einen leeren Text, damit es auf dem anderen Gerät ankommt.
+- **Höhe unter „Mein Standort“:** Im Vordergrund liefert expo-location die Höhe über dem Meer, beim Aufzeichnen im Hintergrund die über dem Ellipsoid. Hier darf deshalb nichts abgezogen werden.
+
+## Tour als Film
+
+Code: `src/film/engine.ts` (Zeichnen und Video), `src/film/filmData.ts` (Inhalt), `src/app/film.tsx` (Seite).
+
+- **Ein Code für iPhone und PC.** Der Film entsteht mit Browser-Technik (MapLibre GL JS, WebCodecs, mp4-muxer). Am PC läuft das direkt in der Seite, am iPhone in einem WebView. Dessen Seite baut `scripts/film-page.mjs` nach jedem `npm ci` als `src/film/page.ts`. Nach Änderungen an `engine.ts` oder `bridge.js` das Skript von Hand starten.
+- **Bild:** 1080 × 1920 oder 1920 × 1080, 30 Bilder je Sekunde, MP4 mit H.264, höchstens 8 Mbit/s, ohne Ton. Lange Filme werden stärker komprimiert, damit sie unter 50 MB bleiben (Grenze im Teilen-Dialog von Chrome und Edge). Kann ein Browser kein H.264, entsteht VP9 mit einem Hinweis. Am iPhone ist iOS 16.4 nötig.
+- **Bild für Bild:** Jedes Bild hängt nur vom Zeitpunkt ab. Beim Erstellen wartet der Film, bis die Karte vollständig geladen ist, deshalb ruckelt er nicht. Die Vorschau läuft in Echtzeit, dort können Kartenteile später erscheinen.
+- **Linie:** wird nicht als Kartenebene, sondern selbst über das Kartenbild gezeichnet. Eine Kartenebene hinge ein paar Bilder hinterher. Die Umrechnung entspricht der von MapLibre (geprüft: Abweichung 0,000 Bildpunkte).
+- **Ablauf:** 3,8 s Übersicht und Anflug, dann die Strecke mit gleichmäßigem Tempo, am Ende 5,2 s Schlussbild. Jedes Foto verlängert den Film um 2,6 s. Der Zoom ist so gewählt, dass die Spitze der Linie je Sekunde gut ein Fünftel der kurzen Bildseite zurücklegt.
+- **Fotos** erscheinen dort, wo man zur Aufnahmezeit war. Am PC wählt man die Dateien selbst, die Zeit kommt aus den EXIF-Daten. Ohne passende Zeit kommt das Foto am Ziel.
+- **Teilen und Speichern** (`src/film/deliver.ts`): Am iPhone öffnet „Teilen“ das Teilen-Menü (z. B. WhatsApp), „Speichern“ legt den Film in die Fotos-App. Am PC öffnet „Teilen“ den Dialog von Windows, dort steht WhatsApp nur, wenn die WhatsApp-App installiert ist. Kann der Browser nicht teilen, wird der Film heruntergeladen. „Speichern“ lädt ihn herunter.
+- **Während einer Aufzeichnung** lässt sich kein Film erstellen, weil iOS die App bei zu viel Speicherverbrauch beenden könnte.

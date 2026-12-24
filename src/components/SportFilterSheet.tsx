@@ -67,13 +67,14 @@ export function SportFilterSheet({ visible, sports, value, count, onApply, onClo
           />
         }
       />
-      {sportOptions(sports).map((s) => {
+      {sportOptions(sports, { ids: sel, color: c.accentText }).map((s) => {
         const on = isOn(s.id);
         return (
           <SheetRow
             key={s.id}
             icon={s.icon}
             label={s.label}
+            color={s.color}
             onPress={() => toggle(s.id)}
             right={<CheckBox on={on} />}
           />

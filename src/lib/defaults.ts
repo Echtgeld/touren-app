@@ -14,13 +14,14 @@ export const DEFAULTS = {
   recordSport: 'alle',
   /** Touren */
   toursView: 'liste',
-  toursSort: 'neu',
   toursMapMode: 'Touren',
   /** Aufzeichnen: 'zuletzt' = zuletzt benutzte Sportart, sonst eine feste */
   recordStartSport: 'zuletzt',
   /** Planen */
   planFollow: 'an',
   planSport: 'zuletzt',
+  /** Zeit beim Planen: 'durchschnitt', 'persoenlich' oder 'beide' (siehe planTime.ts) */
+  planTime: 'persoenlich',
 } as const;
 
 export type DefaultKey = keyof typeof DEFAULTS;
@@ -50,18 +51,6 @@ export const STATS_PERIODS = [
 ];
 export const STATS_METRICS = (['Touren', 'Zeit', 'Distanz', 'Aufstieg', 'Gipfel'] as const).map((x) => ({ id: x, label: x }));
 export const STATS_MODES = ['Wochen', 'Monate', 'Jahre'].map((x) => ({ id: x, label: x }));
-export const TOUR_SORTS = [
-  { id: 'name', label: 'Name (A–Z)' },
-  { id: 'name-za', label: 'Name (Z–A)' },
-  { id: 'neu', label: 'Abschlussdatum (neuestes zuerst)' },
-  { id: 'alt', label: 'Abschlussdatum (ältestes zuerst)' },
-  { id: 'distanz', label: 'Distanz (kürzeste zuerst)' },
-  { id: 'dauer', label: 'Dauer (kürzeste zuerst)' },
-  { id: 'aufstieg', label: 'Aufstieg (niedrigster zuerst)' },
-  { id: 'sterne', label: 'Sterne (beste zuerst)' },
-];
-/** Planungen: gleiche Auswahl wie bei den Touren, nur gibt es kein Abschlussdatum */
-export const PLAN_SORTS = TOUR_SORTS.map((s) => ({ ...s, label: s.label.replace('Abschlussdatum', 'Datum') }));
 export const TOUR_VIEWS = [
   { id: 'liste', label: 'Liste' },
   { id: 'karte', label: 'Kartenansicht' },

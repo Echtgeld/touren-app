@@ -2,7 +2,7 @@ import { Image, View } from 'react-native';
 import Svg, { Circle, G, Polyline, Text as SvgText } from 'react-native-svg';
 
 import { project, THUMB_CROP, thumbView, useMapThumb } from '@/lib/thumbs';
-import { radius, useColors } from '@/theme/colors';
+import { POINT, radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
 /**
@@ -44,8 +44,8 @@ export function RouteThumb({ line, size = 72, id }: { line: string | null; size?
             <Polyline points={path} fill="none" stroke={c.track} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
           </>
         ) : null}
-        {end && <Badge x={end[0]} y={end[1]} label="B" color="#E8642C" />}
-        {start && <Badge x={start[0]} y={start[1]} label="A" color={c.accent} />}
+        {end && <Badge x={end[0]} y={end[1]} label="B" color={POINT.end} />}
+        {start && <Badge x={start[0]} y={start[1]} label="A" color={POINT.start} />}
       </Svg>
     </View>
   );
@@ -56,7 +56,7 @@ function Badge({ x, y, label, color }: { x: number; y: number; label: string; co
   return (
     <G>
       <Circle cx={x} cy={y} r={6.5} fill={color} stroke="#fff" strokeWidth={1.5} />
-      <SvgText x={x} y={y + 3} fontSize={8} fontWeight="bold" fill="#fff" textAnchor="middle">
+      <SvgText x={x} y={y + 3} fontSize={8} fontWeight="bold" fill={POINT.text} textAnchor="middle">
         {label}
       </SvgText>
     </G>

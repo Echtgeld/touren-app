@@ -10,6 +10,7 @@ import type { WayMix } from '@/lib/routing';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteThumb } from '@/components/RouteThumb';
 import { Card, ValueGrid } from '@/components/ui';
+import { Tiles } from '@/components/Tiles';
 import type { Tour } from '@/lib/db';
 import { dateLong, duration, km, kmh, meters, kmExact } from '@/lib/format';
 import type { ProfilePoint } from '@/lib/geo';
@@ -69,17 +70,14 @@ export function ShareCard({
           )}
         </View>
 
-        <Card>
-          <ValueGrid
-            columns={2}
-            items={[
-              { label: 'Zeit', value: duration(tour.moving_time) },
-              { label: 'Distanz', value: kmExact(tour.distance) },
-              { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
-              { label: 'Aufstieg', value: meters(tour.ascent) },
-            ]}
-          />
-        </Card>
+        <Tiles
+          items={[
+            { label: 'Zeit', value: duration(tour.moving_time) },
+            { label: 'Distanz', value: kmExact(tour.distance) },
+            { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
+            { label: 'Aufstieg', value: meters(tour.ascent) },
+          ]}
+        />
 
         {tour.notes ? (
           <Card>
@@ -105,7 +103,7 @@ export function ShareCard({
         {hasEle && (
           <Card style={{ gap: 12 }}>
             <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>Höhenprofil</Text>
-            <ProfileChart unit="m" color={c.accent} height={130} data={profile.map((p) => ({ x: p.d, y: p.ele }))} bands={grades} />
+            <ProfileChart unit="m" color={c.elevation} height={130} data={profile.map((p) => ({ x: p.d, y: p.ele }))} bands={grades} />
             <GradeLegend />
             <ValueGrid
               columns={2}
