@@ -1,4 +1,4 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Expand, Flag, LocateFixed, MapPinPlus, Navigation, Pause, Play, Route as RouteIcon, Settings, Signpost, Square, Undo2, X } from 'lucide-react-native';
@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppMap } from '@/components/AppMap';
 import { GoalSheet } from '@/components/GoalSheet';
 import { MapTypeButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
@@ -481,13 +482,9 @@ export default function RecordScreen() {
   return (
     <View style={[styles.container, { backgroundColor: c.bg }]}>
       {appActive && (
-      <Map
+      <AppMap
         style={StyleSheet.absoluteFill}
-        mapStyle={mapStyle}
-        logo={false}
-        compass
-        compassHiddenFacingNorth={false}
-        compassPosition={{ top: insets.top + 16 + (1 + (guide || recording ? 1 : 0) + (hasPermission ? 1 : 0)) * 58, right: 19 }} scaleBar scaleBarPosition={{ top: (insets.top + 16 + (1 + (guide || recording ? 1 : 0) + (hasPermission ? 1 : 0)) * 58) + 52, right: 19 }}
+        mapStyle={mapStyle} controlsTop={insets.top + 16 + (1 + (guide || recording ? 1 : 0) + (hasPermission ? 1 : 0)) * 58} controlsRight={19}
         onLongPress={(e) => {
           const [lon, lat] = e.nativeEvent.lngLat;
           Alert.alert('Hierher navigieren?', 'Der Weg vom Standort zu diesem Punkt wird berechnet und als Vorlage zum Nachfahren angezeigt.', [
@@ -523,7 +520,7 @@ export default function RecordScreen() {
         {shape && <RouteLayer shape={shape} />}
         {recording && <MarkerLayer markers={markers} />}
         {hasPermission && <UserLocation heading />}
-      </Map>
+      </AppMap>
       )}
 
       {guide && (

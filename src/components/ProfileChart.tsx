@@ -57,7 +57,12 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
   const onLayout = (e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width);
 
   if (valid.length < 2) {
-    return <Text style={[styles.empty, { color: colors.muted }]}>Noch nicht genug Daten</Text>;
+    // gleiche Höhe wie das Diagramm, damit das Fenster darum nicht springt
+    return (
+      <View onLayout={onLayout} style={{ height: H, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 14, color: colors.muted }}>Noch nicht genug Daten</Text>
+      </View>
+    );
   }
 
   const spanX = Math.max(1, x1 - x0);
@@ -102,7 +107,7 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
   // Hintergrundkurve auf die Diagrammhöhe skalieren
   let bgPath = '';
   if (background) {
-    const bv = background.map((v, i) => ({ v, x: data[i]?.x })).filter((p): p is { v: number; x: number } => p.v != null && p.x != null);
+    const bv = background.map((v, i) => ({ v, x: data[i]?.x })).filter((p): p is { v: number; x: number } => p.v != null && p.x != null && p.x >= x0 && p.x <= x1);
     if (bv.length > 1) {
       const bmin = Math.min(...bv.map((p) => p.v));
       const bmax = Math.max(...bv.map((p) => p.v));
@@ -272,7 +277,6 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
 
 const styles = StyleSheet.create({
   tip: { position: 'absolute', top: -30, width: 160, paddingVertical: 4, borderRadius: 8 },
-  empty: { fontSize: 14, paddingVertical: 20 },
   unit: { position: 'absolute', top: -4, left: 0, fontSize: 11 },
 });
 

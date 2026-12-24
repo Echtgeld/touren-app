@@ -4,6 +4,7 @@ import { Children, createContext, isValidElement, type ReactNode, type Ref, useC
 import { createPortal } from 'react-dom';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
+import { useLayout } from '../viewMode';
 import { register } from './fileSystem';
 
 /**
@@ -119,22 +120,22 @@ export type MapRef = {
   getZoom: () => Promise<number>;
 };
 
-type Corner = { top?: number; right?: number };
-type MapProps = {
+type Corner = { top?: number; right?: number; bottom?: number };
+export type MapProps = {
   ref?: Ref<MapRef>;
   style?: ViewStyle | ViewStyle[];
   mapStyle: string | StyleSpecification;
   compassPosition?: Corner;
-  scaleBarPosition?: Corner;
+  attributionPosition?: Corner;
   onPress?: (e: PressEvent) => void;
   onLongPress?: (e: PressEvent) => void;
   onRegionDidChange?: (e: ViewEvent) => void;
   onRegionWillChange?: (e: ViewEvent) => void;
+  onRegionIsChanging?: (e: ViewEvent) => void;
   children?: ReactNode;
   logo?: boolean;
   compass?: boolean;
   compassHiddenFacingNorth?: boolean;
-  scaleBar?: boolean;
 };
 
 type CameraProps = {
@@ -177,14 +178,13 @@ function toBlob(map: GL.Map): Promise<Blob> {
   });
 }
 
-export function Map({ ref, style, mapStyle, compassPosition, scaleBarPosition, children, ...props }: MapProps) {
+export function Map({ ref, style, mapStyle, compassPosition, attributionPosition, children, ...props }: MapProps) {
   const box = useRef<HTMLDivElement>(null);
   const order = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<MapState | null>(null);
   const cb = useRef(props);
   cb.current = props;
-  const compassAt = useRef<HTMLElement | null>(null);
-  const scaleAt = useRef<HTMLElement | null>(null);
+  const layout = useLayout();
 
   useEffect(() => {
     const view = startView(children);
@@ -199,10 +199,12 @@ export function Map({ ref, style, mapStyle, compassPosition, scaleBarPosition, c
     if (view?.bounds) map.fitBounds(view.bounds, { padding: fitPadding(map, view.padding), maxZoom: MAX_FIT_ZOOM, duration: 0 });
     const s = new MapState(map, () => Array.from(order.current?.querySelectorAll<HTMLElement>('[data-ebene]') ?? []).map((e) => e.dataset.ebene!));
 
-    map.addControl(new maplibregl.NavigationControl({ showZoom: true, showCompass: true }), 'top-right');
-    map.addControl(new maplibregl.ScaleControl({ maxWidth: 80 }), 'top-right');
-    compassAt.current = box.current!.querySelector<HTMLElement>('.maplibregl-ctrl-group');
-    scaleAt.current = box.current!.querySelector<HTMLElement>('.maplibregl-ctrl-scale');
+    // Quellenangabe: 5 Sekunden als Text, danach nur noch der i-Knopf wie auf dem iPhone (so erlaubt es OpenStreetMap)
+    const fold = setTimeout(() => {
+      const el = box.current?.querySelector('.maplibregl-ctrl-attrib');
+      el?.classList.remove('maplibregl-compact-show');
+      el?.setAttribute('open', '');
+    }, 5000);
 
     const viewEvent = (e: { originalEvent?: unknown }): ViewEvent => {
       const c = map.getCenter();
@@ -210,6 +212,7 @@ export function Map({ ref, style, mapStyle, compassPosition, scaleBarPosition, c
       return { nativeEvent: { center: [c.lng, c.lat], zoom: map.getZoom(), bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], userInteraction: !!e.originalEvent } };
     };
     map.on('movestart', (e) => cb.current.onRegionWillChange?.(viewEvent(e)));
+    map.on('move', (e) => cb.current.onRegionIsChanging?.(viewEvent(e)));
     map.on('moveend', (e) => cb.current.onRegionDidChange?.(viewEvent(e)));
     map.once('load', (e) => cb.current.onRegionDidChange?.(viewEvent(e)));
 
@@ -246,6 +249,7 @@ export function Map({ ref, style, mapStyle, compassPosition, scaleBarPosition, c
     setState(s);
     return () => {
       cancel();
+      clearTimeout(fold);
       ro.disconnect();
       s.ready = false;
       // erst die Kinder abmelden lassen
@@ -262,14 +266,23 @@ export function Map({ ref, style, mapStyle, compassPosition, scaleBarPosition, c
     state.map.setStyle(mapStyle as string, { diff: false });
   }, [state, mapStyle]);
 
-  // Kompass mit Zoom-Knöpfen und Maßstab an die Stelle setzen, die die Seite vorgibt
+  // Kompass an die Stelle setzen, die die Seite vorgibt. Plus und Minus gibt es nur in der PC-Ansicht (Maus statt zwei Finger).
+  const { top = 0, right = 0 } = compassPosition ?? {};
   useEffect(() => {
-    const place = (el: HTMLElement | null, p: Corner | undefined, extra: number) => {
-      if (!el || !p) return;
-      Object.assign(el.style, { position: 'absolute', margin: '0', top: `${(p.top ?? 0) + extra}px`, right: `${p.right ?? 0}px` });
+    if (!state) return;
+    const nav = new maplibregl.NavigationControl({ showZoom: layout === 'pc', showCompass: true });
+    state.map.addControl(nav, 'top-right');
+    const el = box.current!.querySelector<HTMLElement>('.maplibregl-ctrl-group')!;
+    // Der Kompass ist hier 29 statt 40 breit, deshalb etwas weiter nach links: mittig unter den runden Knöpfen
+    Object.assign(el.style, { position: 'absolute', margin: '0', top: `${top}px`, right: `${right + 5}px` });
+    return () => {
+      state.map.removeControl(nav);
     };
-    place(compassAt.current, compassPosition, 0);
-    place(scaleAt.current, scaleBarPosition, 48);
+  }, [state, layout, top, right]);
+
+  useEffect(() => {
+    const el = box.current!.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right');
+    if (el) Object.assign(el.style, { bottom: `${attributionPosition?.bottom ?? 0}px`, right: `${attributionPosition?.right ?? 0}px` });
   });
 
   useImperativeHandle(ref, () => ({

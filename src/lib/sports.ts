@@ -1,15 +1,17 @@
 import {
-  Bike, Compass, Dog, Footprints, Kayak, Mountain, MountainSnow, PersonCycling, PersonRunning,
-  PersonSwimming, PersonWalking, PersonWalkingStick, Sailboat, Snowflake, TreePine,
+  Compass, Dog, Footprints, Kayak, MountainSnow, PersonCycling, PersonRunning,
+  PersonSwimming, PersonWalking, Sailboat, Snowflake, TreePine,
   type LucideIcon,
 } from 'lucide-react-native';
 
+import { BikeUphill, Hiker, RoadBike } from '@/components/sportIcons';
+
 export const SPORT_ICONS: Record<string, LucideIcon> = {
   walk: PersonWalking,
-  hike: PersonWalkingStick,
+  hike: Hiker,
   bike: PersonCycling,
-  mtb: Mountain,
-  road: Bike,
+  mtb: BikeUphill,
+  road: RoadBike,
   run: PersonRunning,
   swim: PersonSwimming,
   kayak: Kayak,

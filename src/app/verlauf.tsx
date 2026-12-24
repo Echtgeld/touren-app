@@ -1,12 +1,14 @@
-import { Camera, type CameraRef, GeoJSONSource, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Expand, ZoomOut } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppMap } from '@/components/AppMap';
 import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
+import { SpeedLegend } from '@/components/ChartLegend';
 import { GradeLegend } from '@/components/GradeLegend';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
@@ -14,6 +16,7 @@ import { ValueGrid } from '@/components/ui';
 import { getPoints, getTour, speedKindOf } from '@/lib/db';
 import { clock, duration, km, kmh, meters, kmExact } from '@/lib/format';
 import { bounds, buildProfile, climbOf, gradeColors, gradeAt, toLineString } from '@/lib/geo';
+import { IS_WEB } from '@/lib/platform';
 import { PROFILE_KINDS } from '@/lib/profiles';
 import { radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
@@ -32,6 +35,7 @@ export default function ProfileView() {
   const shape = useMemo(() => toLineString(points), [points]);
   const bbox = useMemo(() => bounds(points), [points]);
   const profile = useMemo(() => buildProfile(points, speedKindOf(tour?.sport)), [points, tour?.sport]);
+  const elevations = useMemo(() => profile.map((q) => q.ele), [profile]);
   const grades = useMemo(() => gradeColors(profile), [profile]);
   const [kindIdx, setKindIdx] = useState(Math.max(0, PROFILE_KINDS.findIndex((k) => k.id === params.art)));
   // Cursor verschwindet ein paar Sekunden nach dem Loslassen
@@ -41,7 +45,7 @@ export default function ProfileView() {
   const [range, setRange] = useState<[number, number] | null>(null);
   const cameraRef = useRef<CameraRef>(null);
   const [showMe, setShowMe] = useState(false);
-  const PADDING = { top: insets.top + 70, bottom: 380, left: 40, right: 40 };
+  const PADDING = { top: insets.top + 70, bottom: GAP + PANEL_HEIGHT + 24, left: 40, right: 70 };
 
   const rangePts = useMemo(() => (range ? profile.filter((q) => q.d >= range[0] && q.d <= range[1]) : []), [range, profile]);
   const rangeShape = useMemo<GeoJSON.Feature | null>(
@@ -51,6 +55,11 @@ export default function ProfileView() {
         : null,
     [rangePts],
   );
+
+  function showAll() {
+    setRange(null);
+    if (bbox) cameraRef.current?.fitBounds(bbox, { padding: PADDING, duration: 500 });
+  }
 
   function fitRange() {
     if (rangePts.length < 2) {
@@ -91,8 +100,8 @@ export default function ProfileView() {
       ? [
           { label: 'Aufstieg', value: meters(tour.ascent) },
           { label: 'Abstieg', value: meters(tour.descent) },
-          { label: 'Höchster Punkt', value: meters(tour.max_ele) },
-          { label: 'Tiefster Punkt', value: meters(tour.min_ele) },
+          { label: 'Max. Höhe', value: meters(tour.max_ele) },
+          { label: 'Min. Höhe', value: meters(tour.min_ele) },
         ]
       : [
           { label: 'Zeit', value: duration(tour.moving_time) },
@@ -104,8 +113,8 @@ export default function ProfileView() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {appActive && (
-      <Map style={StyleSheet.absoluteFill} mapStyle={mapStyle} logo={false} compass compassHiddenFacingNorth={false} compassPosition={{ top: insets.top + 178, right: 19 }} scaleBar scaleBarPosition={{ top: (insets.top + 178) + 52, right: 19 }}>
-        {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: { top: insets.top + 70, bottom: 360, left: 40, right: 40 } }} />}
+      <AppMap style={StyleSheet.absoluteFill} mapStyle={mapStyle} controlsTop={insets.top + 178} controlsRight={19} attributionPosition={{ bottom: GAP + PANEL_HEIGHT + 6, right: 12 }}>
+        {bbox && <Camera ref={cameraRef} initialViewState={{ bounds: bbox, padding: PADDING }} />}
         <RouteLayer shape={shape} />
         {rangeShape && (
           <GeoJSONSource id="bereich" data={rangeShape}>
@@ -119,7 +128,7 @@ export default function ProfileView() {
           </GeoJSONSource>
         )}
         {showMe && <UserLocation />}
-      </Map>
+      </AppMap>
       )}
 
       {/* Wischen vom Rand zurück ausschalten, sonst bewegt sich beim Ziehen im Diagramm die ganze Seite */}
@@ -129,16 +138,13 @@ export default function ProfileView() {
       <MapRoundButton
         icon={Expand}
         label="Ganze Tour zeigen"
-        onPress={() => {
-          setRange(null);
-          if (bbox) cameraRef.current?.fitBounds(bbox, { padding: PADDING, duration: 500 });
-        }}
+        onPress={showAll}
         style={{ position: 'absolute', top: insets.top + 64, right: 16 }}
       />
       <LocateButton cameraRef={cameraRef} onShow={() => setShowMe(true)} style={{ position: 'absolute', top: insets.top + 120, right: 16 }} />
 
       {/* schwebendes Fenster wie bei Komoot */}
-      <View style={[styles.panel, { backgroundColor: c.surface, bottom: insets.bottom + 8 }, shadow]}>
+      <View style={[styles.panel, { backgroundColor: c.surface, height: PANEL_HEIGHT }, shadow]}>
         <View style={styles.head}>
           <Pressable onPress={() => setPick(true)} style={[styles.select, { backgroundColor: c.surface2 }]}>
             <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>{kind.label}</Text>
@@ -156,7 +162,9 @@ export default function ProfileView() {
           </Pressable>
         </View>
 
-        <ValueGrid items={values} columns={4} />
+        <View style={{ height: VALUES_HEIGHT }}>
+          <ValueGrid items={values} columns={4} fixed />
+        </View>
 
         <ProfileChart
           data={profile.map((q) => ({ x: q.d, y: kind.value(q) }))}
@@ -164,7 +172,8 @@ export default function ProfileView() {
           color={color}
           minRange={kind.minRange}
           decimals={kind.decimals}
-          height={170}
+          height={CHART_HEIGHT}
+          background={kind.id === 'tempo' ? elevations : undefined}
           bands={kind.id === 'hoehe' ? grades : undefined}
           cursor={cursor}
           onCursor={setCursor}
@@ -173,30 +182,27 @@ export default function ProfileView() {
           onZoom={setRange}
           onZoomEnd={fitRange}
         />
-        {kind.id === 'hoehe' && <GradeLegend size={12} />}
-        {range ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ width: 14, height: 6, borderRadius: 3, backgroundColor: ZOOM_COLOR }} />
-            <Text style={{ flex: 1, fontSize: 13, color: c.text }}>
-              Bereich {km(range[0])} – {km(range[1])}: {km(range[1] - range[0])}
-              {rangeClimb(rangePts)}
+        {/* Legende und Fußzeile haben eine feste Höhe: Das Fenster bleibt beim Umschalten und Zoomen gleich groß */}
+        <View style={styles.legend}>{kind.id === 'hoehe' ? <GradeLegend size={12} /> : <SpeedLegend size={12} />}</View>
+        <View style={styles.foot}>
+          {range ? (
+            <>
+              <View style={{ width: 14, height: 6, borderRadius: 3, backgroundColor: ZOOM_COLOR }} />
+              <Text style={{ flex: 1, fontSize: 13, color: c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
+                {km(range[1] - range[0])}
+                {rangeClimb(rangePts)}
+              </Text>
+              <Pressable hitSlop={8} onPress={showAll} style={[styles.reset, { backgroundColor: c.surface2 }]}>
+                <ZoomOut size={14} color={c.text} />
+                <Text style={{ fontSize: 12, fontWeight: '600', color: c.text }} allowFontScaling={false}>Ganze Tour</Text>
+              </Pressable>
+            </>
+          ) : (
+            <Text style={{ flex: 1, fontSize: 13, color: c.muted, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
+              {IS_WEB ? 'Mausrad im Diagramm zoomt' : 'Ziehen zeigt die Stelle, zwei Finger zoomen'}
             </Text>
-            <Pressable
-              onPress={() => {
-                setRange(null);
-                if (bbox) cameraRef.current?.fitBounds(bbox, { padding: PADDING, duration: 500 });
-              }}
-              style={[styles.reset, { backgroundColor: c.surface2 }]}
-            >
-              <ZoomOut size={16} color={c.text} />
-              <Text style={{ fontSize: 13, fontWeight: '600', color: c.text }}>Ganze Tour</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <Text style={{ fontSize: 13, color: c.muted, textAlign: 'center' }}>
-            {p ? 'Finger über das Diagramm ziehen, mit zwei Fingern zoomen' : 'Tippe ins Diagramm für die Stelle auf der Karte, mit zwei Fingern zoomen'}
-          </Text>
-        )}
+          )}
+        </View>
       </View>
 
       <OptionSheet
@@ -217,17 +223,34 @@ const ZOOM_COLOR = '#7048E8';
 /** Auf- und Abstieg im gezoomten Bereich */
 function rangeClimb(pts: { ele: number | null }[]) {
   const { up, down } = climbOf(pts);
-  return up || down ? `, ↗ ${up} m ↘ ${down} m` : '';
+  return up || down ? ` · ↗ ${up} m ↘ ${down} m` : '';
 }
 
 function fmtGrade(g: number | null) {
   return g == null ? '–' : `${g.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 }
 
+/** Schwebendes Fenster: links, rechts und unten gleicher Abstand, immer gleich hoch */
+const GAP = 12;
+const PAD = 14;
+const ROW_GAP = 10;
+const HEAD_HEIGHT = 40;
+const VALUES_HEIGHT = 40;
+const CHART_HEIGHT = 130;
+const LEGEND_HEIGHT = 16;
+const FOOT_HEIGHT = 26;
+const PANEL_HEIGHT = 2 * PAD + HEAD_HEIGHT + VALUES_HEIGHT + CHART_HEIGHT + LEGEND_HEIGHT + FOOT_HEIGHT + 4 * ROW_GAP;
+
 const styles = StyleSheet.create({
-  panel: { position: 'absolute', left: 12, right: 12, borderRadius: radius.l, padding: 14, gap: 12 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  panel: {
+    position: 'absolute', left: GAP, right: GAP, bottom: GAP, padding: PAD, gap: ROW_GAP,
+    // unten runder, passend zu den Ecken des iPhone-Bildschirms
+    borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, borderBottomLeftRadius: 34, borderBottomRightRadius: 34,
+  },
+  legend: { height: LEGEND_HEIGHT, justifyContent: 'center' },
+  foot: { height: FOOT_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
+  head: { height: HEAD_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 8 },
   select: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill },
-  reset: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill },
+  reset: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, height: FOOT_HEIGHT, borderRadius: radius.pill },
   arrow: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });
