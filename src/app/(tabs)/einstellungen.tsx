@@ -8,6 +8,7 @@ import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Avatar, AVATARS } from '@/components/Avatar';
 import { DefaultsSection } from '@/components/DefaultsSection';
 import { PlanTimeSection } from '@/components/PlanTimeSection';
+import { HomeSection } from '@/components/HomeSection';
 import { GuideText } from '@/components/GuideText';
 import { VoiceSection } from '@/components/VoiceSection';
 import { RecordingSettings } from '@/components/RecordingSettings';
@@ -256,6 +257,8 @@ export default function SettingsScreen() {
       </Section>
 
       <DefaultsSection sports={sports} />
+
+      <HomeSection />
 
       <PlanTimeSection sports={sports} />
 

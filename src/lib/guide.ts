@@ -22,14 +22,17 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • „Pause“ hält die Aufzeichnung an, „Fortsetzen“ macht weiter
 • Das Ø-Tempo erscheint nach etwa 100 m und einer Minute Bewegung, vorher wäre es zu ungenau
 • „Auto-Pause“ erscheint, wenn du stehst. Die Bewegungszeit hält dann von selbst an
-• Unteres Fenster nach oben wischen oder den Griff antippen: Menü mit Tour verwalten, Ziel, Markierung (z. B. Aussicht oder Einkehr), Erreichte Gipfel und Weitere Einstellungen
+• Unteres Fenster nach oben wischen oder den Griff antippen: Menü mit Tour verwalten, Ziel, Mein Standort, Markierung (z. B. Aussicht oder Einkehr), Erreichte Gipfel und Weitere Einstellungen
 • Gipfel stehen auf der Karte. Kommst du näher als 50 m heran, meldet die App ihn und er steht mit Uhrzeit unter „Erreichte Gipfel“, auch ohne Netz. Genau diese Gipfel stehen später in der Tour
+• Knopf mit dem Fadenkreuz: Ist er blau, folgt die Karte deinem Standort. Verschiebst du die Karte, hört das auf, ein Tipp darauf schaltet es wieder ein
+• „Mein Standort“ im Menü zeigt Koordinaten und Höhe, auch ohne Netz. „Standort teilen“ schickt beides mit einem Kartenlink, z. B. per WhatsApp
 • Weitere Einstellungen: Sprachansage, Akku-Sparmodus, Gipfel melden, Hinweis bei Stillstand, Akku-Warnung
 • Nach dem Beenden passt die App die Spur an die Wege an und ermittelt die Höhen. Dafür braucht sie Internet. Ohne Netz bleibt die Tour, wie sie aufgezeichnet wurde
 
 *Zu einem Ziel führen lassen*
 • Beim Aufzeichnen lange auf die Karte drücken oder im Menü „Ziel hinzufügen“ wählen. Die App zeigt den Weg vom Standort dorthin
-• „Zum Start zurück navigieren“ steht im Menü unter Tour verwalten
+• Ganz oben in diesem Fenster: „Zurück zum Startpunkt“ mit Distanz und geschätzter Ankunft. Ohne Netz gilt der Weg, den du gekommen bist
+• Darunter „Zuhause“. Die Adresse legst du dort oder unter Einstellungen → Zuhause einmal fest, sie steht auch beim Planen in der Suche
 
 *Planen*
 1. „Planen“ öffnen und „Neue Tour planen“ tippen
@@ -95,7 +98,8 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Statistik → „Meine Strecken“ listet alle Strecken, die du mindestens zweimal gemacht hast. Der Pfeil zeigt, ob du zuletzt schneller oder langsamer warst
 • Strecke antippen: Karte mit allen Fahrten, Entwicklung von Zeit und Ø-Tempo, Abstand zur Bestzeit. Ein Tipp auf einen Punkt im Diagramm öffnet die Tour
 • Karte: Blau ist der übliche Weg. Farbige Stücke zeigen, wo eine Fahrt anders verlief. Gleiche Umwege haben dieselbe Farbe
-• Fahrt antippen: Sie wird auf der Karte hervorgehoben. Zwei anhaken und „Diese zwei vergleichen“ tippen: Tempo übereinander und wo du Zeit gewonnen oder verloren hast
+• Fahrt antippen: Sie wird auf der Karte hervorgehoben. Zwei anhaken und „Diese zwei vergleichen“ tippen: Tempo übereinander und wo du Zeit gewonnen oder verloren hast. Beide Diagramme lassen sich mit zwei Fingern zoomen, am PC mit dem Mausrad
+• Grün heißt überall: besser als vorher oder Bestwert. Grau heißt langsamer, weniger oder gleich
 • Hin- und Rückrichtung zählen als zwei Strecken. „In Gegenrichtung“ wechselt dazwischen
 
 *Gipfel sammeln*
@@ -171,7 +175,7 @@ export const SERVICES: Service[] = [
   { name: 'OpenFreeMap / OpenStreetMap', what: 'Karten Standard, Hell, Bunt und Dunkel. Die Gipfel-Liste stammt ebenfalls aus OpenStreetMap und liegt in der App.', data: 'Lädt nur Kartenkacheln, keine Touren.' },
   { name: 'OpenTopoMap', what: 'Topografische Karte mit Höhenlinien.', data: 'Lädt nur Kartenkacheln.' },
   { name: 'Esri World Imagery', what: 'Satellitenbilder.', data: 'Lädt nur Kartenkacheln.' },
-  { name: 'BRouter (brouter.de)', what: 'Sucht beim Planen den Weg zwischen deinen Punkten (kostenlos).', data: 'Die gesetzten Wegpunkte einer Planung. Bei „Wegarten ermitteln“ vereinfachte Punkte der Tour (nur auf Knopfdruck).' },
+  { name: 'BRouter (brouter.de)', what: 'Sucht beim Planen den Weg zwischen deinen Punkten (kostenlos).', data: 'Die gesetzten Wegpunkte einer Planung. Beim Aufzeichnen im Ziel-Fenster dein Standort und der Startpunkt oder das Ziel. Bei „Wegarten ermitteln“ vereinfachte Punkte der Tour (nur auf Knopfdruck).' },
   { name: 'Valhalla (FOSSGIS, OpenStreetMap)', what: 'Passt die Spur nach der Tour an die Wege an und liefert die Höhen des Geländes (kostenlos).', data: 'Die Punkte der Tour mit Uhrzeit. Das Anpassen an die Wege ist abschaltbar (Einstellungen → Aufzeichnung), die Höhen werden immer abgefragt.' },
   { name: 'Photon (photon.komoot.io)', what: 'Findet beim Planen Orte, Hütten und Straßen über das Suchfeld (kostenlos, OpenStreetMap). Am PC auch der Ortsname am Start einer Tour.', data: 'Der Suchbegriff und die ungefähre Kartenmitte, am PC auch der Startpunkt der Tour.' },
   { name: 'Apple Spracherkennung', what: 'Namen per Sprache eingeben.', data: 'Läuft nur auf dem iPhone, es geht nichts ins Internet.' },

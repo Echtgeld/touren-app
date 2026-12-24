@@ -1,4 +1,4 @@
-import { Clock, LocateFixed, MapPin, Mountain, Search, X } from 'lucide-react-native';
+import { Clock, LocateFixed, type LucideIcon, MapPin, Mountain, Search, X } from 'lucide-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -6,12 +6,16 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { offlinePeaks, type Place, searchPlaces } from '@/lib/placeSearch';
 import { useColors } from '@/theme/colors';
 
+export type QuickPlace = { key: string; icon: LucideIcon; name: string; detail: string; onPress: () => void };
+
 /** Ort (über Photon) oder Gipfel (offline) suchen, beim Planen und als Ziel während der Aufzeichnung */
-export function PlaceSheet({ visible, title, near, hint, recent = [], onClearRecent, onHere, onPick, onClose }: {
+export function PlaceSheet({ visible, title, near, hint, quick = [], recent = [], onClearRecent, onHere, onPick, onClose }: {
   visible: boolean;
   title: string;
   near: [number, number] | null;
   hint?: string;
+  /** Schnelle Ziele ohne Tippen, z. B. „Zuhause“, stehen ganz oben */
+  quick?: QuickPlace[];
   /** Zuletzt gesuchte Orte, stehen da, bevor man tippt */
   recent?: Place[];
   onClearRecent?: () => void;
@@ -98,6 +102,7 @@ export function PlaceSheet({ visible, title, near, hint, recent = [], onClearRec
           )}
         </View>
         <View>
+          {!typing && quick.map((q) => row(q.key, <q.icon size={18} color={c.accent} />, q.name, q.detail, q.onPress))}
           {!typing && onHere && row('hier', <LocateFixed size={18} color={c.accent} />, 'Aktueller Standort', '', onHere)}
           {!typing && recent.length > 0 && (
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingTop: 12, paddingBottom: 4 }}>
