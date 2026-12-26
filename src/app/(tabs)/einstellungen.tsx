@@ -9,6 +9,7 @@ import { Avatar, AVATARS } from '@/components/Avatar';
 import { DefaultsSection } from '@/components/DefaultsSection';
 import { PlanTimeSection } from '@/components/PlanTimeSection';
 import { HomeSection } from '@/components/HomeSection';
+import { FolderSection } from '@/components/FolderSection';
 import { GuideText } from '@/components/GuideText';
 import { VoiceSection } from '@/components/VoiceSection';
 import { RecordingSettings } from '@/components/RecordingSettings';
@@ -319,6 +320,8 @@ export default function SettingsScreen() {
         <Button variant="secondary" icon={RefreshCw} title="Abgleich öffnen" onPress={() => router.push('/abgleich')} />
       </Section>
 
+      <FolderSection />
+
       <Section
         icon={ShieldCheck}
         title="Sicherung"
@@ -359,10 +362,10 @@ export default function SettingsScreen() {
         <Text style={{ fontSize: 13, color: c.muted }}>Alles kostenlos, kein Konto für die App selbst.</Text>
       </Section>
 
-      <Section icon={Info} title="Deine Daten" hint={IS_WEB ? 'Alles bleibt in diesem Browser.' : 'Alles bleibt auf diesem iPhone.'}>
+      <Section icon={Info} title="Deine Daten" hint={IS_WEB ? 'Alles bleibt auf diesem PC.' : 'Alles bleibt auf diesem iPhone.'}>
         <Text style={{ fontSize: 15, color: c.muted, lineHeight: 21 }}>
           {IS_WEB
-            ? 'Alle Touren liegen nur in diesem Browser am PC. Es gibt kein Konto und keinen Server. Löschst du die Browserdaten, sind die Touren hier weg. Mach deshalb ab und zu einen Abgleich oder eine Sicherung.'
+            ? 'Alle Touren liegen in diesem Browser und, wenn du einen gewählt hast, in deinem Ordner am PC. Es gibt kein Konto und keinen Server. Ohne Ordner sind die Touren hier weg, wenn du die Browserdaten löschst.'
             : 'Alle Touren liegen nur auf diesem iPhone. Es gibt kein Konto und keinen Server. Löschst du die App, sind auch die Touren weg. Mach deshalb ab und zu eine Sicherung.'}
         </Text>
         <Text style={{ fontSize: 13, color: c.muted }}>Kartendaten © OpenStreetMap-Mitwirkende</Text>

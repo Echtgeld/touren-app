@@ -2,6 +2,7 @@ import type { SqlJsStatic } from 'sql.js';
 import { Alert } from 'react-native';
 
 import './setup';
+import { startFolder } from './folder';
 import { applyViewMode } from './viewMode';
 import { loadFiles } from './shims/fileSystem';
 import { initSqlite, onSaveError } from './shims/sqlite';
@@ -45,6 +46,7 @@ export async function boot(): Promise<boolean> {
     initSqlite(sql, saved);
     onSaveError((e) => Alert.alert('Speichern fehlgeschlagen', `Der Browser konnte die Änderung nicht speichern. Mach zur Sicherheit eine Sicherung (Einstellungen).\n${String(e)}`));
     navigator.storage?.persist?.().catch(() => {});
+    await startFolder(saved);
     info?.remove();
     return true;
   } catch (e) {

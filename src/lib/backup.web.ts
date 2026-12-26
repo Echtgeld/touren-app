@@ -3,8 +3,8 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Alert } from 'react-native';
 
-import { exportMain, isSqlite, openBytes, saveNow, withoutWal } from '@/web/shims/sqlite';
-import { write } from '@/web/store';
+import { replaceAll } from '@/web/folder';
+import { exportMain, isSqlite, openBytes, saveNow } from '@/web/shims/sqlite';
 
 import { getSetting, listPlans, listTours, mergeBackup, setSetting } from './db';
 
@@ -47,7 +47,7 @@ export async function importBackup() {
     other.close();
   }
   await saveNow(); // offene Änderung abschließen, damit sie die neue Datei nicht überschreibt
-  await write('daten', 'touren.db', withoutWal(bytes));
+  await replaceAll(bytes);
   window.location.reload();
   return null;
 }

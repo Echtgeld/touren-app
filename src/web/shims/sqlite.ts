@@ -23,6 +23,11 @@ export function initSqlite(sql: SqlJsStatic, saved: Uint8Array | undefined) {
   start = saved;
 }
 
+/** Anderen Stand für den Start nehmen, z. B. aus dem gewählten Ordner. Nur bevor die App läuft. */
+export function initStart(bytes: Uint8Array) {
+  start = bytes;
+}
+
 /**
  * Datenbanken vom iPhone laufen im WAL-Modus, den es im Browser nicht gibt.
  * Die zwei Bytes im Dateikopf stellen auf den normalen Modus um (die Daten sind vorher schon vollständig geschrieben).
@@ -58,8 +63,10 @@ export async function saveNow() {
   if (timer) clearTimeout(timer);
   timer = null;
   try {
-    await write('daten', KEY, exportMain());
+    const bytes = exportMain();
+    await write('daten', KEY, bytes);
     failed = false;
+    savedHook(bytes);
   } catch (e) {
     if (!failed) alertSave(e);
     failed = true;
@@ -69,6 +76,12 @@ export async function saveNow() {
 let alertSave: (e: unknown) => void = (e) => console.warn('Speichern fehlgeschlagen', e);
 export function onSaveError(fn: (e: unknown) => void) {
   alertSave = fn;
+}
+
+/** Nach jedem Speichern im Browser, z. B. um die Datei im gewählten Ordner nachzuziehen */
+let savedHook: (bytes: Uint8Array) => void = () => {};
+export function onSaved(fn: (bytes: Uint8Array) => void) {
+  savedHook = fn;
 }
 
 function changed() {
@@ -98,16 +111,16 @@ const flat = (params: Params): SqlValue[] =>
 
 class WebDatabase {
   private depth = 0;
-  constructor(private db: Database) {}
+  constructor(private db: Database, private onChange: () => void = changed) {}
 
   execSync(sql: string) {
     this.db.exec(sql);
-    changed();
+    this.onChange();
   }
 
   runSync(sql: string, ...params: Params) {
     this.db.run(sql, flat(params));
-    changed();
+    this.onChange();
     const r = this.db.exec('SELECT last_insert_rowid(), changes()')[0].values[0];
     return { lastInsertRowId: Number(r[0]), changes: Number(r[1]) };
   }
@@ -146,7 +159,7 @@ class WebDatabase {
       throw e;
     } finally {
       this.depth--;
-      changed();
+      this.onChange();
     }
   }
 }
@@ -156,3 +169,6 @@ export function openDatabaseSync(_name: string) {
   start = undefined;
   return new WebDatabase(main);
 }
+
+/** Andere Datenbank mit derselben Schnittstelle, ohne dass Änderungen daran gespeichert werden */
+export const wrap = (db: Database) => new WebDatabase(db, () => {});
