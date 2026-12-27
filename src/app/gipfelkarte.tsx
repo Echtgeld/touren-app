@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppMap } from '@/components/AppMap';
 import { BottomSheet } from '@/components/BottomSheet';
 import { MapCamera } from '@/components/MapCamera';
-import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
+import { MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { peakLabel, peakNameStyle } from '@/components/PeakLayer';
 import { PeakPin } from '@/components/PeakLayer';
 import { SortButton } from '@/components/SortButton';
@@ -18,6 +18,7 @@ import { dateLong, km, meters } from '@/lib/format';
 import { parseSort, PEAK_SORTS, sorter, type Sorting, sortText } from '@/lib/sort';
 import { peakDist, thinPeaks } from '@/lib/peakMap';
 import { type Peak, peaksInBounds } from '@/lib/peaks';
+import { usePeakSwitch } from '@/lib/peakSwitch';
 import { summarizePeaks } from '@/lib/peakStats';
 import { NO_LOCATION, SCROLLBAR, usePcLayout } from '@/lib/platform';
 import { currentPosition, startCenter } from '@/lib/position';
@@ -40,6 +41,7 @@ export default function PeakMap() {
   const appActive = useAppActive();
   const { mapStyle } = useMapType('gipfel');
   const cameraRef = useRef<CameraRef>(null);
+  const peakSwitch = usePeakSwitch('gipfel');
   const [me, setMe] = useState<LngLat | null>(null);
   const [center, setCenter] = useState<LngLat | null>(null);
   const [view, setView] = useState<View_ | null>(null);
@@ -103,10 +105,10 @@ export default function PeakMap() {
     features: shownMissing.map((p, i) => ({
       type: 'Feature',
       // Reihenfolge nach Höhe: Bei Platzmangel behält der höhere Gipfel seinen Namen
-      properties: { label: peakLabel(p), rang: i },
+      properties: { label: peakSwitch.names ? peakLabel(p) : '', rang: i },
       geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
     })),
-  }), [shownMissing]);
+  }), [shownMissing, peakSwitch.names]);
 
   const names = peakNameStyle([0, 0.8]);
   const ref = me ?? view?.center ?? null;
@@ -230,6 +232,7 @@ export default function PeakMap() {
             controlsTop={top + MAP_BUTTON + 8}
             controlsBottom={FLOAT_GAP + (pc && !picked ? 0 : panelH + 8)}
             controls={[
+              <PeakButton key="gipfel" peaks={peakSwitch} />,
               <MapRoundButton key="ort" icon={LocateFixed} label="Mein Standort" onPress={locate} />,
               <MapTypeButton key="typ" scope="gipfel" />,
             ]}

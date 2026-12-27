@@ -21,7 +21,7 @@ import { daysSinceBackup, exportBackup, importBackup, restartApp } from '@/lib/b
 import { pickAvatarPhoto } from '@/lib/avatarPhoto';
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/theme/appearance';
 import { addSport, type Collection, deleteCollection, getRecordingState, getSetting, hideSport, listCollections, renameCollection, reorderSports, setSetting, type Sport, tourSports, trashItems, updateSport } from '@/lib/db';
-import { PEAK_NAMES, PEAK_RANGES } from '@/lib/defaults';
+import { PEAK_RANGES } from '@/lib/defaults';
 import { GUIDE, SERVICES } from '@/lib/guide';
 import { VERSION_TEXT } from '@/lib/version';
 import { placeNamesEnabled, setPlaceNamesEnabled } from '@/lib/places';
@@ -261,10 +261,8 @@ export default function SettingsScreen() {
             );
           })}
         </View>
-        <DefaultRow name="peakNames" label="Gipfelnamen" options={PEAK_NAMES} />
-        <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>Automatisch: Namen stehen nur dort, wo Platz ist, der höhere Gipfel geht vor. Immer: alle Namen, auch wenn sie sich überdecken.</Text>
         <DefaultRow name="peakRange" label="Gipfel neben der Tour bis" options={PEAK_RANGES} />
-        <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>So weit neben der Tour zeigt der Kartenknopf mit dem Berg die Gipfel.</Text>
+        <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>So weit neben der Tour zeigt der Kartenknopf mit dem Berg die Gipfel. Er hat drei Stufen: aus, ein, ein mit Name und Höhe.</Text>
         {!IS_WEB && <Button variant="secondary" icon={HardDriveDownload} title="Offline-Karten verwalten" onPress={() => router.push('/offline')} />}
       </Section>
 

@@ -6,14 +6,18 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 
 import { MapCamera } from '@/components/MapCamera';
 import { AppMap } from '@/components/AppMap';
-import { LocateButton } from '@/components/MapTypeButton';
+import { LocateButton, PeakButton } from '@/components/MapTypeButton';
+import { type PeakArea, peakArea, PeakLayer } from '@/components/PeakLayer';
 import { Button, Card, SectionTitle } from '@/components/ui';
 import { radius, useColors } from '@/theme/colors';
 import { MAP_TYPES, useMapType } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
+import type { PeakVisit } from '@/lib/peaks';
+import { usePeakSwitch } from '@/lib/peakSwitch';
 
 type PackInfo = { id: string; name: string; percent: number; sizeMb: number; state: string; style: string };
 
+const NONE: PeakVisit[] = [];
 const MIN_ZOOM = 8;
 const MAX_ZOOM = 15;
 
@@ -25,6 +29,8 @@ export default function OfflineMaps() {
   const cameraRef = useRef<CameraRef>(null);
   const [packs, setPacks] = useState<PackInfo[]>([]);
   const [name, setName] = useState('');
+  const peaks = usePeakSwitch('auswahl');
+  const [area, setArea] = useState<PeakArea | null>(null);
 
   // Offline speichern geht nur mit den Vektorkarten (nicht Topografisch/Satellit)
   const styleUrl = typeof mapType.style === 'string' ? mapType.style : (MAP_TYPES[0].style as string);
@@ -91,7 +97,8 @@ export default function OfflineMaps() {
       </Text>
       <View style={[styles.mapBox, { borderColor: c.line }]}>
         {appActive && (
-        <AppMap ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} cameraRef={cameraRef} controls={<LocateButton cameraRef={cameraRef} onShow={() => {}} />}>
+        <AppMap ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} cameraRef={cameraRef} controls={[<PeakButton key="gipfel" peaks={peaks} />, <LocateButton key="ort" cameraRef={cameraRef} onShow={() => {}} />]} onRegionDidChange={(e) => setArea((prev) => peakArea(prev, e.nativeEvent.bounds as PeakArea['bounds'], e.nativeEvent.zoom))}>
+          <PeakLayer mode={peaks.mode} area={area} reached={NONE} />
           <MapCamera ref={cameraRef} initialViewState={{ center: [10.45, 51.16], zoom: 5 }} trackUserLocation="default" />
           <UserLocation />
         </AppMap>

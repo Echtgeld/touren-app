@@ -108,7 +108,7 @@ export function RoutesMap({ lines, dots = [], focus, onShowAll, height: wanted =
           <GeoJSONSource id="stellen" data={dotShape}>
             <Layer id="stellen-punkt" type="circle" paint={{ 'circle-radius': 8, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 }} />
           </GeoJSONSource>
-          <PeakLayer more={near.peaks} reached={NONE} />
+          <PeakLayer mode={near.mode} more={near.peaks} reached={NONE} />
           {showMe && <UserLocation />}
         </AppMap>
       )}

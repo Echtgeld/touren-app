@@ -20,6 +20,8 @@ type Props = Omit<MapProps, 'ref' | 'logo' | 'compass' | 'compassPosition' | 'co
   controlsBottom?: number;
   /** Platz, der oben frei bleibt. Reicht die Höhe nicht für alle Knöpfe, stehen sie in zwei Spalten */
   controlsTop?: number;
+  /** Während und nach jeder Bewegung der Karte, z. B. um beim Zoomen neu zusammenzufassen */
+  onMove?: (view: { zoom: number; bounds: [number, number, number, number] }) => void;
   /** Kompass angetippt. Ohne Angabe dreht die Karte einfach nach Norden */
   onNorth?: (turn: () => void) => void;
 };
@@ -58,7 +60,7 @@ const INFO_LEFT = FLOAT_GAP + (MAP_BUTTON - INFO) / 2;
  * die Quellenangabe (i) unten links. Kompass und i sind eigene Knöpfe, weil MapLibre seine eigenen
  * am sicheren Bereich des iPhones ausrichtet und sie sonst verschoben zu den anderen stehen.
  */
-export function AppMap({ ref, cameraRef, controls, controlsBottom = FLOAT_GAP, controlsTop = GAP, onNorth, onRegionDidChange, ...props }: Props) {
+export function AppMap({ ref, cameraRef, controls, controlsBottom = FLOAT_GAP, controlsTop = GAP, onNorth, onMove, onRegionDidChange, ...props }: Props) {
   const c = useColors();
   const pc = usePcLayout();
   const map = useRef<MapRef>(null);
@@ -93,9 +95,13 @@ export function AppMap({ ref, cameraRef, controls, controlsBottom = FLOAT_GAP, c
         compass={false}
         attribution={IS_WEB}
         attributionPosition={{ bottom: controlsBottom, left: INFO_LEFT, right: FLOAT_GAP + SCALE_WIDTH + GAP }}
-        onRegionIsChanging={(e) => view.set(e.nativeEvent)}
+        onRegionIsChanging={(e) => {
+          view.set(e.nativeEvent);
+          onMove?.(e.nativeEvent as never);
+        }}
         onRegionDidChange={(e) => {
           view.set(e.nativeEvent);
+          onMove?.(e.nativeEvent as never);
           onRegionDidChange?.(e);
         }}
       />

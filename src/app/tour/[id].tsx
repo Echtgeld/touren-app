@@ -217,7 +217,7 @@ export default function TourDetail() {
       >
         {box && <MapCamera ref={cameraRef} initialViewState={{ bounds: box, padding: mapPadding }} />}
         <RouteLayer shape={shape} />
-        <PeakLayer more={near.peaks} reached={peaks} onPress={(p) => Alert.alert(p.name, [p.ele != null ? meters(p.ele) : null, time(p.t)].filter(Boolean).join(' · '))} />
+        <PeakLayer mode={near.mode} more={near.peaks} reached={peaks} onPress={(p) => Alert.alert(p.name, [p.ele != null ? meters(p.ele) : null, time(p.t)].filter(Boolean).join(' · '))} />
         <MarkerLayer markers={markers} onPress={(m) => Alert.alert(`${markerEmoji(m.kind)} ${markerLabel(m.kind)}`, time(m.t))} />
         {photos.filter((p) => p.lat != null).map((p) => (
           <MapMarker key={p.id} id={`p${p.id}`} lngLat={[p.lon!, p.lat!]} onPress={() => setPhoto(photos.indexOf(p))}>

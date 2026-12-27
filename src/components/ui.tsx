@@ -10,7 +10,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 }
 
 /** Umschalter zwischen wenigen Möglichkeiten, die gewählte ist wie überall grün hinterlegt. `small` steht neben einer Überschrift und füllt nicht die ganze Breite. */
-export function Segmented<T extends string>({ options, value, onChange, small }: { options: readonly T[]; value: T; onChange: (v: T) => void; small?: boolean }) {
+export function Segmented<T extends string>({ options, value, onChange, small, big }: { options: readonly T[]; value: T; onChange: (v: T) => void; small?: boolean; /** Schrift wie bei `Button big` */ big?: boolean }) {
   const c = useColors();
   return (
     <View style={{ flexDirection: 'row', gap: 2, padding: 2, backgroundColor: c.surface2, borderRadius: radius.pill }}>
@@ -29,7 +29,7 @@ export function Segmented<T extends string>({ options, value, onChange, small }:
               on && { backgroundColor: c.accentSoft },
             ]}
           >
-            <Text style={{ fontSize: 15, fontWeight: '600', color: on ? c.accentText : c.muted }} numberOfLines={1} maxFontSizeMultiplier={1.2}>{o}</Text>
+            <Text style={{ fontSize: big ? 17 : 15, fontWeight: '600', color: on ? c.accentText : c.muted }} numberOfLines={1} maxFontSizeMultiplier={1.2}>{o}</Text>
           </Pressable>
         );
       })}
@@ -47,12 +47,14 @@ type ButtonProps = {
   style?: StyleProp<ViewStyle>;
   /** Schriftgröße des iPhones nicht übernehmen (für Fenster mit fester Höhe) */
   fixed?: boolean;
+  /** größere Schrift, im Fenster beim Planen */
+  big?: boolean;
 };
 
 /** Höhe aller Knöpfe mit Text */
 export const BUTTON_HEIGHT = 44;
 
-export function Button({ title, icon: Icon, onPress, variant = 'primary', disabled, style, fixed }: ButtonProps) {
+export function Button({ title, icon: Icon, onPress, variant = 'primary', disabled, style, fixed, big }: ButtonProps) {
   const c = useColors();
   // Gesperrt sind alle Knöpfe gleich grau, sonst sieht ein grüner Knopf nur blass aus
   const bg = disabled ? c.surface2 : { primary: c.accent, secondary: c.surface2, danger: c.danger, dark: c.text, surface: c.surface }[variant];
@@ -65,7 +67,7 @@ export function Button({ title, icon: Icon, onPress, variant = 'primary', disabl
       style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.85 : 1 }, style]}
     >
       {Icon && <Icon size={18} color={fg} strokeWidth={2.2} />}
-      <Text style={{ flexShrink: 1, color: fg, fontSize: 15, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={!fixed} maxFontSizeMultiplier={1.2}>{title}</Text>
+      <Text style={{ flexShrink: 1, color: fg, fontSize: big ? 17 : 15, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={!fixed} maxFontSizeMultiplier={1.2}>{title}</Text>
     </Pressable>
   );
 }

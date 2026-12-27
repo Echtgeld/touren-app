@@ -11,7 +11,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Vier Pfeile: ganze Tour oder Route zeigen
 • Fadenkreuz: dein Standort
 • Kompass: zeigt nach Norden. Antippen dreht die Karte wieder nach Norden
-• Berg: Gipfel ein- und ausblenden. Auf der Tour, beim Planen, beim Aufzeichnen, in der Kartenansicht der Touren und bei „Meine Strecken“, jede Karte merkt sich die Wahl
+• Berg: Gipfel in drei Stufen: aus, ein, ein mit Name und Höhe. Jeder Tipp schaltet eine Stufe weiter, das Symbol zeigt sie an, jede Karte merkt sich die Wahl. Auf der Karte einer Tour sind erreichte Gipfel braun, andere grau
 • Alle Knöpfe stehen auf jeder Karte in derselben Reihenfolge unten rechts, darunter der Maßstab. Das kleine i unten links nennt die Quellen der Karte
 
 *Aufzeichnen*
@@ -43,17 +43,21 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 5. „Speichern“ tippen
 • Auf die Route tippen: Zwischenstopp genau dort
 • Punkt antippen: verschieben, entfernen oder den Weg bis dorthin umstellen. Beim Startpunkt auch Rundtour
+• Liegt ein Punkt auf einem Gipfel, steht dort das Berg-Symbol statt einer Zahl. „Wegpunkte als Liste“ bei den drei Punkten zeigt Name und Höhe
 • „Wegen folgen | Gerade Linie“: Mit „Gerade Linie“ geht es ohne eingezeichneten Weg weiter, z. B. quer über ein Feld, auch ohne Internet. Das gilt nur für diesen Abschnitt. Endet der gefundene Weg vor deinem Punkt, steht es im Fenster
 • Leiste unten, immer sichtbar: Zurück und Vorwärts (Schritte rückgängig machen oder wiederholen), Rundtour (zurück zum Start, nochmal tippen schaltet sie aus) und Umkehren, darunter Speichern und Nachfahren. „Zurück“ entfernt zuerst die rote Markierung, dann den letzten Punkt
 • Rundtour auf demselben Weg zurück: Ein Hinweis erscheint. Gibt es ohne großen Umweg einen anderen Rückweg, kannst du ihn dort übernehmen
-• „Rundtour vorschlagen“ (Planen, bei den drei Punkten oder „Rundtour“ ohne Punkte): Distanz wählen, auf Wunsch „Viele Gipfel einbinden“. Summit sucht bis zu vier Runden ab deinem Standort oder dem ersten Punkt, mit den Pfeilen blätterst du sie durch. Die Suche braucht Internet und kann eine Minute dauern
+• „Rundtour vorschlagen“ (Planen oder bei den drei Punkten): Start und Distanz wählen, auf Wunsch „Viele Gipfel einbinden“. Der Start ist dein Standort, Zuhause, ein gesuchter Ort oder ein Punkt auf der Karte
+• Summit sucht bis zu vier Runden. Die erste siehst du sofort, die weiteren kommen nach, mit den Pfeilen blätterst du sie durch. „Suche beenden“ behält die gefundenen Runden. Die Suche braucht Internet und kann über eine Minute dauern
+• Das X klappt die Vorschläge zu einem kleinen Knopf ein, ein Tipp darauf öffnet sie wieder. Sie bleiben bis zum Speichern oder Verlassen. Hast du eine Runde geändert und wählst eine andere, holt „Zurück“ deine Änderung wieder
 • Dünne gestrichelte Linie: Der Weg wird noch gesucht
 • Pfeil oben links mit ungespeicherten Punkten: Die App fragt, ob du speichern, verwerfen oder weiter planen willst
 • Zeit: aus deinem eigenen Tempo berechnet, sobald du mit der Sportart mindestens 5 km aufgezeichnet hast. In den Einstellungen unter „Zeit beim Planen“ wählst du Durchschnitt, Persönlich oder Beides. In der Liste steht bei „Beides“ zuerst deine Zeit, dahinter mit Ø der Durchschnitt
-• Strich oben am Fenster antippen oder nach oben wischen: Höhenprofil, Wegarten (z. B. Asphalt oder Schotter), höchster und tiefster Punkt. Im Höhenprofil zoomst du mit zwei Fingern, der Bereich ist auf der Karte lila
+• Im Fenster stehen Zeit, Distanz, Gipfel, Aufstieg, Abstieg und höchster Punkt
+• Strich oben am Fenster antippen oder nach oben wischen: Höhenprofil, Wegarten (z. B. Asphalt oder Schotter), tiefster Punkt und Ø-Tempo. Im Höhenprofil zoomst du mit zwei Fingern, der Bereich ist auf der Karte lila
 • Runder Knopf mit Sportart-Symbol: Sportart ändern. „Rennrad“ plant auf Asphalt
-• Gipfel an deiner Route zeigt die Karte immer, in der Liste stehen sie als ▲
-• Gemacht oder offen: Folgt eine Tour nach dem Planen deiner Planung, steht dort „Gemacht am …“ mit Link zur Tour. Von Hand änderst du es bei den drei Punkten. In der Liste filterst du nach „Offen“ und „Gemacht“
+• In der Liste steht die Anzahl der Gipfel als ▲. Darüber suchst du nach Name oder Ort und filterst nach Sportarten, „Offen“ und „Gemacht“
+• Gemacht oder offen: Folgt eine Tour nach dem Planen deiner Planung, steht dort „Gemacht am …“ mit Link zur Tour. In der Liste trägt sie einen grünen Haken. Von Hand änderst du es bei den drei Punkten
 • Drei Punkte: Umbenennen, Bewerten, Rundtour vorschlagen, Als gemacht markieren, Wegpunkte als Liste, Meine Touren einblenden, GPX teilen, Löschen
 • „Import“ in der Liste: fertige Routen (GPX) übernehmen, z. B. aus Komoot. Einzelne Dateien oder alle Dateien eines Ordners auf einmal
 
@@ -75,14 +79,15 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • „Fahrten“ zeigt Bus- und Autofahrten. Sie haben die Sportart „Fahrt“ und zählen nirgends mit. Passt das Tempo dazu, fragt die App nach dem Aufzeichnen, ob sie die Tour als Fahrt speichern soll
 • Ist eine Tour doppelt vorhanden, steht über der Suche ein Hinweis. Du entscheidest, welche bleibt
 • ▲ in der Liste: Anzahl der Gipfel auf dieser Tour
-• „Kartenansicht“: Die Zahlen zeigen, wie viele Touren dort starten. Zahl antippen, dann unten die Tour wählen
+• „Kartenansicht“: Die Zahlen zeigen, wie viele Touren dort starten. Ein Tipp auf eine Zahl zoomt hinein, bis einzelne Sportart-Symbole zu sehen sind. Symbol antippen: Strecke und Fenster der Tour erscheinen, der Pfeil im Fenster öffnet sie. Ein Tipp auf die freie Karte hebt die Auswahl auf
+• Starten mehrere Touren am selben Ort, zeigt das Fenster eine Liste. Zeile antippen: Strecke auf der Karte. Pfeil: Tour öffnen
 • „Heatmap“ in der Kartenansicht: alle gefahrenen Wege auf einen Blick
 • „Import“: einzelne GPX-Dateien oder alle Dateien eines Ordners auf einmal laden. Schon vorhandene Touren überspringt die App
 
 *Eine Tour ansehen*
 • Ins Diagramm tippen: Wert an dieser Stelle. Überschrift antippen: große Karte mit Diagramm
 • Große Karte: im Diagramm mit zwei Fingern zoomen. Der Bereich wird auf der Karte lila. „Ganze Tour“ zoomt zurück
-• Berg-Knopf auf der Karte: Gipfel neben der Tour ein- und ausblenden. Wie weit, stellst du unter Einstellungen → Karten ein
+• Berg-Knopf auf der Karte: Gipfel aus, ein oder mit Name und Höhe. Wie weit neben der Tour, stellst du unter Einstellungen → Karten ein
 • Zurück geht es hier nur mit dem Pfeil oben links, nicht durch Wischen
 • „Diese Strecke“: alle Fahrten auf derselben Strecke, die schnellste ist markiert. Überschrift antippen: alle auf einer Karte ansehen und vergleichen
 • „Wegarten ermitteln“: Anteil an Asphalt, Schotter und Pfad
@@ -130,7 +135,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Einstellungen*
 • Profil, Sportarten, Sammlungen, Ziele und Darstellung (hell oder dunkel)
-• Karten: Kartentyp für alle Karten, Gipfelnamen und Gipfel neben der Tour. Planen beginnt immer mit „Standard“
+• Karten: Kartentyp für alle Karten und Gipfel neben der Tour. Planen beginnt immer mit „Standard“
 • Voreinstellungen: womit Statistik, Touren, Aufzeichnen und Planen starten
 • Zeit beim Planen: welche Zeit angezeigt wird, dazu dein Tempo je Sportart in der Ebene, bergauf und bergab
 • Papierkorb: Gelöschte Touren und Planungen bleiben 30 Tage auf diesem Gerät und lassen sich wiederherstellen, auch nach einem Abgleich

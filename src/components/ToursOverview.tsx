@@ -1,8 +1,8 @@
-import { type CameraRef, GeoJSONSource, type GeoJSONSourceRef, Layer, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
+import { type CameraRef, GeoJSONSource, Layer, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowUp, CarFront, ChevronRight, Copy, Expand, CloudUpload, List, Map as MapIcon, Search, X } from 'lucide-react-native';
+import { ArrowUp, CarFront, ChevronRight, Copy, Expand, CloudUpload, List, Map as MapIcon, X } from 'lucide-react-native';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { AppMap } from '@/components/AppMap';
 import { EmptyState } from '@/components/EmptyState';
@@ -11,13 +11,14 @@ import { IS_WEB, usePcLayout } from '@/lib/platform';
 import { GpxImportSheet } from '@/components/GpxImportSheet';
 import { MapCamera } from '@/components/MapCamera';
 import { LocateButton, MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
-import { PeakPin } from '@/components/PeakLayer';
+import { type PeakArea, PeakLayer } from '@/components/PeakLayer';
 import { RouteThumb } from '@/components/RouteThumb';
 import { Button, BUTTON_HEIGHT, RoundButton, Segmented } from '@/components/ui';
 import { backfillLines, type Collection, getLastSport, getSetting, listCollections, listPeakVisits, listAllTours, listSports, RIDE, setSetting, type Sport, type Tour, toursInCollections } from '@/lib/db';
 import { dateTime, duration, km, meters } from '@/lib/format';
 import { TourRow } from '@/components/TourRow';
 import { CollectionFilterSheet, collectionLabel } from '@/components/CollectionFilterSheet';
+import { SearchField } from '@/components/SearchField';
 import { SportFilterSheet } from '@/components/SportFilterSheet';
 import { type FilterSheet, isFiltered, TourFilterSheets } from '@/components/TourFilterSheets';
 import { findDuplicates } from '@/lib/duplicates';
@@ -25,8 +26,11 @@ import { filterLabels, NO_FILTER, type TourFilter, tourMatcher } from '@/lib/tou
 import { fillMissingPlaces } from '@/lib/places';
 import { Chip, ChipScroll } from '@/components/Chip';
 import { SportSymbol } from '@/components/SportSymbol';
-import { fitBox } from '@/lib/mapFit';
-import { FLOAT_GAP, POINT, radius, shadow, SIDE_WIDTH, useColors } from '@/theme/colors';
+import { haversine } from '@/lib/geo';
+import { boxOf, fitBox } from '@/lib/mapFit';
+import type { PeakVisit } from '@/lib/peaks';
+import { groupStarts, MAX_SPLIT, splitZoom, type Start, type StartGroup } from '@/lib/startGroups';
+import { FLOAT_GAP, floatPanel, POINT, radius, shadow, SIDE_WIDTH, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { parseSort, sorter, type Sorting, sortText, TOUR_SORTS } from '@/lib/sort';
 import { SortButton } from '@/components/SortButton';
@@ -39,6 +43,18 @@ import { useAppActive } from '@/lib/useAppActive';
 const finished = (t: Tour) => t.ended_at ?? t.started_at;
 
 const MAP_MODES = ['Touren', 'Heatmap'] as const;
+const NO_PEAKS: PeakVisit[] = [];
+/** Höhe einer Tour im Fenster der Karte */
+const ROW_HEIGHT = 72;
+
+/** Ausschnitt mit Rand und ganzer Zoomstufe. Bleibt gleich, solange die Karte darin liegt, damit sie nicht bei jeder Bewegung neu zusammenfasst. */
+function startArea(prev: PeakArea | null, { zoom: z, bounds: [w, s, e, n] }: PeakArea): PeakArea {
+  const zoom = Math.min(MAX_SPLIT, Math.max(0, Math.floor(z)));
+  if (prev && prev.zoom === zoom && w >= prev.bounds[0] && s >= prev.bounds[1] && e <= prev.bounds[2] && n <= prev.bounds[3]) return prev;
+  const dx = (e - w) / 2;
+  const dy = (n - s) / 2;
+  return { zoom, bounds: [w - dx, s - dy, e + dx, n + dy] };
+}
 
 
 /** Tourenliste mit Suche/Filter und Kartenansicht (Startpunkte mit Anzahl, wie bei Komoot) */
@@ -50,10 +66,11 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const [showMe, setShowMe] = useState(false);
-  const startsRef = useRef<GeoJSONSourceRef>(null);
   const listRef = useRef<FlatList<Tour>>(null);
   const [scrolled, setScrolled] = useState(false);
+  // Touren im schwebenden Fenster der Karte und die davon ausgewählte
   const [picked, setPicked] = useState<number[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
   const [allTours, setAllTours] = useState<Tour[]>([]);
   // „Fahrten“ (Bus, Auto) stehen nur in der Liste, wenn der Knopf dafür an ist
   const [rides, setRides] = useState(false);
@@ -89,11 +106,12 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
   // PC-Ansicht: Liste und Karte nebeneinander
   const pc = usePcLayout();
   const win = useWindowDimensions();
-  // Höhe der Tourenkarten unten, die Kartenknöpfe stehen darüber
-  const [carouselH, setCarouselH] = useState(0);
+  // Höhe des Fensters mit den gewählten Touren, die Kartenknöpfe stehen darüber
+  const [windowH, setWindowH] = useState(0);
   const showList = pc || view === 'liste';
   const showMap = pc || view === 'karte';
   const [mapMode, setMapMode] = useState<(typeof MAP_MODES)[number]>(() => (getDefault('toursMapMode') === 'Heatmap' ? 'Heatmap' : 'Touren'));
+  const heat = mapMode === 'Heatmap';
   // Geänderte Voreinstellungen übernehmen, wenn die Seite wieder sichtbar wird
   const defVer = useRef(defaultsVersion());
   useFocusEffect(
@@ -133,10 +151,12 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
 
   // Nur Sportarten, zu denen es Touren gibt; gespeicherte Auswahl ohne Touren zählt nicht
   const usedSports = useMemo(() => sports.filter((sp) => sp.id !== RIDE && allTours.some((t) => t.sport === sp.id)), [sports, allTours]);
-  const activeSel = useMemo(() => {
+  const shownSel = useMemo(() => {
     const sel = sportSel.filter((id) => usedSports.some((sp) => sp.id === id));
-    return rides || sel.length === usedSports.length ? [] : sel;
-  }, [sportSel, usedSports, rides]);
+    return sel.length === usedSports.length ? [] : sel;
+  }, [sportSel, usedSports]);
+  // Bei den Fahrten gilt der Filter nicht
+  const activeSel = useMemo(() => (rides ? [] : shownSel), [shownSel, rides]);
 
   // Gipfel je Tour (für die Liste)
   const peaksByTour = useMemo(() => {
@@ -189,16 +209,31 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
       .map((t) => ({ type: 'Feature', properties: { id: t.id }, geometry: { type: 'LineString', coordinates: JSON.parse(t.line!) } })),
   }), [filtered]);
 
-  const starts = useMemo<GeoJSON.FeatureCollection>(() => ({
+  // Startpunkte, nach Kennung sortiert, damit die Zusammenfassung nicht von der Sortierung der Liste abhängt
+  const starts = useMemo<Start[]>(
+    () => filtered.filter((t) => t.line).map((t) => {
+      const [lon, lat] = JSON.parse(t.line!)[0] as [number, number];
+      return { id: t.id, lon, lat };
+    }).sort((x, y) => x.id - y.id),
+    [filtered],
+  );
+  // Ausschnitt der Karte mit Rand und Zoomstufe, für die zusammengefasst ist
+  const [area, setArea] = useState<PeakArea | null>(null);
+  const zoomRef = useRef(8);
+  const groups = useMemo(() => groupStarts(starts, area?.zoom ?? 8), [starts, area?.zoom]);
+  const numbers = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
-    features: filtered
-      .filter((t) => t.line)
-      .map((t) => {
-        const first = JSON.parse(t.line!)[0] as [number, number];
-        return { type: 'Feature', properties: { id: t.id }, geometry: { type: 'Point', coordinates: first } };
-      }),
-  }), [filtered]);
+    features: groups.filter((g) => g.ids.length > 1).map((g) => ({ type: 'Feature', properties: { n: g.ids.length }, geometry: { type: 'Point', coordinates: [g.lon, g.lat] } })),
+  }), [groups]);
+  // Einzelne Touren als Symbol ihrer Sportart, nur im Ausschnitt
+  const singles = useMemo(() => {
+    if (!area) return [];
+    const [w, s, e, n] = area.bounds;
+    const sportOf = new Map(filtered.map((t) => [t.id, t.sport]));
+    return groups.filter((g) => g.ids.length === 1 && g.lon >= w && g.lon <= e && g.lat >= s && g.lat <= n).map((g) => ({ ...g, sport: sportOf.get(g.ids[0]) ?? '' }));
+  }, [groups, area, filtered]);
 
+  // Touren im schwebenden Fenster, die Strecke zeigt die Karte erst bei der ausgewählten
   const pickedTours = useMemo(() => {
     const set = new Set(picked);
     return filtered.filter((t) => set.has(t.id));
@@ -206,8 +241,8 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
 
   const pickedLines = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
-    features: collection.features.filter((f) => picked.includes(f.properties!.id)),
-  }), [collection, picked]);
+    features: collection.features.filter((f) => selected != null && f.properties!.id === selected && picked.includes(selected)),
+  }), [collection, picked, selected]);
   // Start (A) und Ziel (B) der ausgewählten Touren
   const pickedEnds = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
@@ -224,24 +259,17 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
 
   // Alle gesammelten Gipfel der gefilterten Touren, mit dem Berg-Knopf einzublenden (auch bei Auswahl und Heatmap)
   const peaks = usePeakSwitch('touren');
-  const peakPoints = useMemo<GeoJSON.FeatureCollection>(() => {
+  const tourPeaks = useMemo(() => {
+    if (!showMap || !peaks.on) return NO_PEAKS;
     const ids = new Set(filtered.map((t) => t.id));
     const seen = new Set<number>();
-    const features: GeoJSON.Feature[] = [];
-    if (showMap && peaks.on) {
-      for (const v of listPeakVisits()) {
-        if (!ids.has(v.tour_id) || seen.has(v.id)) continue;
-        seen.add(v.id);
-        features.push({ type: 'Feature', properties: { name: v.name, id: v.id }, geometry: { type: 'Point', coordinates: [v.lon, v.lat] } });
-      }
-    }
-    return { type: 'FeatureCollection', features };
+    return listPeakVisits().filter((v) => ids.has(v.tour_id) && !seen.has(v.id) && seen.add(v.id));
   }, [filtered, showMap, peaks.on]);
 
   // Bereich so wählen, dass alle Startpunkte (mit ihrer Anzahl) zu sehen sind
   const bbox = useMemo<[number, number, number, number] | null>(() => {
     let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
-    const src = mapMode === 'Heatmap' ? collection.features.flatMap((f) => (f.geometry as GeoJSON.LineString).coordinates) : starts.features.map((f) => (f.geometry as GeoJSON.Point).coordinates);
+    const src = mapMode === 'Heatmap' ? collection.features.flatMap((f) => (f.geometry as GeoJSON.LineString).coordinates) : starts.map((p) => [p.lon, p.lat]);
     for (const [x, y] of src) {
       w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y);
     }
@@ -252,52 +280,62 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
     if (n - s < minSpan) { const m = (n + s) / 2; s = m - minSpan / 2; n = m + minSpan / 2; }
     return [w, s, e, n];
   }, [collection, starts, mapMode]);
-  const FIT_PADDING = { top: 120, bottom: 110, left: 50, right: 50 };
+  const FIT_PADDING = { top: 120, bottom: pc ? 110 : barSpace + 100, left: 50, right: 50 };
   const showAll = useCallback(() => {
     if (bbox) cameraRef.current?.fitBounds(bbox, { padding: FIT_PADDING, duration: 500 });
   }, [bbox]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Beim Öffnen der Kartenansicht und nach Filterwechsel alles zeigen
+  const hasPick = useRef(false);
+  hasPick.current = pickedTours.length > 0;
+  // Beim Öffnen der Kartenansicht und nach Filterwechsel alles zeigen, nicht beim Schließen einer Auswahl
   useEffect(() => {
-    if (!showMap || picked.length > 0) return;
+    if (!showMap || hasPick.current) return;
     const t = setTimeout(showAll, 300);
     return () => clearTimeout(t);
-  }, [showMap, showAll, picked.length]);
+  }, [showMap, showAll]);
 
-  async function onMapPress(e: { nativeEvent: { point: [number, number] } }) {
-    if (mapMode !== 'Touren') return;
-    const [x, y] = e.nativeEvent.point;
-    const box: [[number, number], [number, number]] = [[x - 22, y - 22], [x + 22, y + 22]];
-    const hits = (await mapRef.current?.queryRenderedFeatures(box, { layers: ['starts-circle'] })) ?? [];
-    const hit = hits[0];
-    if (!hit) {
-      // Auf eine Route einer bereits gewählten Gruppe getippt?
-      const lines = (await mapRef.current?.queryRenderedFeatures(box, { layers: ['picked-line'] })) ?? [];
-      if (lines[0]?.properties?.id != null) router.push(`/tour/${lines[0].properties.id}`);
-      else setPicked([]);
-      return;
-    }
-    let ids: number[] = [];
-    if (hit.properties?.cluster) {
-      const leaves = (await startsRef.current?.getClusterLeaves(hit.properties.cluster_id, 500, 0)) ?? [];
-      ids = leaves.map((f) => f.properties?.id).filter((v): v is number => v != null);
-    } else if (hit.properties?.id != null) {
-      ids = [hit.properties.id];
-    }
-    setPicked(ids);
-    // Karte auf die gewählten Routen ausrichten
-    let w = Infinity, s = Infinity, ea = -Infinity, n = -Infinity;
-    for (const f of collection.features) {
-      if (!ids.includes(f.properties!.id)) continue;
-      for (const [lx, ly] of (f.geometry as GeoJSON.LineString).coordinates) {
-        w = Math.min(w, lx); ea = Math.max(ea, lx); s = Math.min(s, ly); n = Math.max(n, ly);
-      }
-    }
-    const padding = { top: 90, bottom: 260, left: 40, right: 60 };
-    if (Number.isFinite(w)) cameraRef.current?.fitBounds(fitBox([w, s, ea, n], win, padding), { padding, duration: 600 });
+  function unpick() {
+    setPicked([]);
+    setSelected(null);
   }
 
-  const sportLabel = activeSel.length === 0 ? 'Alle Sportarten' : activeSel.length === 1 ? sportById[activeSel[0]]?.name ?? 'Sportart' : `${activeSel.length} Sportarten`;
-  const heat = mapMode === 'Heatmap';
+  /** Tour auswählen: Strecke zeigen und die Karte darauf ausrichten */
+  function select(id: number) {
+    setSelected(id);
+    const line = collection.features.find((f) => f.properties!.id === id);
+    const box = line && boxOf((line.geometry as GeoJSON.LineString).coordinates);
+    const padding = { top: 90, bottom: barSpace + FLOAT_GAP + Math.max(windowH, 130) + 40, left: 50, right: 70 };
+    if (box) cameraRef.current?.fitBounds(fitBox(box, win, padding), { padding, duration: 600 });
+  }
+
+  /** Zahl angetippt: näher heran, bis sie sich teilt. Bei gleichem Startplatz stehen die Touren als Liste im Fenster. */
+  function pick(g: StartGroup) {
+    if (g.ids.length === 1) {
+      setPicked(g.ids);
+      return select(g.ids[0]);
+    }
+    const inside = new Set(g.ids);
+    const split = splitZoom(starts.filter((p) => inside.has(p.id)), area?.zoom ?? zoomRef.current);
+    setSelected(null);
+    setPicked(split == null ? g.ids : []);
+    if (split != null) cameraRef.current?.easeTo({ center: [g.lon, g.lat], zoom: Math.max(split + 0.2, zoomRef.current + 1), duration: 600 });
+  }
+
+  /** Getippt: nächste Zahl oder nächstes Symbol, sonst Auswahl aufheben */
+  function onMapPress(e: { nativeEvent: { lngLat: [number, number] } }) {
+    if (heat) return;
+    const [lon, lat] = e.nativeEvent.lngLat;
+    const perPoint = (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoomRef.current;
+    let best: StartGroup | null = null;
+    let bestD = perPoint * 28;
+    for (const g of groups) {
+      const d = haversine(lat, lon, g.lat, g.lon);
+      if (d < bestD) [bestD, best] = [d, g];
+    }
+    if (best) pick(best);
+    else unpick();
+  }
+
+  const sportLabel = shownSel.length === 0 ? 'Alle Sportarten' : shownSel.length === 1 ? sportById[shownSel[0]]?.name ?? 'Sportart' : `${shownSel.length} Sportarten`;
   const labels = filterLabels(filter);
   const anyFilter = activeSel.length > 0 || rides || colFilter.length > 0 || isFiltered(filter);
   const word = (n: number) => (rides ? (n === 1 ? 'Fahrt' : 'Fahrten') : n === 1 ? 'Tour' : 'Touren');
@@ -335,33 +373,23 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
                   <ChevronRight size={20} color={c.muted} />
                 </Pressable>
               )}
-              <View style={[styles.search, { backgroundColor: c.surface2 }]}>
-                <Search size={20} color={c.muted} />
-                <TextInput
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder="Nach Namen oder Ort suchen"
-                  placeholderTextColor={c.muted}
-                  style={{ flex: 1, fontSize: 17, color: c.text, paddingVertical: 10 }}
-                  clearButtonMode="while-editing"
-                />
-              </View>
+              <SearchField value={query} onChange={setQuery} />
               {/* Eine Zeile zum Wischen, bis an den Rand, damit man sieht, dass es weitergeht */}
               <ChipScroll>
-                {anyFilter && (
-                  <RoundButton
-                    icon={X}
-                    label="Alle Filter zurücksetzen"
-                    style={styles.clear}
-                    onPress={() => {
-                      setSportSel([]);
-                      setRides(false);
-                      setFilter(NO_FILTER);
-                      setColFilter([]);
-                    }}
-                  />
-                )}
-                {!rides && <Chip fit label={sportLabel} active={activeSel.length > 0} onPress={() => setSheet('sport')} />}
+                {/* Immer an seinem Platz, sonst springt die Zeile beim Ein- und Ausschalten eines Filters */}
+                <RoundButton
+                  icon={X}
+                  disabled={!anyFilter}
+                  label="Alle Filter zurücksetzen"
+                  style={styles.clear}
+                  onPress={() => {
+                    setSportSel([]);
+                    setRides(false);
+                    setFilter(NO_FILTER);
+                    setColFilter([]);
+                  }}
+                />
+                <Chip fit disabled={rides} label={sportLabel} active={shownSel.length > 0} onPress={() => setSheet('sport')} />
                 <Chip fit label={labels.date} active={!!filter.date} onPress={() => setSheet('date')} />
                 <Chip fit label={labels.length} active={!!(filter.time || filter.distance)} onPress={() => setSheet('length')} />
                 <Chip fit label={labels.ascent} active={!!filter.ascent} onPress={() => setSheet('ascent')} />
@@ -372,7 +400,7 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
                   label="Fahrten"
                   active={rides}
                   onPress={() => {
-                    setPicked([]);
+                    unpick();
                     setRides((v) => !v);
                   }}
                 />
@@ -416,14 +444,18 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
             mapStyle={mapStyle}
             cameraRef={cameraRef}
             controlsTop={60}
-            controlsBottom={barSpace + FLOAT_GAP + (!heat && pickedTours.length > 0 ? carouselH + 8 : 0)}
+            controlsBottom={barSpace + FLOAT_GAP + (!heat && pickedTours.length > 0 ? windowH + 8 : 0)}
             controls={[
               <PeakButton key="gipfel" peaks={peaks} />,
-              <MapRoundButton key="alles" icon={Expand} label="Alle Touren zeigen" onPress={() => { setPicked([]); showAll(); }} />,
+              <MapRoundButton key="alles" icon={Expand} label="Alle Touren zeigen" onPress={() => { unpick(); showAll(); }} />,
               <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
               <MapTypeButton key="typ" scope="touren" />,
             ]}
             onPress={onMapPress as never}
+            onMove={(v) => {
+              zoomRef.current = v.zoom;
+              setArea((prev) => startArea(prev, v));
+            }}
           >
             <MapCamera ref={cameraRef} initialViewState={bbox ? { bounds: bbox, padding: FIT_PADDING } : undefined} />
             {heat ? (
@@ -440,6 +472,30 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
                 <GeoJSONSource id="picked" data={pickedLines}>
                   <Layer id="picked-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 7 }} />
                   <Layer id="picked-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 4 }} />
+                </GeoJSONSource>
+                <GeoJSONSource id="starts" data={numbers}>
+                  <Layer
+                    id="starts-circle"
+                    type="circle"
+                    paint={{
+                      'circle-color': c.accent,
+                      'circle-radius': ['step', ['get', 'n'], 15, 10, 19, 50, 24],
+                      'circle-stroke-color': '#ffffff',
+                      'circle-stroke-width': 2.5,
+                    }}
+                  />
+                  <Layer
+                    id="starts-count"
+                    type="symbol"
+                    layout={{
+                      'text-field': ['to-string', ['get', 'n']],
+                      'text-font': ['Noto Sans Bold'],
+                      'text-size': 14,
+                      'text-allow-overlap': true,
+                      'text-ignore-placement': true,
+                    }}
+                    paint={{ 'text-color': c.onAccent }}
+                  />
                 </GeoJSONSource>
                 <GeoJSONSource id="picked-ends" data={pickedEnds}>
                   <Layer
@@ -459,37 +515,17 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
                     paint={{ 'text-color': POINT.text }}
                   />
                 </GeoJSONSource>
-                <GeoJSONSource id="starts" ref={startsRef} data={starts} cluster clusterRadius={45} clusterMaxZoom={22}>
-                  <Layer
-                    id="starts-circle"
-                    type="circle"
-                    paint={{
-                      'circle-color': c.accent,
-                      'circle-radius': ['step', ['coalesce', ['get', 'point_count'], 1], 15, 10, 19, 50, 24],
-                      'circle-stroke-color': '#ffffff',
-                      'circle-stroke-width': 2.5,
-                    }}
-                  />
-                  <Layer
-                    id="starts-count"
-                    type="symbol"
-                    layout={{
-                      'text-field': ['to-string', ['coalesce', ['get', 'point_count'], 1]],
-                      'text-font': ['Noto Sans Bold'],
-                      'text-size': 14,
-                      'text-allow-overlap': true,
-                      'text-ignore-placement': true,
-                    }}
-                    paint={{ 'text-color': c.onAccent }}
-                  />
-                </GeoJSONSource>
+                {/* Bei der ausgewählten Tour steht dort das „A“ */}
+                {singles.filter((g) => g.ids[0] !== selected).map((g) => (
+                  <MapMarker key={g.key} id={`start${g.ids[0]}`} lngLat={[g.lon, g.lat]} onPress={() => pick(g)}>
+                    <View style={[styles.single, { backgroundColor: c.accent }]}>
+                      <SportSymbol icon={sportById[g.sport]?.icon} size={17} color={c.onAccent} />
+                    </View>
+                  </MapMarker>
+                ))}
               </>
             )}
-            {peakPoints.features.map((f) => (
-              <MapMarker key={String(f.properties!.id)} id={`gipfel${f.properties!.id}`} lngLat={(f.geometry as GeoJSON.Point).coordinates as [number, number]}>
-                <PeakPin />
-              </MapMarker>
-            ))}
+            <PeakLayer mode={peaks.mode} reached={tourPeaks} />
             {showMe && <UserLocation />}
           </AppMap>
           )}
@@ -499,39 +535,46 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
                 options={MAP_MODES}
                 value={mapMode}
                 onChange={(m) => {
-                  setPicked([]);
+                  unpick();
                   setMapMode(m);
                 }}
               />
             </View>
           </View>
           {!heat && pickedTours.length > 0 && (
-            <View style={[styles.carouselWrap, { bottom: barSpace + FLOAT_GAP }]} onLayout={(e) => setCarouselH(e.nativeEvent.layout.height)}>
-              <View style={styles.carouselHead}>
-                <Text style={[styles.carouselTitle, { backgroundColor: c.surface, color: c.text }]}>
-                  {pickedTours.length === 1 ? '1 Tour' : `${pickedTours.length} Touren`}
+            <View
+              style={[styles.window, { bottom: barSpace + FLOAT_GAP, backgroundColor: c.surface }, shadow, pc && styles.pcWindow]}
+              onLayout={(e) => setWindowH(Math.round(e.nativeEvent.layout.height))}
+            >
+              <View style={styles.windowHead}>
+                <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1}>
+                  {pickedTours.length === 1 ? 'Ausgewählte Tour' : `${pickedTours.length} Touren starten hier`}
                 </Text>
-                <RoundButton variant="surface" icon={X} label="Auswahl schließen" onPress={() => setPicked([])} />
+                <Pressable hitSlop={10} onPress={unpick} accessibilityLabel="Auswahl schließen">
+                  <X size={24} color={c.text} />
+                </Pressable>
               </View>
               <FlatList
-                horizontal
                 data={pickedTours}
                 keyExtractor={(t) => String(t.id)}
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
+                style={{ maxHeight: 3.4 * ROW_HEIGHT }}
                 renderItem={({ item }) => {
+                  const on = item.id === selected;
                   return (
-                    <Pressable onPress={() => router.push(`/tour/${item.id}`)} style={[styles.card, { backgroundColor: c.surface }, shadow]}>
-                      <RouteThumb line={item.line} size={64} id={item.id} />
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <SportSymbol icon={sportById[item.sport]?.icon} size={14} />
-                          <Text style={{ fontSize: 12, color: c.muted }} numberOfLines={1}>{dateTime(item.started_at)}</Text>
+                    <View style={[styles.windowRow, on && pickedTours.length > 1 && { backgroundColor: c.accentSoft }]}>
+                      <Pressable onPress={() => select(item.id)} accessibilityLabel={`${item.name} auf der Karte zeigen`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                        <RouteThumb line={item.line} size={56} id={item.id} />
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <SportSymbol icon={sportById[item.sport]?.icon} size={15} />
+                            <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1}>{item.name}</Text>
+                          </View>
+                          <Text style={{ fontSize: 15, color: c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{duration(item.moving_time)} · {km(item.distance)} · ↗ {meters(item.ascent)}</Text>
+                          <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{dateTime(item.started_at)}</Text>
                         </View>
-                        <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1}>{item.name}</Text>
-                        <Text style={{ fontSize: 15, color: c.text }}>{duration(item.moving_time)} · {km(item.distance)} · ↗ {meters(item.ascent)}</Text>
-                      </View>
-                    </Pressable>
+                      </Pressable>
+                      <RoundButton icon={ChevronRight} label={`${item.name} öffnen`} style={styles.open} onPress={() => router.push(`/tour/${item.id}`)} />
+                    </View>
                   );
                 }}
               />
@@ -546,7 +589,7 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
         title={view === 'liste' ? 'Kartenansicht' : 'Liste'}
         style={[styles.floating, { bottom: barSpace + FLOAT_GAP }, shadow]}
         onPress={() => {
-          setPicked([]);
+          unpick();
           setView(view === 'liste' ? 'karte' : 'liste');
         }}
       />
@@ -597,13 +640,15 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
 const styles = StyleSheet.create({
   notice: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.m, paddingHorizontal: 14, paddingVertical: 11 },
   clear: { alignSelf: 'center' },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.m, paddingHorizontal: 14 },
   wide: { flexDirection: 'row', gap: 6 },
   toTop: { position: 'absolute', right: FLOAT_GAP, width: BUTTON_HEIGHT, height: BUTTON_HEIGHT, borderRadius: BUTTON_HEIGHT / 2 },
   floating: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 20 },
   mapTop: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', gap: 10, alignItems: 'center' },
-  carouselWrap: { position: 'absolute', left: 0, right: 0, bottom: 16, gap: 8 },
-  carouselHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
-  carouselTitle: { fontSize: 15, fontWeight: '700', paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, overflow: 'hidden' },
-  card: { width: 300, flexDirection: 'row', gap: 12, padding: 10, borderRadius: radius.card, alignItems: 'center' },
+  // schwebendes Fenster wie auf den anderen Karten
+  window: { ...floatPanel, padding: 12, gap: 6 },
+  pcWindow: { right: undefined, width: 420, borderRadius: radius.l },
+  windowHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 4 },
+  windowRow: { height: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4, borderRadius: radius.m },
+  open: { width: 40, height: 40, borderRadius: 20 },
+  single: { width: 32, height: 32, borderRadius: 16, borderWidth: 2.5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
 });

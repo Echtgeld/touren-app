@@ -24,7 +24,7 @@ export type SyncResult = { added: number; updated: number; removed: number };
 
 const NOW = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
 /** Einstellungen, die auf beiden Geräten gleich sein sollen. Alles andere bleibt je Gerät. */
-const SETTINGS = ['setting:profileName', 'setting:profileAvatar', 'setting:goalYear', 'setting:goalWeek', 'setting:homePlace', 'setting:def:sameRoute', 'setting:def:sameWay', 'setting:def:sameEnds', 'setting:def:sameLength', 'setting:def:peakNames', 'setting:def:peakRange', 'setting:notDouble'];
+const SETTINGS = ['setting:profileName', 'setting:profileAvatar', 'setting:goalYear', 'setting:goalWeek', 'setting:homePlace', 'setting:def:sameRoute', 'setting:def:sameWay', 'setting:def:sameEnds', 'setting:def:sameLength', 'setting:def:peakRange', 'setting:notDouble'];
 const SETTING_LIST = SETTINGS.map((s) => `'${s}'`).join(', ');
 const CHILDREN = ['points', 'matched_points', 'markers', 'tour_peaks', 'tour_dem'];
 

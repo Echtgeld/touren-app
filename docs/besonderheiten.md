@@ -273,3 +273,12 @@ Code: `src/lib/roundTrip.ts`.
 - **Stichwege:** Liegt ein Punkt abseits, geht der Weg hin und auf demselben Weg zurück. Dann rückt der Punkt an die Abzweigung, und die Route wird neu geholt.
 - **Viele Gipfel:** Statt des Kreises geht es über Gipfel in einer Richtung, immer der nächste mit dem kleinsten Umweg, bis die Länge erreicht ist (höchstens acht).
 - **Auswahl:** bis zu vier Runden, bewertet nach Länge, doppelt gegangenem Weg und Gipfeln. Test mit BRouter: 10 km gewünscht ergab 9,8 bis 11 km, 15 km mit Gipfeln 14,9 bis 16,9 km. Dauer je nach Auslastung des Dienstes 20 Sekunden bis gut eineinhalb Minuten, die erste gute Runde erscheint sofort.
+- **Start:** wählbar (Punkt A, Markierung, Standort, Zuhause, Suche, Tippen auf die Karte). Die Vorschläge bleiben bis zum Speichern oder Verlassen, auch wenn die Route von Hand geändert wurde. Eine Runde aus der laufenden Suche ersetzt keine Änderung von Hand.
+
+## Kartenansicht der Touren und Gipfel-Knopf
+
+Code: `src/lib/startGroups.ts`, `src/components/ToursOverview.tsx`, `src/lib/peakSwitch.ts`.
+
+- **Zahlen und Symbole:** Startpunkte werden je Zoomstufe selbst zusammengefasst, damit bekannt ist, ab wann sich eine Zahl teilt. Ein Tipp zoomt genau dorthin. Teilt sie sich bis Zoomstufe 16 nicht, gilt es als derselbe Startplatz, und das Fenster zeigt eine Liste.
+- **Gipfel-Knopf:** drei Stufen (aus, ein, mit Name und Höhe), je Karte in den Einstellungen der Datenbank gemerkt. „Aus“ blendet auch erreichte Gipfel aus. Nur auf der Gipfelkarte fehlt „aus“.
+- **Wegpunkt auf einem Gipfel:** höchstens 35 m daneben. Er bekommt das Berg-Symbol, die übrigen Punkte werden ohne Lücke gezählt.

@@ -7,14 +7,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
 import { MapCamera } from '@/components/MapCamera';
-import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
+import { LocateButton, MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
+import { PeakLayer } from '@/components/PeakLayer';
 import { ProfileChart } from '@/components/ProfileChart';
 import { TrimFlag } from '@/components/TrimFlag';
-import { getPoints, getTour, speedKindOf, trimTour } from '@/lib/db';
+import { getPoints, getTour, listTourPeaks, speedKindOf, trimTour } from '@/lib/db';
 import { clock, kmExact, meters, time } from '@/lib/format';
 import { bounds, buildProfile, climbOf } from '@/lib/geo';
 import { fitBox } from '@/lib/mapFit';
 import { useAppActive } from '@/lib/useAppActive';
+import { useNearPeaks } from '@/lib/useNearPeaks';
 import { FLOAT_GAP, floatPanel, MAP_BUTTON, mapShadow, mapTop, radius, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
@@ -36,6 +38,8 @@ export default function TrimScreen() {
   const tourId = Number(id);
   const tour = useMemo(() => getTour(tourId), [tourId]);
   const points = useMemo(() => getPoints(tourId), [tourId]);
+  const reached = useMemo(() => listTourPeaks(tourId), [tourId]);
+  const near = useNearPeaks(useMemo(() => points.map((p) => [p.lon, p.lat]), [points]), 'tour');
   const bbox = useMemo(() => bounds(points), [points]);
   const profile = useMemo(() => buildProfile(points, speedKindOf(tour?.sport)), [points, tour?.sport]);
   const cameraRef = useRef<CameraRef>(null);
@@ -127,6 +131,7 @@ export default function TrimScreen() {
           controlsTop={mapTop(insets.top) + MAP_BUTTON + 8}
           controlsBottom={FLOAT_GAP + panelH + 8}
           controls={[
+            <PeakButton key="gipfel" peaks={near} />,
             <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={showAll} />,
             <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
             <MapTypeButton key="typ" scope="tour" />,
@@ -146,6 +151,7 @@ export default function TrimScreen() {
           <GeoJSONSource id="trim-ends" data={ends}>
             <Layer id="trim-ends-dot" type="circle" paint={{ 'circle-radius': 6, 'circle-color': c.track, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 }} />
           </GeoJSONSource>
+          <PeakLayer mode={near.mode} more={near.peaks} reached={reached} />
           {/* Die Fahnen zeigen voneinander weg, damit sie sich nicht verdecken */}
           <TrimFlag id="fahne-anfang" lngLat={[a.lon, a.lat]} side={a.lon <= b.lon ? 'links' : 'rechts'} />
           <TrimFlag id="fahne-ende" lngLat={[b.lon, b.lat]} side={a.lon <= b.lon ? 'rechts' : 'links'} />

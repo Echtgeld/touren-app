@@ -30,8 +30,6 @@ export const DEFAULTS = {
   sameEnds: '300',
   /** So viel Prozent darf die Distanz abweichen */
   sameLength: '10',
-  /** Gipfelnamen auf Karten: 'auto' = nur wo Platz ist, 'immer' oder 'aus' */
-  peakNames: 'auto',
   /** Gipfel neben einer Tour: so viele Kilometer weit */
   peakRange: '3',
 } as const;
@@ -67,11 +65,6 @@ export const SAME_ROUTE = ['70', '80', '85', '90', '95', '98'].map((x) => ({ id:
 export const SAME_WAY = ['20', '30', '50', '75', '100', '150'].map((x) => ({ id: x, label: `bis ${x} m` }));
 export const SAME_ENDS = ['100', '200', '300', '500', '1000'].map((x) => ({ id: x, label: `bis ${Number(x).toLocaleString('de-DE')} m` }));
 export const SAME_LENGTH = ['5', '10', '15', '20', '30'].map((x) => ({ id: x, label: `± ${x} %` }));
-export const PEAK_NAMES = [
-  { id: 'auto', label: 'Automatisch' },
-  { id: 'immer', label: 'Immer' },
-  { id: 'aus', label: 'Aus' },
-];
 export const PEAK_RANGES = ['1', '2', '3', '5', '10'].map((x) => ({ id: x, label: `${x} km` }));
 export const TOUR_VIEWS = [
   { id: 'liste', label: 'Liste' },

@@ -12,8 +12,8 @@ export function Tiles({ items }: { items: Tile[] }) {
     <View style={styles.tiles}>
       {items.map((x) => (
         <View key={x.label} style={[styles.tile, { backgroundColor: c.surface }]}>
-          <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{x.label}</Text>
-          <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
+          <Text style={{ fontSize: 15, color: c.muted }} numberOfLines={1}>{x.label}</Text>
+          <Text style={{ fontSize: 22, fontWeight: '700', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
           {x.sub != null && <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>{x.sub}</Text>}
         </View>
       ))}

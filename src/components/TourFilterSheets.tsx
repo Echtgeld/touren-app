@@ -7,18 +7,23 @@ import { AppMap } from '@/components/AppMap';
 import { BottomSheet, SheetButton, SheetFooter } from '@/components/BottomSheet';
 import { Chip, ChipRow } from '@/components/Chip';
 import { MapCamera } from '@/components/MapCamera';
-import { LocateButton, MapTypeButton } from '@/components/MapTypeButton';
+import { LocateButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
+import { type PeakArea, peakArea, PeakLayer } from '@/components/PeakLayer';
 import { MonthCalendar } from '@/components/MonthCalendar';
 import { PlaceSearch } from '@/components/PlaceSheet';
 import { RangeSlider } from '@/components/RangeSlider';
 import { KEYBOARD_DONE_ID, KeyboardDoneBar, Segmented } from '@/components/ui';
 import { type Box, boxOf } from '@/lib/mapFit';
 import { NO_LOCATION } from '@/lib/platform';
+import type { PeakVisit } from '@/lib/peaks';
+import { usePeakSwitch } from '@/lib/peakSwitch';
 import { currentPosition, startCenter } from '@/lib/position';
 import type { LngLat } from '@/lib/routing';
 import { ASCENT_STOPS, dateRange, DISTANCE_STOPS, NO_FILTER, type PlaceFilter, RADIUS_STOPS, radiusText, type Span, TIME_STOPS, type TourFilter } from '@/lib/tourFilter';
 import { radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
+
+const NONE: PeakVisit[] = [];
 
 export type FilterSheet = 'date' | 'length' | 'ascent' | 'place';
 
@@ -205,6 +210,8 @@ function PlaceFilterSheet({ visible, ...props }: SheetProps & { visible: boolean
   const [onMap, setOnMap] = useState(false);
   const [near, setNear] = useState<LngLat | null>(null);
   const [showMe, setShowMe] = useState(false);
+  const peaks = usePeakSwitch('auswahl');
+  const [area, setArea] = useState<PeakArea | null>(null);
   const cameraRef = useRef<CameraRef>(null);
   useEffect(() => {
     if (!visible) return;
@@ -255,7 +262,9 @@ function PlaceFilterSheet({ visible, ...props }: SheetProps & { visible: boolean
                   style={StyleSheet.absoluteFill}
                   mapStyle={mapStyle}
                   cameraRef={cameraRef}
+                  onRegionDidChange={(e) => setArea((prev) => peakArea(prev, e.nativeEvent.bounds as PeakArea['bounds'], e.nativeEvent.zoom))}
                   controls={[
+                    <PeakButton key="gipfel" peaks={peaks} />,
                     <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
                     <MapTypeButton key="typ" scope="touren" />,
                   ]}
@@ -268,6 +277,7 @@ function PlaceFilterSheet({ visible, ...props }: SheetProps & { visible: boolean
                       <Layer id="umkreis-rand" type="line" paint={{ 'line-color': '#7048E8', 'line-width': 2 }} />
                     </GeoJSONSource>
                   )}
+                  <PeakLayer mode={peaks.mode} area={area} reached={NONE} />
                   {showMe && <UserLocation />}
                   {place && (
                     <MapMarker id="ort" lngLat={[place.lon, place.lat]} anchor="bottom">

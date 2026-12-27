@@ -1,16 +1,18 @@
 import { router, useFocusEffect } from 'expo-router';
-import { CloudUpload, Mountain, Plus, Repeat, Signpost } from 'lucide-react-native';
+import { CloudUpload, Mountain, Plus, Repeat, Signpost, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
-import { Chip } from '@/components/Chip';
+import { Chip, ChipScroll } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { GpxImportSheet } from '@/components/GpxImportSheet';
 import { OptionSheet } from '@/components/OptionSheet';
+import { SearchField } from '@/components/SearchField';
 import { SortButton } from '@/components/SortButton';
+import { SportFilterSheet } from '@/components/SportFilterSheet';
 import { TourRow } from '@/components/TourRow';
-import { Button } from '@/components/ui';
+import { Button, RoundButton } from '@/components/ui';
 import { getLastSport, getSetting, getSport, listPlans, listTours, type Plan, type Sport, setSetting, speedKindOf, type Tour, tourSports } from '@/lib/db';
 import { dateLong, duration, km, meters } from '@/lib/format';
 import { type OwnPace, ownPace, planAverage, planTime, type PlanTime } from '@/lib/planTime';
@@ -38,12 +40,14 @@ export default function PlansScreen() {
     setSortState(s);
     setSetting('planSort', sortText(s));
   };
-  const [sheet, setSheet] = useState<'import' | 'show' | null>(null);
+  const [sheet, setSheet] = useState<'import' | 'show' | 'sport' | null>(null);
   const [show, setShow] = useState('alle');
+  const [query, setQuery] = useState('');
+  const [sportSel, setSportSel] = useState<string[]>([]);
   // Touren, die zu einer Planung passen (planLink.ts)
   const [tours, setTours] = useState<Tour[]>([]);
   const runs = useMemo(() => linkPlans(plans, tours, speedKindOf), [plans, tours]);
-  const [, setPlaces] = useState(0);
+  const [places, setPlaces] = useState(0);
   // Zeit je Planung nach der Einstellung „Zeit beim Planen“
   const times = useMemo(() => {
     const paces = new Map<string, OwnPace>();
@@ -54,6 +58,18 @@ export default function PlansScreen() {
     }
     return out;
   }, [plans]);
+  // Nur Sportarten, zu denen es eine Planung gibt. Eine gewählte, die es nicht mehr gibt, zählt nicht mit.
+  const usedSports = useMemo(() => {
+    const ids = [...new Set(plans.map((p) => p.sport))];
+    return [...sports.filter((s) => ids.includes(s.id)), ...ids.filter((id) => !sports.some((s) => s.id === id)).flatMap((id) => getSport(id) ?? [])];
+  }, [plans, sports]);
+  const activeSel = useMemo(() => sportSel.filter((id) => usedSports.some((s) => s.id === id)), [sportSel, usedSports]);
+  // Suche und Offen/Gemacht, darauf wirkt der Sportart-Filter
+  const found = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const open = (p: Plan) => !doneAt(p, runs.get(p.id) ?? []);
+    return plans.filter((p) => (show === 'alle' || open(p) === (show === 'offen')) && (!q || p.name.toLowerCase().includes(q) || (planPlace(p.line) ?? '').toLowerCase().includes(q)));
+  }, [plans, runs, show, query, places]); // eslint-disable-line react-hooks/exhaustive-deps
   const sorted = useMemo(() => {
     const newest = (a: Plan, b: Plan) => b.created_at - a.created_at;
     const by: Record<string, (a: Plan, b: Plan) => number> = {
@@ -64,9 +80,8 @@ export default function PlansScreen() {
       aufstieg: (a, b) => a.ascent - b.ascent,
       sterne: (a, b) => (a.rating ?? 0) - (b.rating ?? 0),
     };
-    const open = (p: Plan) => !doneAt(p, runs.get(p.id) ?? []);
-    return plans.filter((p) => show === 'alle' || open(p) === (show === 'offen')).sort(sorter(sort.dir, by[sort.by], newest));
-  }, [plans, sort, times, show, runs]);
+    return found.filter((p) => !activeSel.length || activeSel.includes(p.sport)).sort(sorter(sort.dir, by[sort.by], newest));
+  }, [found, activeSel, sort, times]);
 
   useFocusEffect(
     useCallback(() => {
@@ -89,13 +104,27 @@ export default function PlansScreen() {
           <Button icon={Plus} title="Neue Tour planen" onPress={() => router.push('/plan/neu?from=planen')} />
           <Button icon={Mountain} title="Gipfel in deiner Nähe" variant="secondary" onPress={() => router.push('/gipfelkarte')} />
           <Button icon={Repeat} title="Rundtour vorschlagen" variant="secondary" onPress={() => router.push('/plan/neu?from=planen&rundtour=1')} />
-          {/* wie bei den Touren über die ganze Breite */}
+          {/* aufgebaut wie bei den Touren */}
+          <SearchField value={query} onChange={setQuery} />
+          <ChipScroll>
+            <RoundButton icon={X} disabled={show === 'alle' && !activeSel.length} label="Alle Filter zurücksetzen" style={styles.clear} onPress={() => { setSportSel([]); setShow('alle'); }} />
+            <Chip fit label={activeSel.length === 0 ? 'Alle Sportarten' : activeSel.length === 1 ? getSport(activeSel[0])?.name ?? 'Sportart' : `${activeSel.length} Sportarten`} active={activeSel.length > 0} onPress={() => setSheet('sport')} />
+            <Chip fit label={SHOW.find((x) => x.id === show)!.label} active={show !== 'alle'} onPress={() => setSheet('show')} />
+          </ChipScroll>
           <View style={styles.wide}>
             <SortButton fields={TOUR_SORTS} value={sort} onChange={setSort} />
-            <Chip wide label={SHOW.find((x) => x.id === show)!.label} active={show !== 'alle'} onPress={() => setSheet('show')} />
             <Chip label="Import" icon={<CloudUpload size={15} color={c.text} />} onPress={() => setSheet('import')} />
           </View>
           <OptionSheet visible={sheet === 'show'} title="Planungen zeigen" value={show} options={SHOW} onSelect={setShow} onClose={() => setSheet(null)} />
+          <SportFilterSheet
+            visible={sheet === 'sport'}
+            plans
+            sports={usedSports}
+            value={activeSel}
+            count={(sel) => found.filter((p) => !sel.length || sel.includes(p.sport)).length}
+            onApply={setSportSel}
+            onClose={() => setSheet(null)}
+          />
           <GpxImportSheet
             visible={sheet === 'import'}
             kind="planungen"
@@ -110,7 +139,7 @@ export default function PlansScreen() {
           />
         </View>
       }
-      ListEmptyComponent={plans.length ? <EmptyState icon={Signpost} title={show === 'offen' ? 'Keine offenen Planungen' : 'Noch keine gemacht'} text={show === 'offen' ? 'Alle deine Planungen sind schon gemacht.' : 'Sobald eine aufgezeichnete Tour einer Planung folgt, steht sie hier.'} /> : <EmptyState icon={Signpost} title="Noch keine Planungen" text={IS_WEB ? 'Plane hier deine nächste Tour. Nach dem Abgleich kannst du sie am iPhone nachfahren.' : 'Plane deine nächste Tour und lass sie dir beim Aufzeichnen als Linie anzeigen.'} />}
+      ListEmptyComponent={plans.length ? query.trim() || activeSel.length ? <EmptyState icon={Signpost} title="Keine Planungen gefunden" text="Zu dieser Suche oder diesen Filtern gibt es keine Planung." /> : <EmptyState icon={Signpost} title={show === 'offen' ? 'Keine offenen Planungen' : 'Noch keine gemacht'} text={show === 'offen' ? 'Alle deine Planungen sind schon gemacht.' : 'Sobald eine aufgezeichnete Tour einer Planung folgt, steht sie hier.'} /> : <EmptyState icon={Signpost} title="Noch keine Planungen" text={IS_WEB ? 'Plane hier deine nächste Tour. Nach dem Abgleich kannst du sie am iPhone nachfahren.' : 'Plane deine nächste Tour und lass sie dir beim Aufzeichnen als Linie anzeigen.'} />}
       renderItem={({ item }) => {
         const time = times.get(item.id)!;
         const both = time.mode === 'beide' && time.own != null;
@@ -131,7 +160,8 @@ export default function PlansScreen() {
               `↗ ${item.routed ? meters(item.ascent) : '–'}`,
               peaks > 0 && `▲ ${peaks}`,
             ]}
-            info={[done ? `Gemacht am ${dateLong(done)}` : `Geplant am ${dateLong(item.created_at)}`, planPlace(item.line)]}
+            done={done ? `Gemacht am ${dateLong(done)}` : null}
+            info={[!done && dateLong(item.created_at), planPlace(item.line)]}
             onPress={() => router.push(`/plan/${item.id}?from=planen`)}
           />
         );
@@ -141,5 +171,6 @@ export default function PlansScreen() {
 }
 
 const styles = StyleSheet.create({
+  clear: { alignSelf: 'center' },
   wide: { flexDirection: 'row', gap: 6 },
 });

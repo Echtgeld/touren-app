@@ -144,7 +144,7 @@ export default function ProfileView() {
             <Layer id="bereich-linie" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ZOOM_COLOR, 'line-width': 6 }} />
           </GeoJSONSource>
         )}
-        <PeakLayer more={near.peaks} reached={reached} />
+        <PeakLayer mode={near.mode} more={near.peaks} reached={reached} />
         {marker && (
           <GeoJSONSource id="cursor" data={marker}>
             <Layer id="cursor-dot" type="circle" paint={{ 'circle-radius': 9, 'circle-color': color, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 }} />

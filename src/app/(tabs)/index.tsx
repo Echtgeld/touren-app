@@ -640,7 +640,7 @@ export default function RecordScreen() {
           </GeoJSONSource>
         )}
         {shape && <RouteLayer shape={shape} />}
-        <PeakLayer area={peakSwitch.on ? area : null} reached={reached} />
+        <PeakLayer mode={peakSwitch.mode} area={area} reached={reached} />
         {recording && <MarkerLayer markers={markers} />}
         {hasPermission && <UserLocation heading />}
       </AppMap>

@@ -2,25 +2,29 @@ import { useState } from 'react';
 
 import { getSetting, setSetting } from './db';
 
-/** Karten mit Berg-Knopf und ob die Gipfel dort anfangs zu sehen sind */
-const START = { tour: false, touren: false, strecke: false, aufzeichnen: true, planen: true } as const;
+/** Stufen des Berg-Knopfs: aus, nur die Symbole, Symbole mit Name und Höhe */
+export type PeakMode = 'aus' | 'ein' | 'namen';
+const ALL: readonly PeakMode[] = ['aus', 'ein', 'namen'];
+
+/** Karten mit Berg-Knopf und die Stufe, mit der sie anfangen */
+const START = { tour: 'ein', touren: 'aus', strecke: 'aus', aufzeichnen: 'namen', planen: 'namen', gipfel: 'namen', auswahl: 'aus' } as const satisfies Record<string, PeakMode>;
 export type PeakScope = keyof typeof START;
-export type PeakSwitch = { on: boolean; toggle: () => void };
+export type PeakSwitch = { mode: PeakMode; on: boolean; names: boolean; next: () => void };
 
-// 'tourPeaks' heißt die Einstellung der Tourseite seit 00.00.130
-const keyOf = (scope: PeakScope) => (scope === 'tour' ? 'tourPeaks' : `peaks:${scope}`);
-
-/** Gipfel auf einer Karte ein- und ausblenden. Die Wahl bleibt je Karte gespeichert. */
+/** Stufe des Berg-Knopfs auf einer Karte. Die Wahl bleibt je Karte gespeichert. */
 export function usePeakSwitch(scope: PeakScope): PeakSwitch {
-  const [on, setOn] = useState(() => {
-    const v = getSetting(keyOf(scope));
-    return v ? v === '1' : START[scope];
-  });
+  // Die Karte „Gipfel in deiner Nähe“ besteht nur aus Gipfeln, dort gibt es kein „aus“
+  const modes = scope === 'gipfel' ? ALL.slice(1) : ALL;
+  const key = `peakMode:${scope}`;
+  const [mode, setMode] = useState<PeakMode>(() => modes.find((m) => m === getSetting(key)) ?? START[scope]);
   return {
-    on,
-    toggle: () => {
-      setSetting(keyOf(scope), on ? '0' : '1');
-      setOn(!on);
+    mode,
+    on: mode !== 'aus',
+    names: mode === 'namen',
+    next: () => {
+      const m = modes[(modes.indexOf(mode) + 1) % modes.length];
+      setSetting(key, m);
+      setMode(m);
     },
   };
 }
