@@ -1,7 +1,8 @@
 import * as Location from 'expo-location';
 
 import { IS_WEB } from './platform';
-import { getSetting, setSetting, setTourPlace, toursWithoutPlace } from './db';
+import { haversine } from './geo';
+import { getSetting, getStartPlace, listTours, setSetting, setStartPlace, setTourPlace, toursWithoutPlace } from './db';
 
 /** Ortsnamen über Apples Kartendienst ermitteln (sendet nur den Startpunkt). Abschaltbar im Profil. */
 export const placeNamesEnabled = () => getSetting('placeNames') !== '0';
@@ -24,6 +25,72 @@ async function photonPlace(lat: number, lon: number): Promise<string | null> {
   const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=de`);
   const p = (await res.json()).features?.[0]?.properties;
   return [p?.city ?? p?.town ?? p?.village ?? p?.name ?? p?.county, p?.country].filter(Boolean).join(', ') || null;
+}
+
+/** Adresse zu einem Punkt, z. B. fürs Zuhause: „Musterweg 5, 87435 Kempten“ */
+export async function lookupAddress(lat: number, lon: number): Promise<string | null> {
+  if (!placeNamesEnabled()) return null;
+  try {
+    if (IS_WEB) {
+      const p = (await (await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=de`)).json()).features?.[0]?.properties;
+      return addressText(p?.street ?? p?.name, p?.housenumber, p?.postcode, p?.city);
+    }
+    const [r] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lon });
+    return r ? addressText(r.street ?? r.name, r.street ? r.streetNumber : null, r.postalCode, r.city) : null;
+  } catch {
+    return null;
+  }
+}
+
+function addressText(street?: string | null, nr?: string | null, zip?: string | null, city?: string | null) {
+  return [[street, nr], [zip, city]].map((x) => x.filter(Boolean).join(' ')).filter(Boolean).join(', ') || null;
+}
+
+/** Für Listen: Das Land steht nur im Ausland dabei */
+export const shortPlace = (place: string | null) => place && place.replace(/, (Deutschland|Germany)$/, '');
+
+/** Auf etwa 100 m gerundet, damit Planungen vom selben Parkplatz nur einmal gefragt werden */
+const startKey = ([lon, lat]: readonly number[]) => `${lat.toFixed(3)},${lon.toFixed(3)}`;
+const startOf = (line: string): number[] | undefined => (JSON.parse(line) as number[][])[0];
+
+/** Ort am Start einer Planung, wenn er schon bekannt ist */
+export function planPlace(line: string): string | null {
+  const s = placeNamesEnabled() ? startOf(line) : undefined;
+  return s ? getStartPlace(startKey(s)) : null;
+}
+
+let runningPlans = false;
+
+/** Fehlende Startorte der Planungen ergänzen: zuerst von einer Tour, die höchstens 1 km daneben beginnt, sonst wie bei den Touren */
+export async function fillPlanPlaces(plans: { line: string }[], onUpdate: () => void) {
+  if (runningPlans || !placeNamesEnabled()) return;
+  const open = new Map(plans.flatMap((p) => {
+    const s = startOf(p.line);
+    return s && !getStartPlace(startKey(s)) ? [[startKey(s), s] as const] : [];
+  }));
+  if (!open.size) return;
+  runningPlans = true;
+  try {
+    const tours = listTours().flatMap((t) => (t.place && t.line ? [{ place: t.place, at: startOf(t.line) }] : []));
+    let asked = 0;
+    for (const [key, s] of open) {
+      let place: string | null = null;
+      let best = 1000;
+      for (const t of tours) {
+        const d = t.at ? haversine(t.at[1], t.at[0], s[1], s[0]) : Infinity;
+        if (d < best) [best, place] = [d, t.place];
+      }
+      if (!place) {
+        if (asked++) await new Promise((r) => setTimeout(r, 1300));
+        place = await lookupPlace(s[1], s[0]);
+      }
+      if (!place) break; // kein Netz oder Limit erreicht, später weiter
+      setStartPlace(key, place);
+      onUpdate();
+    }
+  } finally {
+    runningPlans = false;
+  }
 }
 
 let running = false;

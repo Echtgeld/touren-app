@@ -119,7 +119,7 @@ export function NameDialog({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
         <View style={[styles.box, { backgroundColor: c.surface }]}>
-          <Text style={{ fontSize: 18, fontWeight: '700', color: c.text }}>{title}</Text>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>{title}</Text>
           <View style={[styles.inputRow, { backgroundColor: c.surface2 }]}>
             <TextInput
               value={interim ? `${text} ${interim}`.trim() : text}

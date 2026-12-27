@@ -1,5 +1,5 @@
 import { haversine, type ProfilePoint, type SpeedKind } from './geo';
-import type { RoutePoint } from './routing';
+import { type RoutePoint, WALK_KMH } from './routing';
 
 /**
  * Persönliche Zeit beim Planen: aus den eigenen Touren das Tempo in der Ebene, bergauf und bergab ermitteln
@@ -24,8 +24,10 @@ export const emptySums = (): PaceSums => ({ flat: { d: 0, t: 0, h: 0 }, up: { d:
 
 /** Dieselben Größen für die Durchschnittszeit (DIN 33466 bzw. bikeTime), als Ersatz, wo eigene Werte fehlen */
 export function averageRates(kind: SpeedKind, kmh: number): PaceRates {
+  // Beim Laufen auch bergauf und bergab entsprechend schneller (siehe averageTime)
+  const foot = WALK_KMH / kmh;
   const flat = 3.6 / kmh;
-  return kind === 'rad' ? { flat, up: 6, down: 0 } : { flat, up: 9, down: 4.2 };
+  return kind === 'rad' ? { flat, up: 6, down: 0 } : { flat, up: 9 * foot, down: 4.2 * foot };
 }
 
 /** Unmögliche Stücke weglassen, z. B. Seilbahn, Lift oder Autofahrt */

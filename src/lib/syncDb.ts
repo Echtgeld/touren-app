@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { toTrash } from './trash';
+
 /**
  * Abgleich zwischen iPhone und PC auf Ebene der Datenbank. Läuft auf beiden Seiten gleich.
  *
@@ -22,7 +24,7 @@ export type SyncResult = { added: number; updated: number; removed: number };
 
 const NOW = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
 /** Einstellungen, die auf beiden Geräten gleich sein sollen. Alles andere bleibt je Gerät. */
-const SETTINGS = ['setting:profileName', 'setting:profileAvatar', 'setting:goalYear', 'setting:goalWeek', 'setting:homePlace'];
+const SETTINGS = ['setting:profileName', 'setting:profileAvatar', 'setting:goalYear', 'setting:goalWeek', 'setting:homePlace', 'setting:def:sameRoute', 'setting:def:sameWay', 'setting:def:sameEnds', 'setting:def:sameLength', 'setting:def:peakRange', 'setting:notDouble'];
 const SETTING_LIST = SETTINGS.map((s) => `'${s}'`).join(', ');
 const CHILDREN = ['points', 'matched_points', 'markers', 'tour_peaks', 'tour_dem'];
 
@@ -69,12 +71,13 @@ export function setupSync(db: Db) {
       INSERT OR REPLACE INTO state_changed (key, at) VALUES (NEW.key, ${NOW});
     END;`;
   // Die Liste der Einstellungen steht fest im Auslöser: neu anlegen, falls sie sich mit einer neuen Version ändert
-  db.execSync('DROP TRIGGER IF EXISTS sync_state_insert; DROP TRIGGER IF EXISTS sync_state_update;');
+  // (bei den Planungen kam die Spalte „done“ dazu)
+  db.execSync('DROP TRIGGER IF EXISTS sync_state_insert; DROP TRIGGER IF EXISTS sync_state_update; DROP TRIGGER IF EXISTS sync_plans_geaendert;');
   db.execSync(
     created('tours', 't', 'started_at') + created('plans', 'p', 'created_at') + created('collections', 'c', 'name') +
     // Berechnete Werte (Distanz, Ort …) zählen nicht als Änderung. „started_at“ wird nur beim Zuschneiden gesetzt.
     edited('tours', 'name, notes, rating, sport, started_at, ways') +
-    edited('plans', 'name, sport, waypoints, line, routed, rating, ways') +
+    edited('plans', 'name, sport, waypoints, line, routed, rating, ways, done') +
     edited('collections', 'name') + edited('sports', 'name, icon, sort, hidden') +
     `CREATE TRIGGER IF NOT EXISTS sync_sports_neu AFTER INSERT ON sports WHEN NEW.changed_at = 0 BEGIN
       UPDATE sports SET changed_at = ${NOW} WHERE id = NEW.id;
@@ -189,13 +192,14 @@ function clearTour(db: Db, id: number) {
 function mergeDeleted(db: Db, result: SyncResult) {
   for (const d of db.getAllSync<{ uid: string; at: number }>('SELECT * FROM neu.deleted')) {
     let kept = false;
-    for (const table of ['tours', 'plans', 'collections']) {
+    for (const table of ['tours', 'plans', 'collections'] as const) {
       const row = db.getFirstSync<{ id: number; changed_at: number }>(`SELECT id, changed_at FROM ${table} WHERE uid = ?`, d.uid);
       if (!row) continue;
       if (row.changed_at > d.at) {
         kept = true; // nach dem Löschen hier noch geändert: behalten
         continue;
       }
+      if (table !== 'collections') toTrash(db, table, row.id);
       if (table === 'tours') {
         clearTour(db, row.id);
         result.removed++;

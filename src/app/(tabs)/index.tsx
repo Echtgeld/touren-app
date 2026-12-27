@@ -11,7 +11,7 @@ import { PlaceSheet } from '@/components/PlaceSheet';
 import { MapCamera } from '@/components/MapCamera';
 import { HomeSheet } from '@/components/HomeSheet';
 import { LocationSheet } from '@/components/LocationSheet';
-import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
+import { MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { type PeakArea, PeakLayer, peakArea, PeakPin } from '@/components/PeakLayer';
 import { BottomSheet, SheetRow } from '@/components/BottomSheet';
@@ -23,16 +23,18 @@ import { SportPicker } from '@/components/SportPicker';
 import { type SheetStage, SwipeSheet } from '@/components/SwipeSheet';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Button, RoundButton } from '@/components/ui';
-import { addMarker, deletePlan, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, speedKindOf, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
+import { addMarker, deletePlan, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, markAsRide, RIDE, speedKindOf, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
 import { clock, distanceParts, meterParts, meters, type Parts, speedParts } from '@/lib/format';
 import { avgSpeedReady, buildProfile, computeStats, haversine, type ProfilePoint, toLineString, type TourStats } from '@/lib/geo';
 import { MARKER_KINDS } from '@/lib/markers';
 import { autoDem } from '@/lib/dem';
 import { autoMatchTour } from '@/lib/mapMatch';
+import { usePeakSwitch } from '@/lib/peakSwitch';
 import { findPeaks, mergePeaks, PEAK_RADIUS, type PeakVisit } from '@/lib/peaks';
 import { getHome } from '@/lib/home';
 import type { Place } from '@/lib/placeSearch';
 import { fillMissingPlaces } from '@/lib/places';
+import { tourLooksLikeRide } from '@/lib/rides';
 import { ensurePermissions, pauseRecording, restoreRecording, resumeRecording, startRecording, stopRecording } from '@/lib/recorder';
 import { boxOf, fitBox } from '@/lib/mapFit';
 import { FLOAT_GAP, radius, shadow, useColors } from '@/theme/colors';
@@ -135,6 +137,7 @@ export default function RecordScreen() {
   };
   // Gipfel: Bereich der Karte, für den sie geladen sind, und die auf dieser Aufzeichnung erreichten
   const [area, setArea] = useState<PeakArea | null>(null);
+  const peakSwitch = usePeakSwitch('aufzeichnen');
   const [peaks, setPeaks] = useState<PeakVisit[]>([]);
   const [peakSheet, setPeakSheet] = useState(false);
   const peakScan = useRef<{ tourId: number; count: number; found: PeakVisit[] }>({ tourId: 0, count: 0, found: [] });
@@ -165,7 +168,7 @@ export default function RecordScreen() {
     const scan = peakScan.current;
     if (scan.tourId !== s.tourId || pts.length < scan.count) Object.assign(scan, { tourId: s.tourId, count: 0, found: [] });
     if (pts.length > scan.count) {
-      scan.found = mergePeaks(scan.found, findPeaks(pts.slice(Math.max(0, scan.count - 1))));
+      if (tour.sport !== RIDE) scan.found = mergePeaks(scan.found, findPeaks(pts.slice(Math.max(0, scan.count - 1))));
       scan.count = pts.length;
     }
     setPeaks(scan.found);
@@ -263,6 +266,7 @@ export default function RecordScreen() {
           const src = guideSource();
           if (src?.planId && getPlan(src.planId)?.source === 'ziel') removeGuide();
           if (id) {
+            if (await askRide(id)) markAsRide(id);
             // Spur an die Wege anpassen (Einstellung, braucht Internet, sonst bleibt sie wie aufgezeichnet)
             setBusy('Spur wird an die Wege angepasst …');
             try {
@@ -279,6 +283,17 @@ export default function RecordScreen() {
         },
       },
     ]);
+  }
+
+  /** Passt das Tempo zu Bus oder Auto, einmal nachfragen. So verfälscht eine vergessene Umstellung die Statistik nicht. */
+  function askRide(id: number): Promise<boolean> {
+    if (!tourLooksLikeRide(id)) return Promise.resolve(false);
+    return new Promise((resolve) =>
+      Alert.alert('Als Fahrt speichern?', 'Das Tempo passt zu Bus oder Auto. Eine Fahrt zählt nicht in der Statistik. Ändern kannst du das jederzeit beim Bearbeiten der Tour.', [
+        { text: 'Nein, als Tour', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Als Fahrt', onPress: () => resolve(true) },
+      ]),
+    );
   }
 
   async function onPauseToggle() {
@@ -585,8 +600,9 @@ export default function RecordScreen() {
         controlsBottom={sheetTop + 8}
         onNorth={turnNorth}
         controls={[
-          (guide || recording) && <MapRoundButton key="alles" icon={Expand} label="Ganze Tour anzeigen" onPress={showWholeRoute} />,
-          hasPermission && <MapRoundButton key="ort" icon={LocateFixed} label="Mein Standort" active={follow} onPress={() => setFollow(true)} />,
+          <PeakButton key="gipfel" peaks={peakSwitch} />,
+          <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" disabled={!guide && !recording} onPress={showWholeRoute} />,
+          <MapRoundButton key="ort" icon={LocateFixed} label="Mein Standort" disabled={!hasPermission} active={hasPermission && follow} onPress={() => setFollow(true)} />,
           <MapTypeButton key="typ" scope="aufzeichnen" />,
         ]}
         onLongPress={(e) => {
@@ -624,7 +640,7 @@ export default function RecordScreen() {
           </GeoJSONSource>
         )}
         {shape && <RouteLayer shape={shape} />}
-        <PeakLayer area={area} reached={reached} />
+        <PeakLayer mode={peakSwitch.mode} area={area} reached={reached} />
         {recording && <MarkerLayer markers={markers} />}
         {hasPermission && <UserLocation heading />}
       </AppMap>
@@ -634,7 +650,7 @@ export default function RecordScreen() {
         <Pressable onPress={() => setGuideSheet(true)} style={[styles.guideChip, { top: insets.top + 12, backgroundColor: c.surface }, shadow]}>
           <View style={styles.guideRow}>
             <Navigation size={16} color={back ? '#F08C00' : '#2F6FDE'} />
-            <Text style={{ flex: 1, color: c.text, fontWeight: '600' }} numberOfLines={1}>{back ? 'Zurück zum Start' : `Vorlage: ${guide.name}`}</Text>
+            <Text style={{ fontSize: 15, flex: 1, color: c.text, fontWeight: '600' }} numberOfLines={1}>{back ? 'Zurück zum Start' : `Vorlage: ${guide.name}`}</Text>
             <Ellipsis size={18} color={c.muted} />
             <Pressable hitSlop={10} onPress={removeGuide}>
               <X size={18} color={c.muted} />
@@ -686,11 +702,11 @@ export default function RecordScreen() {
 
       <PlaceSheet
         visible={goalSheet}
-        title={guide ? 'Weiteres Ziel' : 'Ziel eingeben'}
+        title={guide ? 'Weiteres Ziel hinzufügen' : 'Ziel hinzufügen'}
         near={near}
         hint="Tipp: Lange auf die Karte drücken, um einen beliebigen Punkt als Ziel zu wählen."
         quick={[
-          ...(recording || guide ? [{ key: 'start', icon: Undo2, name: 'Zurück zum Startpunkt', detail: startInfo, onPress: () => { closeGoalSheet(); goBackToStart(); } }] : []),
+          ...(recording || guide ? [{ key: 'start', icon: Undo2, name: 'Zurück zum Start', detail: startInfo, onPress: () => { closeGoalSheet(); goBackToStart(); } }] : []),
           home
             ? {
                 key: 'zuhause', icon: House, name: 'Zuhause',
@@ -799,22 +815,23 @@ export default function RecordScreen() {
             <MenuRow icon={MapPin} label="Mein Standort" onPress={() => setLocationSheet(true)} />
             {recording && <MenuRow icon={MapPinPlus} label="Markierung setzen" onPress={() => setMarkerSheet(true)} />}
             {recording && <MenuRow icon={Mountain} label={`Erreichte Gipfel (${reached.length})`} onPress={() => setPeakSheet(true)} />}
-            <MenuRow icon={Settings} label="Weitere Einstellungen" onPress={() => setMoreSettings(true)} />
+            <MenuRow icon={Settings} label="Ansagen und Hinweise" onPress={() => setMoreSettings(true)} />
           </View>
         )}
       >
         {recording ? (
           <View style={[styles.fixed, { backgroundColor: c.surface2 }]}>
             <View style={styles.timeRow}>
-              <View style={{ flex: 1 }}>
+              {/* gleiche Spalten wie „Pause“ und „Beenden“ darunter, der Pfeil liegt am Rand darüber */}
+              <View style={styles.timeCell}>
                 <Text style={[styles.time, { color: c.text }]}>{clock(stats?.movingTime ?? 0)}</Text>
-                <Text style={[styles.label, { color: c.muted, textAlign: 'left' }]}>Bewegungszeit</Text>
+                <Text style={[styles.label, { color: c.muted }]}>Bewegungszeit</Text>
               </View>
-              <View style={{ alignItems: 'flex-end' }}>
+              <View style={styles.timeCell}>
                 <Text style={[styles.time, { color: c.text }]}>{clock(stats?.totalTime ?? 0)}</Text>
-                <Text style={[styles.label, { color: c.muted, textAlign: 'right' }]}>Gesamtzeit</Text>
+                <Text style={[styles.label, { color: c.muted }]}>Gesamtzeit</Text>
               </View>
-              <RoundButton variant="surface" icon={stage === 0 ? ChevronUp : ChevronDown} label={stage === 0 ? 'Werte aufklappen' : 'Fenster zuklappen'} onPress={() => setStage(stage === 0 ? 1 : 0)} />
+              <RoundButton variant="surface" style={styles.fold} icon={stage === 0 ? ChevronUp : ChevronDown} label={stage === 0 ? 'Werte aufklappen' : 'Fenster zuklappen'} onPress={() => setStage(stage === 0 ? 1 : 0)} />
             </View>
             <View style={styles.buttons}>
               {/* wie bei Komoot: „Fortsetzen“ zeigt schon, dass pausiert ist */}
@@ -845,7 +862,6 @@ export default function RecordScreen() {
         options={[
           { id: 'plan', label: 'Tour planen', icon: <Signpost size={22} color={c.text} /> },
           { id: 'open', label: 'Gespeicherte Tour öffnen', icon: <RouteIcon size={22} color={c.text} /> },
-          ...(guide || recording ? [{ id: 'start', label: 'Zum Start zurück navigieren', icon: <Undo2 size={22} color={c.text} /> }] : []),
           ...(guide ? [
             { id: 'adjust', label: 'Route anpassen', icon: <Navigation size={22} color={c.text} /> },
             { id: 'recalc', label: 'Ab hier neu berechnen', icon: <Navigation size={22} color={c.text} /> },
@@ -855,7 +871,6 @@ export default function RecordScreen() {
         onSelect={(id) => {
           if (id === 'plan') router.navigate('/planen');
           else if (id === 'open') router.navigate('/profil');
-          else if (id === 'start') goBackToStart();
           else if (id === 'adjust') adjustRoute();
           else if (id === 'recalc') recalcFromHere();
           else if (id === 'remove') removeGuide();
@@ -863,8 +878,18 @@ export default function RecordScreen() {
         onClose={() => setTourMenu(false)}
       />
 
-      <BottomSheet visible={moreSettings} title="Weitere Einstellungen" onClose={() => setMoreSettings(false)}>
-        <RecordingSettings />
+      <BottomSheet visible={moreSettings} title="Ansagen und Hinweise" onClose={() => setMoreSettings(false)}>
+        <RecordingSettings short />
+        <Button
+          style={{ marginTop: 14 }}
+          variant="secondary"
+          icon={Settings}
+          title="Alle Einstellungen"
+          onPress={() => {
+            setMoreSettings(false);
+            router.navigate('/einstellungen');
+          }}
+        />
       </BottomSheet>
 
       <BottomSheet visible={peakSheet && recording} title="Erreichte Gipfel" onClose={() => setPeakSheet(false)}>
@@ -916,7 +941,9 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   fixed: { borderRadius: radius.card, padding: 10, gap: 6 },
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  timeCell: { flex: 1, alignItems: 'center' },
+  fold: { position: 'absolute', right: 0 },
   time: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   buttons: { flexDirection: 'row', gap: 10 },
 });

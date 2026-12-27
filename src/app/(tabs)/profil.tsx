@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { ShieldAlert } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, AVATARS } from '@/components/Avatar';
@@ -25,28 +25,22 @@ export default function ProfileScreen() {
   }, []);
   useFocusEffect(refresh);
 
-  // „Unterwegs seit“ – die Summen stehen in der Statistik
-  const since = useMemo(() => {
-    const first = tours.reduce((a, t) => Math.min(a, t.started_at), Infinity);
-    return Number.isFinite(first) ? new Date(first).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) : null;
-  }, [tours]);
-
   // Am PC liegen die Touren durch den Abgleich ohnehin auch auf dem iPhone
   const needBackup = !IS_WEB && tours.length >= 3 && (backupDays == null || backupDays > 30);
 
-  const header = (
-    <View style={{ gap: 16, marginBottom: 8 }}>
+  const header = (count: { text: string; filtered: boolean }) => (
+    <View style={{ gap: 16, marginBottom: 4 }}>
       <View style={styles.top}>
-        <Avatar emoji={avatar} size={64} />
+        <Avatar emoji={avatar} size={52} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }} numberOfLines={1}>{name || 'Mein Profil'}</Text>
-          {since && <Text style={{ fontSize: 14, color: c.muted }}>Unterwegs seit {since}</Text>}
+          <Text style={{ fontSize: 15, color: count.filtered ? c.accentText : c.muted }} numberOfLines={1}>{count.text}</Text>
         </View>
       </View>
       {needBackup && (
         <Pressable onPress={() => router.navigate('/einstellungen')} style={[styles.banner, { backgroundColor: c.accentSoft }]}>
           <ShieldAlert size={20} color={c.accentText} />
-          <Text style={{ flex: 1, color: c.accentText, fontSize: 14, lineHeight: 19 }}>
+          <Text style={{ flex: 1, color: c.accentText, fontSize: 15, lineHeight: 19 }}>
             {backupDays == null ? 'Du hast noch nie eine Sicherung gemacht.' : `Deine letzte Sicherung ist ${backupDays} Tage alt.`} Tippe hier, um in den Einstellungen eine zu erstellen.
           </Text>
         </Pressable>

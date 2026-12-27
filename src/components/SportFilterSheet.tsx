@@ -4,17 +4,20 @@ import { Switch } from 'react-native';
 import { BottomSheet, CheckBox, SheetButton, SheetFooter, SheetRow } from '@/components/BottomSheet';
 import { ALL_SPORTS, sportOptions } from '@/components/SportSymbol';
 import type { Sport } from '@/lib/db';
+import { SWITCH } from '@/lib/platform';
 import { useColors } from '@/theme/colors';
 
 /**
  * Sportarten-Filter wie bei Komoot: „Alle Sportarten“ als Schalter, darunter jede Sportart zum Anhaken.
  * Leere Auswahl = alle. Unten „Filter zurücksetzen“ und „N Touren anzeigen“ (übernimmt die Auswahl).
  */
-export function SportFilterSheet({ visible, sports, value, count, onApply, onClose }: {
+export function SportFilterSheet({ visible, sports, value, plans, count, onApply, onClose }: {
   visible: boolean;
   sports: Sport[];
   /** gewählte Sportarten, leer = alle */
   value: string[];
+  /** zählt Planungen statt Touren */
+  plans?: boolean;
   /** Anzahl Touren für eine Auswahl (für den Knopf unten) */
   count: (sel: string[]) => number;
   onApply: (sel: string[]) => void;
@@ -47,7 +50,7 @@ export function SportFilterSheet({ visible, sports, value, count, onApply, onClo
           <SheetButton title="Filter zurücksetzen" onPress={() => setSel([])} />
           <SheetButton
             primary
-            title={n === 1 ? '1 Tour anzeigen' : `${n} Touren anzeigen`}
+            title={`${n} ${plans ? (n === 1 ? 'Planung' : 'Planungen') : n === 1 ? 'Tour' : 'Touren'} anzeigen`}
             onPress={() => {
               onApply(sel);
               onClose();
@@ -60,7 +63,7 @@ export function SportFilterSheet({ visible, sports, value, count, onApply, onClo
         icon={ALL_SPORTS.icon}
         label={ALL_SPORTS.label}
         right={
-          <Switch
+          <Switch {...SWITCH}
             value={all}
             onValueChange={(v) => setSel(v ? [] : sports.slice(0, 1).map((s) => s.id))}
             trackColor={{ true: c.accent, false: c.line }}

@@ -29,7 +29,7 @@ export function Section({ icon: Icon, lead, title, count, hint, children }: {
               </View>
             )}
           </View>
-          {hint && <Text style={{ fontSize: 14, color: c.muted }}>{hint}</Text>}
+          {hint && <Text style={{ fontSize: 13, color: c.muted }}>{hint}</Text>}
         </View>
         <ChevronRight size={20} color={c.muted} style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />
       </Pressable>

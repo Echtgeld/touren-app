@@ -1,14 +1,13 @@
 // Nachfahren einer Vorlage: Fortschritt auf der Linie, Restweg, Warnung beim Verlassen
 // der Route und Abbiegehinweise. Läuft im Standort-Task mit (auch bei gesperrtem iPhone),
 // deshalb wird die Linie einmal aufbereitet und im Speicher gehalten.
-import * as Notifications from 'expo-notifications';
-import * as Speech from 'expo-speech';
-import { AppState, Vibration } from 'react-native';
+import { Vibration } from 'react-native';
 
+import { announce } from './announce';
 import { getPlan, getSetting, getSport, getTour, setSetting } from './db';
 import { haversine } from './geo';
-import { planTime, timeMode } from './planTime';
-import { bikeSpeed, bikeTime, brouterProfile, hikingTime, type RoutePoint } from './routing';
+import { planAverage, planTime, timeMode } from './planTime';
+import { averageTime, brouterProfile, type RoutePoint } from './routing';
 
 export type Turn = { d: number; dir: string };
 export type NavGuide = {
@@ -53,7 +52,7 @@ export function guideSource(): { key: string; line: RoutePoint[]; name: string; 
     const plan = getPlan(Number(raw.slice(2)));
     if (!plan) return null;
     const line = JSON.parse(plan.line) as RoutePoint[];
-    return { key: `${raw}|${plan.line.length}`, line, name: plan.name, duration: planTime(line, plan.sport, plan.duration).main, sport: plan.sport, planId: plan.id, tourId: null };
+    return { key: `${raw}|${plan.line.length}`, line, name: plan.name, duration: planTime(line, plan.sport, planAverage(plan)).main, sport: plan.sport, planId: plan.id, tourId: null };
   }
   const id = Number(raw);
   if (!id) return null;
@@ -107,7 +106,7 @@ export function loadNavGuide(): NavGuide | null {
 function estimate(distance: number, ascent: number, sport: string) {
   const s = getSport(sport);
   const { profile, kind } = brouterProfile(s?.icon, s?.name);
-  return kind === 'rad' ? bikeTime(distance, ascent, bikeSpeed(profile)) : hikingTime(distance, ascent, ascent);
+  return averageTime(kind, distance, ascent, ascent, profile);
 }
 
 function prepare(line: RoutePoint[]) {
@@ -240,21 +239,6 @@ export function locate(g: NavGuide, lat: number, lon: number, lastIdx: number | 
 
 /* ---------- Unterwegs ---------- */
 
-function say(text: string) {
-  Speech.speak(text, { language: 'de-DE', useApplicationAudioSession: false });
-}
-
-async function alert(title: string, body: string) {
-  Vibration.vibrate([0, 400, 200, 400]);
-  if (AppState.currentState !== 'active') {
-    try {
-      await Notifications.scheduleNotificationAsync({ content: { title, body, sound: true }, trigger: null });
-    } catch {
-      // keine Erlaubnis
-    }
-  }
-}
-
 export function getNavState(): NavState | null {
   try {
     const v = getSetting('navState');
@@ -269,7 +253,7 @@ export function resetNav() {
 }
 
 /** Wird mit jedem Paket neuer GPS-Punkte aufgerufen (während der Aufzeichnung) */
-export async function navOnLocation(lat: number, lon: number, opts: { offRouteWarn: boolean; turnHints: boolean }) {
+export async function navOnLocation(lat: number, lon: number, opts: Record<'offRouteVoice' | 'offRouteShow' | 'turnVoice' | 'turnShow' | 'arriveVoice' | 'arriveShow', boolean>) {
   const g = loadNavGuide();
   if (!g) return;
   const old = getNavState();
@@ -294,29 +278,27 @@ export async function navOnLocation(lat: number, lon: number, opts: { offRouteWa
   else st.offCount = 0;
   if (!st.off && st.offCount >= 2) {
     st.off = true;
-    if (opts.offRouteWarn) {
-      say('Achtung, du hast die Route verlassen.');
-      await alert('Route verlassen', `Du bist ${Math.round(pos.dist)} m von der Route entfernt.`);
-    }
+    if (opts.offRouteVoice || opts.offRouteShow) Vibration.vibrate([0, 400, 200, 400]);
+    await announce(opts.offRouteVoice, opts.offRouteShow, 'Du hast die Route verlassen.', undefined, 'touren-route');
   } else if (st.off && pos.dist < BACK_ON) {
     st.off = false;
-    if (opts.offRouteWarn) say('Wieder auf der Route.');
+    await announce(opts.offRouteVoice, opts.offRouteShow, 'Du bist wieder auf der Route.', undefined, 'touren-route');
   }
 
   // Abbiegehinweise etwa 60 m vorher
-  if (opts.turnHints && !st.off) {
+  if ((opts.turnVoice || opts.turnShow) && !st.off) {
     const next = g.turns.findIndex((t) => t.d > st.along);
     if (next >= 0 && next > st.turn) {
       const ahead = g.turns[next].d - st.along;
       if (ahead <= 70) {
         st.turn = next;
-        say(ahead < 25 ? `Jetzt ${g.turns[next].dir}.` : `In ${Math.round(ahead / 10) * 10} Metern ${g.turns[next].dir}.`);
+        await announce(opts.turnVoice, opts.turnShow, ahead < 25 ? `Jetzt ${g.turns[next].dir}.` : `In ${Math.round(ahead / 10) * 10} Metern ${g.turns[next].dir}.`, undefined, 'touren-abbiegen');
       }
     }
   }
   if (!st.arrived && st.remaining < 30 && g.total > 200) {
     st.arrived = true;
-    if (opts.turnHints || opts.offRouteWarn) say(g.back ? 'Du bist zurück am Start.' : 'Ziel erreicht.');
+    await announce(opts.arriveVoice, opts.arriveShow, g.back ? 'Du bist zurück am Start.' : 'Ziel erreicht.');
   }
   setSetting('navState', JSON.stringify(st));
 }

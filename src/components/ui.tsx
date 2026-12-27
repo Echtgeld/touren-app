@@ -9,8 +9,8 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[{ backgroundColor: c.surface, borderRadius: radius.card, padding: 16 }, shadow, style]}>{children}</View>;
 }
 
-/** Umschalter zwischen wenigen Möglichkeiten. `small` steht neben einer Überschrift und füllt nicht die ganze Breite. */
-export function Segmented<T extends string>({ options, value, onChange, small }: { options: readonly T[]; value: T; onChange: (v: T) => void; small?: boolean }) {
+/** Umschalter zwischen wenigen Möglichkeiten, die gewählte ist wie überall grün hinterlegt. `small` steht neben einer Überschrift und füllt nicht die ganze Breite. */
+export function Segmented<T extends string>({ options, value, onChange, small, big }: { options: readonly T[]; value: T; onChange: (v: T) => void; small?: boolean; /** Schrift wie bei `Button big` */ big?: boolean }) {
   const c = useColors();
   return (
     <View style={{ flexDirection: 'row', gap: 2, padding: 2, backgroundColor: c.surface2, borderRadius: radius.pill }}>
@@ -26,10 +26,10 @@ export function Segmented<T extends string>({ options, value, onChange, small }:
             style={[
               { borderRadius: radius.pill, alignItems: 'center' },
               small ? { minWidth: 78, paddingVertical: 6, paddingHorizontal: 12 } : { flex: 1, paddingVertical: 7, paddingHorizontal: 4 },
-              on && { backgroundColor: c.surface, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
+              on && { backgroundColor: c.accentSoft },
             ]}
           >
-            <Text style={{ fontSize: 14, fontWeight: '600', color: on ? c.text : c.muted }} numberOfLines={1} maxFontSizeMultiplier={1.2}>{o}</Text>
+            <Text style={{ fontSize: big ? 17 : 15, fontWeight: '600', color: on ? c.accentText : c.muted }} numberOfLines={1} maxFontSizeMultiplier={1.2}>{o}</Text>
           </Pressable>
         );
       })}
@@ -47,15 +47,18 @@ type ButtonProps = {
   style?: StyleProp<ViewStyle>;
   /** Schriftgröße des iPhones nicht übernehmen (für Fenster mit fester Höhe) */
   fixed?: boolean;
+  /** größere Schrift, im Fenster beim Planen */
+  big?: boolean;
 };
 
 /** Höhe aller Knöpfe mit Text */
 export const BUTTON_HEIGHT = 44;
 
-export function Button({ title, icon: Icon, onPress, variant = 'primary', disabled, style, fixed }: ButtonProps) {
+export function Button({ title, icon: Icon, onPress, variant = 'primary', disabled, style, fixed, big }: ButtonProps) {
   const c = useColors();
-  const bg = { primary: c.accent, secondary: c.surface2, danger: c.danger, dark: c.text, surface: c.surface }[variant];
-  const fg = variant === 'secondary' || variant === 'surface' ? c.text : variant === 'dark' ? c.bg : c.onAccent;
+  // Gesperrt sind alle Knöpfe gleich grau, sonst sieht ein grüner Knopf nur blass aus
+  const bg = disabled ? c.surface2 : { primary: c.accent, secondary: c.surface2, danger: c.danger, dark: c.text, surface: c.surface }[variant];
+  const fg = disabled || variant === 'secondary' || variant === 'surface' ? c.text : variant === 'dark' ? c.bg : c.onAccent;
   return (
     <Pressable
       onPress={onPress}
@@ -64,7 +67,7 @@ export function Button({ title, icon: Icon, onPress, variant = 'primary', disabl
       style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.85 : 1 }, style]}
     >
       {Icon && <Icon size={18} color={fg} strokeWidth={2.2} />}
-      <Text style={{ flexShrink: 1, color: fg, fontSize: 15, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={!fixed} maxFontSizeMultiplier={1.2}>{title}</Text>
+      <Text style={{ flexShrink: 1, color: fg, fontSize: big ? 17 : 15, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={!fixed} maxFontSizeMultiplier={1.2}>{title}</Text>
     </Pressable>
   );
 }
@@ -94,7 +97,7 @@ export function SectionTitle({ children, icon: Icon }: { children: ReactNode; ic
   return (
     <View style={styles.sectionRow}>
       {Icon && <Icon size={20} color={c.accent} />}
-      <Text style={{ fontSize: 17, fontWeight: '650' as never, color: c.text }}>{children}</Text>
+      <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>{children}</Text>
     </View>
   );
 }
@@ -112,12 +115,12 @@ export const commonFontSize = (texts: string[], width: number, size: number) =>
   width > 0 ? Math.min(size, Math.floor((width / Math.max(1, ...texts.map(textWidth))) * 2) / 2) : size;
 
 /** Werte in gleich breiten Spalten, mittig und alle in derselben Schriftgröße. Eine unvollständige Zeile steht auch mittig. */
-export function ValueGrid({ items, columns = 3, small, large, gap = 14, fixed }: { items: Value[]; columns?: number; small?: boolean; large?: boolean; /** Abstand zwischen den Zeilen */ gap?: number; /** Schriftgröße des iPhones nicht übernehmen und bei langen Texten alle gemeinsam verkleinern (für Fenster mit fester Höhe) */ fixed?: boolean }) {
+export function ValueGrid({ items, columns = 3, large, gap = 14, fixed }: { items: Value[]; columns?: number; large?: boolean; /** Abstand zwischen den Zeilen */ gap?: number; /** Schriftgröße des iPhones nicht übernehmen und bei langen Texten alle gemeinsam verkleinern (für Fenster mit fester Höhe) */ fixed?: boolean }) {
   const c = useColors();
   const [width, setWidth] = useState(0);
   const cell = fixed ? width / columns - 2 : 0;
-  const valueSize = commonFontSize(items.map((v) => v.value), cell, small ? 15 : large ? 22 : 17);
-  const labelSize = commonFontSize(items.map((v) => v.label), cell, small ? 11 : large ? 14 : 12);
+  const valueSize = commonFontSize(items.map((v) => v.value), cell, large ? 22 : 17);
+  const labelSize = commonFontSize(items.map((v) => v.label), cell, large ? 15 : 13);
   const rows: Value[][] = [];
   for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
   return (

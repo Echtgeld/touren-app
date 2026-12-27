@@ -1,18 +1,23 @@
 import { type CameraRef, type MapRef, OfflineManager, type OfflinePack, UserLocation } from '@maplibre/maplibre-react-native';
 import { Stack, useFocusEffect } from 'expo-router';
-import { Download, Trash } from 'lucide-react-native';
+import { Download, HardDriveDownload, Trash } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { MapCamera } from '@/components/MapCamera';
 import { AppMap } from '@/components/AppMap';
+import { LocateButton, PeakButton } from '@/components/MapTypeButton';
+import { type PeakArea, peakArea, PeakLayer } from '@/components/PeakLayer';
 import { Button, Card, SectionTitle } from '@/components/ui';
 import { radius, useColors } from '@/theme/colors';
 import { MAP_TYPES, useMapType } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
+import type { PeakVisit } from '@/lib/peaks';
+import { usePeakSwitch } from '@/lib/peakSwitch';
 
 type PackInfo = { id: string; name: string; percent: number; sizeMb: number; state: string; style: string };
 
+const NONE: PeakVisit[] = [];
 const MIN_ZOOM = 8;
 const MAX_ZOOM = 15;
 
@@ -24,6 +29,8 @@ export default function OfflineMaps() {
   const cameraRef = useRef<CameraRef>(null);
   const [packs, setPacks] = useState<PackInfo[]>([]);
   const [name, setName] = useState('');
+  const peaks = usePeakSwitch('auswahl');
+  const [area, setArea] = useState<PeakArea | null>(null);
 
   // Offline speichern geht nur mit den Vektorkarten (nicht Topografisch/Satellit)
   const styleUrl = typeof mapType.style === 'string' ? mapType.style : (MAP_TYPES[0].style as string);
@@ -82,7 +89,7 @@ export default function OfflineMaps() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }}>
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
       <Stack.Screen options={{ headerShown: true, title: 'Offline-Karten' }} />
       <Text style={{ color: c.muted, fontSize: 15, lineHeight: 21 }}>
         Schieb die Karte auf die Region, die du ohne Internet brauchst, und lade sie herunter. Gespeichert wird die Karte
@@ -90,7 +97,8 @@ export default function OfflineMaps() {
       </Text>
       <View style={[styles.mapBox, { borderColor: c.line }]}>
         {appActive && (
-        <AppMap ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} cameraRef={cameraRef}>
+        <AppMap ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} cameraRef={cameraRef} controls={[<PeakButton key="gipfel" peaks={peaks} />, <LocateButton key="ort" cameraRef={cameraRef} onShow={() => {}} />]} onRegionDidChange={(e) => setArea((prev) => peakArea(prev, e.nativeEvent.bounds as PeakArea['bounds'], e.nativeEvent.zoom))}>
+          <PeakLayer mode={peaks.mode} area={area} reached={NONE} />
           <MapCamera ref={cameraRef} initialViewState={{ center: [10.45, 51.16], zoom: 5 }} trackUserLocation="default" />
           <UserLocation />
         </AppMap>
@@ -106,12 +114,12 @@ export default function OfflineMaps() {
       <Button icon={Download} title="Diesen Ausschnitt herunterladen" onPress={download} />
 
       <Card style={{ gap: 4 }}>
-        <SectionTitle>Gespeicherte Regionen</SectionTitle>
-        {packs.length === 0 && <Text style={{ color: c.muted, paddingVertical: 8 }}>Noch keine Regionen gespeichert.</Text>}
+        <SectionTitle icon={HardDriveDownload}>Gespeicherte Regionen</SectionTitle>
+        {packs.length === 0 && <Text style={{ fontSize: 15, color: c.muted, paddingVertical: 8 }}>Noch keine Regionen gespeichert.</Text>}
         {packs.map((p) => (
           <View key={p.id} style={[styles.row, { borderBottomColor: c.line }]}>
             <View style={{ flex: 1, gap: 4 }}>
-              <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{p.name}</Text>
+              <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>{p.name}</Text>
               <Text style={{ fontSize: 13, color: c.muted }}>
                 {p.style ? `${p.style} · ` : ''}{p.sizeMb.toLocaleString('de-DE', { maximumFractionDigits: 0 })} MB ·{' '}
                 {p.state === 'complete' || p.percent >= 100 ? 'fertig' : `${p.percent} %`}

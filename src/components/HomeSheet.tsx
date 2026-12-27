@@ -2,21 +2,24 @@ import * as Location from 'expo-location';
 import { Alert } from 'react-native';
 
 import { PlaceSheet } from '@/components/PlaceSheet';
-import { setHome } from '@/lib/home';
+import { getHome, setHome } from '@/lib/home';
+import { lookupAddress } from '@/lib/places';
 
-/** Zuhause festlegen: Adresse suchen oder den aktuellen Standort nehmen */
+/** Zuhause festlegen oder ändern: Adresse suchen oder den eigenen Standort nehmen. Beim Ändern steht die jetzige Adresse schon im Suchfeld. */
 export function HomeSheet({ visible, near, onClose, onSaved }: {
   visible: boolean;
   near: [number, number] | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const home = visible ? getHome() : null;
   async function useHere() {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') throw new Error('nicht erlaubt');
       const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      setHome({ name: `${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}`, lon: coords.longitude, lat: coords.latitude });
+      const name = (await lookupAddress(coords.latitude, coords.longitude)) ?? `Standort ${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}`;
+      setHome({ name, lon: coords.longitude, lat: coords.latitude });
       onSaved();
     } catch {
       Alert.alert('Kein Standort', 'Der Standort ist nicht verfügbar. Suche stattdessen nach deiner Adresse.');
@@ -25,12 +28,13 @@ export function HomeSheet({ visible, near, onClose, onSaved }: {
   return (
     <PlaceSheet
       visible={visible}
-      title="Zuhause festlegen"
+      title={home ? 'Zuhause ändern' : 'Zuhause festlegen'}
+      initial={home?.name}
       near={near}
       onHere={useHere}
-      hint="Ändern oder entfernen kannst du es in den Einstellungen unter „Zuhause“."
+      hint={home ? `Zurzeit: ${home.name}` : 'Ändern oder entfernen kannst du es in den Einstellungen unter „Zuhause“.'}
       onPick={(p) => {
-        setHome({ name: p.name, lon: p.lon, lat: p.lat });
+        setHome({ name: p.address ?? p.name, lon: p.lon, lat: p.lat });
         onSaved();
       }}
       onClose={onClose}

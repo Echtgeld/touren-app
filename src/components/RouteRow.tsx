@@ -21,7 +21,7 @@ export function RouteRow({ group, first, still }: { group: RouteGroup; first?: b
     >
       <RouteThumb line={group.base.line} id={group.base.id} size={72} />
       <View style={{ flex: 1, gap: 3 }}>
-        <Text style={{ fontSize: 16, fontWeight: '700', color: c.text }} numberOfLines={1}>{routeName(group)}</Text>
+        <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1}>{routeName(group)}</Text>
         <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
           {group.runs.length}× · {km(group.base.distance)}{best ? ` · Bestzeit ${durationExact(best.moving_time)}` : ''}
         </Text>

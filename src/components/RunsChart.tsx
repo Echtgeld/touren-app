@@ -92,7 +92,7 @@ export function RunsChart({ runs, best, format, onOpen, height = 164 }: { runs: 
         )}
       </Pressable>
       {/* eigene Zeile außerhalb der Zeichnung: steht bei jeder Zahl von Fahrten an derselben Stelle */}
-      <Text style={{ fontSize: 14, lineHeight: 19, fontWeight: '600', color: c.text, textAlign: 'center' }} numberOfLines={1} maxFontSizeMultiplier={1.2}>Punkt öffnet die Tour</Text>
+      <Text style={{ fontSize: 15, lineHeight: 19, fontWeight: '600', color: c.text, textAlign: 'center' }} numberOfLines={1} maxFontSizeMultiplier={1.2}>Punkt öffnet die Tour</Text>
     </View>
   );
 }

@@ -118,6 +118,26 @@ export function peaksInBounds(b: [number, number, number, number], max = 150): P
   return out.slice(0, max);
 }
 
+/** Gipfel, die höchstens `km` Kilometer neben der Strecke ([lon, lat]) liegen, höchste zuerst */
+export function peaksNearLine(line: readonly (readonly number[])[], km: number): Peak[] {
+  if (line.length === 0) return [];
+  // Punkte auf etwa ein Zwanzigstel des Abstands ausdünnen, sonst dauert es bei langen Touren
+  const step = (km * 1000) / 20;
+  const pts: TrackPoint[] = [];
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const [lon, lat] of line) {
+    w = Math.min(w, lon); e = Math.max(e, lon); s = Math.min(s, lat); n = Math.max(n, lat);
+    const last = pts[pts.length - 1];
+    if (last && Math.hypot((lon - last.lon) * Math.cos((lat * Math.PI) / 180) * 111_320, (lat - last.lat) * 110_574) < step) continue;
+    pts.push({ lat, lon } as TrackPoint);
+  }
+  const dLat = (km * 1000) / 110_574;
+  const dLon = dLat / Math.cos((Math.max(Math.abs(s), Math.abs(n)) * Math.PI) / 180);
+  return peaksInBounds([w - dLon, s - dLat, e + dLon, n + dLat], Infinity).filter((p) =>
+    pts.some((a, i) => distToSegment(p.lat, p.lon, a, pts[i + 1] ?? a).d <= km * 1000),
+  );
+}
+
 const norm = (s: string) =>
   s
     .toLowerCase()

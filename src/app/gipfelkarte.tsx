@@ -1,6 +1,6 @@
 import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
-import { router, useFocusEffect } from 'expo-router';
-import { ArrowLeft, List, LocateFixed, Mountain, Navigation, Signpost, X } from 'lucide-react-native';
+import { router, Stack, useFocusEffect } from 'expo-router';
+import { ArrowLeft, List, LocateFixed, Navigation, Signpost, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppMap } from '@/components/AppMap';
 import { BottomSheet } from '@/components/BottomSheet';
 import { MapCamera } from '@/components/MapCamera';
-import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
+import { MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
+import { peakLabel, peakNameStyle } from '@/components/PeakLayer';
+import { PeakPin } from '@/components/PeakLayer';
 import { SortButton } from '@/components/SortButton';
 import { Button, Segmented } from '@/components/ui';
 import { getSetting, listPeakVisits, setSetting } from '@/lib/db';
@@ -16,12 +18,13 @@ import { dateLong, km, meters } from '@/lib/format';
 import { parseSort, PEAK_SORTS, sorter, type Sorting, sortText } from '@/lib/sort';
 import { peakDist, thinPeaks } from '@/lib/peakMap';
 import { type Peak, peaksInBounds } from '@/lib/peaks';
+import { usePeakSwitch } from '@/lib/peakSwitch';
 import { summarizePeaks } from '@/lib/peakStats';
 import { NO_LOCATION, SCROLLBAR, usePcLayout } from '@/lib/platform';
 import { currentPosition, startCenter } from '@/lib/position';
 import type { LngLat } from '@/lib/routing';
 import { useAppActive } from '@/lib/useAppActive';
-import { FLOAT_GAP, floatPanel, MAP_BUTTON, mapTop, radius, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, floatPanel, MAP_BUTTON, mapTop, radius, shadow, SIDE_WIDTH, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
 const SHOW = ['Fehlende', 'Erreichte', 'Alle'] as const;
@@ -29,7 +32,6 @@ type Show = (typeof SHOW)[number];
 type View_ = { center: LngLat; zoom: number; bounds: [number, number, number, number] };
 
 const LIST_MAX = 60;
-const PEAK_BROWN = '#8A5A2B';
 
 /** Karte der Gipfel: welche noch fehlen, welche erreicht sind. Antippen und gleich eine Tour dorthin planen. */
 export default function PeakMap() {
@@ -39,6 +41,7 @@ export default function PeakMap() {
   const appActive = useAppActive();
   const { mapStyle } = useMapType('gipfel');
   const cameraRef = useRef<CameraRef>(null);
+  const peakSwitch = usePeakSwitch('gipfel');
   const [me, setMe] = useState<LngLat | null>(null);
   const [center, setCenter] = useState<LngLat | null>(null);
   const [view, setView] = useState<View_ | null>(null);
@@ -102,11 +105,12 @@ export default function PeakMap() {
     features: shownMissing.map((p, i) => ({
       type: 'Feature',
       // Reihenfolge nach Höhe: Bei Platzmangel behält der höhere Gipfel seinen Namen
-      properties: { label: p.ele != null ? `${p.name}\n${meters(p.ele)}` : p.name, rang: i },
+      properties: { label: peakSwitch.names ? peakLabel(p) : '', rang: i },
       geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
     })),
-  }), [shownMissing]);
+  }), [shownMissing, peakSwitch.names]);
 
+  const names = peakNameStyle([0, 0.8]);
   const ref = me ?? view?.center ?? null;
   const list = useMemo(() => {
     const all = [...(show === 'Erreichte' ? [] : missing), ...(show === 'Fehlende' ? [] : done)].map((p) => ({ p, d: ref ? peakDist(ref, p) : 0 }));
@@ -193,14 +197,14 @@ export default function PeakMap() {
         const r = reached.get(p.id);
         return (
           <Pressable key={p.id} onPress={() => pickFromList(p)} style={[styles.row, { borderBottomColor: c.line }]}>
-            <PeakPin done={!!r} />
+            <PeakPin open={!r} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1}>{p.name}</Text>
               <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
                 {me ? `${km(d)} von dir entfernt` : `${km(d)} von der Kartenmitte`}{r ? ` · ${r.count}× erreicht` : ''}
               </Text>
             </View>
-            <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{meters(p.ele)}</Text>
+            <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>{meters(p.ele)}</Text>
           </Pressable>
         );
       })}
@@ -217,6 +221,8 @@ export default function PeakMap() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, flexDirection: pc ? 'row' : 'column' }}>
+      {/* Zurück nur über den Pfeil, wie beim Planen */}
+      <Stack.Screen options={{ gestureEnabled: false }} />
       <View style={{ flex: 1 }}>
         {center && appActive ? (
           <AppMap
@@ -226,6 +232,7 @@ export default function PeakMap() {
             controlsTop={top + MAP_BUTTON + 8}
             controlsBottom={FLOAT_GAP + (pc && !picked ? 0 : panelH + 8)}
             controls={[
+              <PeakButton key="gipfel" peaks={peakSwitch} />,
               <MapRoundButton key="ort" icon={LocateFixed} label="Mein Standort" onPress={locate} />,
               <MapTypeButton key="typ" scope="gipfel" />,
             ]}
@@ -239,20 +246,7 @@ export default function PeakMap() {
             <UserLocation />
             <GeoJSONSource id="fehlende" data={missingData}>
               <Layer id="fehlende-punkt" type="circle" paint={{ 'circle-radius': 6, 'circle-color': '#ffffff', 'circle-stroke-color': '#D9480F', 'circle-stroke-width': 3 }} />
-              <Layer
-                id="fehlende-name"
-                type="symbol"
-                layout={{
-                  'text-field': ['get', 'label'],
-                  'text-font': ['Noto Sans Regular'],
-                  'text-size': 12,
-                  'text-offset': [0, 0.8],
-                  'text-anchor': 'top',
-                  'text-optional': true,
-                  'symbol-sort-key': ['get', 'rang'],
-                }}
-                paint={{ 'text-color': '#5A3A1B', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 }}
-              />
+              {names && <Layer id="fehlende-name" {...names} />}
             </GeoJSONSource>
             {shownDone.map((p) => (
               <MapMarker
@@ -264,19 +258,19 @@ export default function PeakMap() {
                   setPicked(p);
                 }}
               >
-                <PeakPin done />
+                <PeakPin />
               </MapMarker>
             ))}
             {picked && (
               <MapMarker id="gewaehlt" lngLat={[picked.lon, picked.lat]}>
-                <View pointerEvents="none" style={styles.ring}><PeakPin done={!!been} /></View>
+                <View pointerEvents="none" style={styles.ring}><PeakPin open={!been} /></View>
               </MapMarker>
             )}
           </AppMap>
         ) : (
           <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', gap: 10 }]}>
             <ActivityIndicator color={c.accent} />
-            <Text style={{ color: c.muted }}>Standort wird bestimmt …</Text>
+            <Text style={{ fontSize: 15, color: c.muted }}>Standort wird bestimmt …</Text>
           </View>
         )}
         {!pc && (
@@ -294,7 +288,7 @@ export default function PeakMap() {
         <View style={[styles.side, { backgroundColor: c.surface }, shadow]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             {back}
-            <Text style={{ flex: 1, fontSize: 18, fontWeight: '800', color: c.text }} numberOfLines={1}>Gipfel in deiner Nähe</Text>
+            <Text style={{ flex: 1, fontSize: 17, fontWeight: '800', color: c.text }} numberOfLines={1}>Gipfel in deiner Nähe</Text>
           </View>
           {filter}
           <Text style={{ fontSize: 15, color: c.text }}>
@@ -313,28 +307,14 @@ export default function PeakMap() {
   );
 }
 
-/** Erreicht: ausgefüllt mit Berg (wie bei „Gesammelte Gipfel“). Fehlt noch: weiß mit Rand. */
-function PeakPin({ done }: { done: boolean }) {
-  return done ? (
-    <View style={[styles.pin, { backgroundColor: PEAK_BROWN, borderColor: '#fff' }]}>
-      <Mountain size={13} color="#fff" />
-    </View>
-  ) : (
-    <View style={[styles.pin, { backgroundColor: '#fff', borderColor: '#D9480F' }]}>
-      <Mountain size={13} color="#D9480F" />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   top: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, flexDirection: 'row', alignItems: 'center', gap: 10 },
   panel: { ...floatPanel, padding: 16, gap: 14 },
-  pcPanel: { right: undefined, width: 420, borderRadius: radius.l },
-  title: { fontSize: 20, lineHeight: 26, fontWeight: '800' },
+  pcPanel: { right: undefined, width: SIDE_WIDTH, borderRadius: radius.l },
+  title: { fontSize: 17, lineHeight: 24, fontWeight: '800' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth },
-  pin: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  ring: { padding: 4, borderRadius: 21, borderWidth: 3, borderColor: '#E03131', backgroundColor: 'rgba(255,255,255,0.7)' },
-  side: { width: 420, padding: 16, gap: 14 },
+  ring: { padding: 4, borderRadius: 22, borderWidth: 3, borderColor: '#E03131', backgroundColor: 'rgba(255,255,255,0.7)' },
+  side: { width: SIDE_WIDTH, padding: 16, gap: 14 },
   // Scrollbalken am Rand neben den Höhenangaben
   sideList: { flex: 1, marginRight: -16, ...({ scrollbarGutter: 'stable' } as object) },
 });

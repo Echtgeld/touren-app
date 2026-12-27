@@ -3,15 +3,13 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
+import { CHIP_HEIGHT } from '@/components/Chip';
 import { offlinePeaks, type Place, searchPlaces } from '@/lib/placeSearch';
 import { useColors } from '@/theme/colors';
 
 export type QuickPlace = { key: string; icon: LucideIcon; name: string; detail: string; onPress: () => void };
 
-/** Ort (über Photon) oder Gipfel (offline) suchen, beim Planen und als Ziel während der Aufzeichnung */
-export function PlaceSheet({ visible, title, near, hint, quick = [], recent = [], onClearRecent, onHere, onPick, onClose }: {
-  visible: boolean;
-  title: string;
+type SearchProps = {
   near: [number, number] | null;
   hint?: string;
   /** Schnelle Ziele ohne Tippen, z. B. „Zuhause“, stehen ganz oben */
@@ -19,20 +17,31 @@ export function PlaceSheet({ visible, title, near, hint, quick = [], recent = []
   /** Zuletzt gesuchte Orte, stehen da, bevor man tippt */
   recent?: Place[];
   onClearRecent?: () => void;
-  /** Zeile „Aktueller Standort“ über den zuletzt gesuchten Orten */
+  /** Zeile „Mein Standort“ über den zuletzt gesuchten Orten */
   onHere?: () => void;
   onPick: (p: Place) => void;
-  onClose: () => void;
-}) {
+  /** Steht schon im Suchfeld, z. B. die Adresse, die geändert wird */
+  initial?: string;
+  /** Suchfeld nicht gleich mit Tastatur öffnen */
+  quiet?: boolean;
+};
+
+/** Ort (über Photon) oder Gipfel (offline) suchen, beim Planen und als Ziel während der Aufzeichnung */
+export function PlaceSheet({ visible, title, onClose, ...search }: SearchProps & { visible: boolean; title: string; onClose: () => void }) {
+  return (
+    <BottomSheet visible={visible} title={title} onClose={onClose}>
+      <PlaceSearch {...search} />
+    </BottomSheet>
+  );
+}
+
+/** Suchfeld mit Treffern, für ein Fenster (BottomSheet) */
+export function PlaceSearch({ near, hint, quick = [], recent = [], onClearRecent, onHere, onPick, initial = '', quiet }: SearchProps) {
   const c = useColors();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initial);
   const [results, setResults] = useState<Place[]>([]);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!visible) setQuery('');
-  }, [visible]);
 
   // Gipfel sofort aus der eingebauten Liste, Orte etwas verzögert über Photon
   useEffect(() => {
@@ -78,21 +87,20 @@ export function PlaceSheet({ visible, title, near, hint, quick = [], recent = []
   const typing = query.trim().length >= 2;
 
   return (
-    <BottomSheet visible={visible} title={title} onClose={onClose}>
-      {/* Mindesthöhe, damit das Fenster beim Tippen nicht springt */}
+      // Mindesthöhe, damit das Fenster beim Tippen nicht springt
       <View style={{ gap: 10, minHeight: 320 }}>
         <View style={[styles.searchBox, { backgroundColor: c.surface2 }]}>
           <Search size={18} color={c.muted} />
           <TextInput
             value={query}
             onChangeText={setQuery}
-            autoFocus
+            autoFocus={!quiet}
             placeholder="Ort, Adresse oder Gipfel"
             placeholderTextColor={c.muted}
             returnKeyType="search"
             autoCorrect={false}
             onSubmitEditing={() => results[0] && onPick(results[0])}
-            style={{ flex: 1, fontSize: 16, color: c.text, paddingVertical: 0 }}
+            style={{ flex: 1, fontSize: 17, color: c.text, paddingVertical: 0 }}
           />
           {searching && <ActivityIndicator size="small" color={c.muted} />}
           {query.length > 0 && (
@@ -103,7 +111,7 @@ export function PlaceSheet({ visible, title, near, hint, quick = [], recent = []
         </View>
         <View>
           {!typing && quick.map((q) => row(q.key, <q.icon size={18} color={c.accent} />, q.name, q.detail, q.onPress))}
-          {!typing && onHere && row('hier', <LocateFixed size={18} color={c.accent} />, 'Aktueller Standort', '', onHere)}
+          {(!typing || query === initial) && onHere && row('hier', <LocateFixed size={18} color={c.accent} />, 'Mein Standort', '', onHere)}
           {!typing && recent.length > 0 && (
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingTop: 12, paddingBottom: 4 }}>
               <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: c.muted }}>Zuletzt gesucht</Text>
@@ -115,17 +123,16 @@ export function PlaceSheet({ visible, title, near, hint, quick = [], recent = []
           {!typing && recent.map((r) => row(`z${r.key}`, <Clock size={18} color={c.muted} />, r.name, r.detail, () => onPick(r)))}
           {results.map((r) => row(r.key, r.peak ? <Mountain size={18} color={c.route} /> : <MapPin size={18} color={c.muted} />, r.name, r.detail, () => onPick(r)))}
           {typing && results.length === 0 && !searching && (
-            <Text style={{ padding: 12, color: c.muted }}>{error ?? 'Nichts gefunden'}</Text>
+            <Text style={{ fontSize: 15, padding: 12, color: c.muted }}>{error ?? 'Nichts gefunden'}</Text>
           )}
           {results.length > 0 && error && <Text style={{ padding: 12, fontSize: 13, color: c.muted }}>{error}</Text>}
         </View>
         {!!hint && <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>{hint}</Text>}
       </View>
-    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 22, paddingHorizontal: 14 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, height: CHIP_HEIGHT, borderRadius: CHIP_HEIGHT / 2, paddingHorizontal: 14 },
   result: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
 });

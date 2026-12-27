@@ -66,7 +66,7 @@ export default function SyncScreen() {
       <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 14 }}>
         {recording ? (
           <Card>
-            <Text style={{ fontSize: 16, color: c.text, lineHeight: 23 }}>Während einer Aufzeichnung ist kein Abgleich möglich. Beende zuerst die Tour.</Text>
+            <Text style={{ fontSize: 15, color: c.text, lineHeight: 22 }}>Während einer Aufzeichnung ist kein Abgleich möglich. Beende zuerst die Tour.</Text>
           </Card>
         ) : (
           <>
@@ -78,10 +78,10 @@ export default function SyncScreen() {
                   <Text style={[styles.big, { color: c.text }]} selectable>{ip}</Text>
                   <Text style={[styles.label, { color: c.muted }]}>Code</Text>
                   <Text style={[styles.big, { color: c.text, letterSpacing: 4 }]} selectable>{code}</Text>
-                  <Text style={{ fontSize: 14, color: c.muted }}>{ready ? 'Wartet auf den PC …' : 'Wird vorbereitet …'}</Text>
+                  <Text style={{ fontSize: 13, color: c.muted }}>{ready ? 'Wartet auf den PC …' : 'Wird vorbereitet …'}</Text>
                 </>
               ) : (
-                <Text style={{ fontSize: 16, color: c.text, textAlign: 'center' }}>Kein WLAN gefunden. Verbinde das iPhone mit demselben WLAN wie den PC und öffne diese Seite neu.</Text>
+                <Text style={{ fontSize: 15, color: c.text, textAlign: 'center' }}>Kein WLAN gefunden. Verbinde das iPhone mit demselben WLAN wie den PC und öffne diese Seite neu.</Text>
               )}
             </Card>
             {last && (

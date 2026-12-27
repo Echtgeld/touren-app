@@ -168,7 +168,7 @@ Sollte expo-location künftig auch im Hintergrund die Höhe über dem Meer liefe
 
 Code: `src/lib/sameRoute.ts` (Einteilung), `src/lib/routeCompare.ts` (Abweichungen und Zeitabstand), `src/lib/path.ts`.
 
-- **Gleich** heißt: gleiche Sportart, Start und Ziel je höchstens 300 m entfernt, Distanz ± 10 %, 90 % der Punkte höchstens 50 m neben der anderen Linie, in beide Richtungen geprüft.
+- **Gleich** heißt: gleiche Sportart, Start und Ziel je höchstens 300 m entfernt, Distanz ± 10 %, 95 % der Punkte höchstens 50 m neben der anderen Linie, in beide Richtungen geprüft. Alle vier Werte sind unter „Gleiche Strecke“ einstellbar.
 - **Richtung:** Hin und zurück sind getrennte Strecken. Bei Rundtouren entscheidet der Vergleich an neun Stellen. Geht es auf demselben Weg hin und zurück, gibt es keine Gegenrichtung.
 - **Einteilung:** Jede Tour wird nur mit einem Vorbild je Strecke verglichen. Das verhindert Ketten (5 km passt zu 5,4 km, das zu 5,9 km …) und ist schnell: 600 Touren in etwa 0,4 s ohne JIT, vorher 31 s mit jedem Paar.
 - **Vorbild** ist die Fahrt, deren Weg die anderen am ehesten folgen, nicht die neueste. Sonst wäre nach einem Umweg der übliche Weg die Abweichung.
@@ -183,7 +183,7 @@ Code: `src/lib/pace.ts` (Berechnung), `src/lib/planTime.ts` (Touren auswerten, E
 - **Geplante Strecke:** wird genauso zerlegt, damit Tour und Planung zusammenpassen. Gerade Linien ohne Höhen rechnen mit dem Tempo in der Ebene.
 - **Mindestmenge:** 5 km je Sportart. Fehlen ebene Stücke (unter 2 km) oder Höhenmeter (unter 100 m bergauf bzw. bergab), gilt dafür der Durchschnitt, angepasst daran, wie schnell man insgesamt ist.
 - **Weggelassen:** Stücke mit unmöglichem Tempo oder Steigtempo, z. B. Seilbahn oder Autofahrt.
-- **Durchschnitt:** wie bisher DIN 33466 zu Fuß, 15 km/h (Rennrad 25 km/h) plus 10 Minuten je 100 Hm auf dem Rad. In der Planung gespeichert ist immer der Durchschnitt, die persönliche Zeit wird beim Anzeigen berechnet und passt sich neuen Touren an.
+- **Durchschnitt:** DIN 33466 zu Fuß (4 km/h), beim Laufen dieselbe Zeit mal 4/9 (9 km/h), 15 km/h (Rennrad 25 km/h) plus 10 Minuten je 100 Hm auf dem Rad. In der Planung gespeichert ist immer der Durchschnitt, die persönliche Zeit wird beim Anzeigen berechnet und passt sich neuen Touren an.
 - **Tempo in den Einstellungen:** zeigt die Werte der gewählten Auswahl. Beim Durchschnitt bergauf und bergab wird die mittlere Steigung der eigenen Touren eingesetzt (ohne Touren 10 %), damit beide Zeilen vergleichbar sind.
 - **Beim Nachfahren** nutzt die Ankunftszeit die persönliche Zeit, wenn sie eingestellt ist.
 - **Zwischenspeicher:** Tabelle `tour_pace`, je Tour. Ändern sich Distanz, Zeit, Höhenmeter oder Radfahren/zu Fuß, wird die Tour neu ausgewertet. Bei Änderungen an `tourSums` muss `PACE_VERSION` hochgezählt werden.
@@ -201,6 +201,17 @@ Geprüft an den GPX-Dateien vom Dezember 2026. Die Zeit jeder Tour wurde nur aus
 
 Das sind nur drei verschiedene Touren. Die bergige war dabei die einzige mit Höhenmetern, bergauf und bergab galt dort also der angepasste Durchschnitt.
 
+## Fahrten (Bus, Auto)
+
+Code: `src/lib/rides.ts`, Sportart `fahrt` in `src/lib/db.ts`.
+
+- **Zählt nirgends mit:** `listTours` und `listPeakVisits` liefern keine Fahrten. Wer sie braucht (Tourenliste, Sicherung, Abgleich), nimmt `listAllTours`.
+- **Erkennen:** Frage nach dem Beenden, wenn mindestens 1 km aufgezeichnet wurde und 40 % der Strecke schneller als 25 km/h (zu Fuß) bzw. 45 km/h (Rad, ohne Abfahrten steiler als 2 %) waren.
+
+## Doppelte Touren
+
+Code: `src/lib/duplicates.ts`. Doppelt heißt: gleiche Gegend und mindestens die Hälfte der kürzeren Tour liegt in der Zeit der anderen. Gelöscht wird nur nach Auswahl und Rückfrage, Sammlungen, Sterne und Notiz gehen auf die behaltene Tour über. „Beide behalten“ wird gemerkt.
+
 ## Gipfel in deiner Nähe
 
 Code: `src/app/gipfelkarte.tsx`, `src/lib/peakMap.ts`.
@@ -215,8 +226,16 @@ Code: `src/app/gipfelkarte.tsx`, `src/lib/peakMap.ts`.
 Code: `findPeaks` in `src/lib/peaks.ts`, `onLocations` in `src/lib/recordingExtras.ts`, `src/components/PeakLayer.tsx`.
 
 - **Gleiche Erkennung** wie bei der gespeicherten Tour (näher als 50 m, nur Punkte mit Genauigkeit bis 35 m), offline aus der eingebauten Liste.
-- **Mitteilung** kommt aus dem Standort-Task, also auch bei gesperrtem iPhone, je Gipfel und Aufzeichnung nur einmal. Abschaltbar unter „Gipfel melden“; Karte und Liste zeigen ihn trotzdem.
+- **Mitteilung** kommt aus dem Standort-Task, also auch bei gesperrtem iPhone, je Gipfel und Aufzeichnung nur einmal. Dazu eine Ansage mit Name und Höhe. Beides einzeln abschaltbar unter „Ansagen und Hinweise“; Karte und Liste zeigen ihn trotzdem.
 - **Nach dem Anpassen an die Wege** kann die Spur weiter vom Gipfel weg liegen. Deshalb zählen beim Speichern auch die Original-Punkte, damit kein gemeldeter Gipfel wieder verschwindet.
+
+## Ansagen und Hinweise
+
+Code: `src/lib/announce.ts`, `src/lib/recordingExtras.ts`, `src/lib/guideNav.ts`, `src/components/RecordingSettings.tsx`.
+
+- **Je Ereignis zwei Schalter** (Ansage, Display), gleicher Wortlaut. Die Mitteilung hat nur einen Ton, wenn nichts gesprochen wird.
+- **Stillstand:** Die Mitteilung ist im Voraus geplant und kommt pünktlich. Eine Ansage lässt sich in iOS nicht planen, sie kommt erst mit dem nächsten Standort, also bei gesperrtem iPhone manchmal später. Deshalb zuerst aus.
+- **Route, Abzweigung, Distanz:** Eine neue Mitteilung ersetzt die vorige, damit sie sich nicht sammeln.
 
 ## Ziel-Fenster und Standort beim Aufzeichnen
 
@@ -238,3 +257,37 @@ Code: `src/film/engine.ts` (Zeichnen und Video), `src/film/filmData.ts` (Inhalt)
 - **Fotos** erscheinen dort, wo man zur Aufnahmezeit war. Am PC wählt man die Dateien selbst, die Zeit kommt aus den EXIF-Daten. Ohne passende Zeit kommt das Foto am Ziel.
 - **Teilen und Speichern** (`src/film/deliver.ts`): Am iPhone öffnet „Teilen“ das Teilen-Menü (z. B. WhatsApp), „Speichern“ legt den Film in die Fotos-App. Am PC öffnet „Teilen“ den Dialog von Windows, dort steht WhatsApp nur, wenn die WhatsApp-App installiert ist. Kann der Browser nicht teilen, wird der Film heruntergeladen. „Speichern“ lädt ihn herunter.
 - **Während einer Aufzeichnung** lässt sich kein Film erstellen, weil iOS die App bei zu viel Speicherverbrauch beenden könnte.
+
+## Papierkorb
+
+Code: `src/lib/trash.ts`, `src/app/papierkorb.tsx`.
+
+- **30 Tage, je Gerät.** Gelöschte Touren und Planungen liegen als fertiger Datensatz (Punkte, Markierungen, Sammlungen) in einer eigenen Tabelle. Der Papierkorb selbst wird nicht abgeglichen.
+- **Abgleich:** Löscht ein Gerät, landet die Tour auch auf dem anderen im Papierkorb. Wiederherstellen gilt als neue Änderung und holt sie auf beiden zurück.
+- **Nicht dabei:** abgebrochene Aufzeichnungen, das Ziel beim Aufzeichnen und Zuschneiden.
+
+## Planung und Tour verknüpfen
+
+Code: `src/lib/planLink.ts`.
+
+- **Passt** heißt: Tour nach dem Anlegen der Planung, gleiche Bewegungsart (zu Fuß oder Rad), 85 % der geplanten Linie höchstens 60 m neben der Tour und die Tour höchstens 1,5-mal so lang plus 1 km. Die Richtung ist egal.
+- **Von Hand:** Spalte `plans.done`: leer = automatisch, 0 = offen, Zeitpunkt = gemacht. Wird abgeglichen.
+
+## Rundtour vorschlagen
+
+Code: `src/lib/roundTrip.ts`.
+
+- **Runden:** drei Punkte auf einem Kreis durch den Start, in sechs Richtungen, höchstens drei Anfragen gleichzeitig. Passt die Länge nicht auf 10 %, wird der Kreis bis zu zweimal angepasst.
+- **Stichwege:** Liegt ein Punkt abseits, geht der Weg hin und auf demselben Weg zurück. Dann rückt der Punkt an die Abzweigung, und die Route wird neu geholt.
+- **Viele Gipfel:** Statt des Kreises geht es über Gipfel in einer Richtung, immer der nächste mit dem kleinsten Umweg, bis die Länge erreicht ist (höchstens acht).
+- **Auswahl:** bis zu vier Runden, bewertet nach Länge, doppelt gegangenem Weg und Gipfeln. Test mit BRouter: 10 km gewünscht ergab 9,8 bis 11 km, 15 km mit Gipfeln 14,9 bis 16,9 km. Dauer je nach Auslastung des Dienstes 20 Sekunden bis gut eineinhalb Minuten, die erste gute Runde erscheint sofort.
+- **Start:** wählbar (Punkt A, Markierung, Standort, Zuhause, Suche, Tippen auf die Karte). Die Vorschläge bleiben bis zum Speichern oder Verlassen, auch wenn die Route von Hand geändert wurde. Eine Runde aus der laufenden Suche ersetzt keine Änderung von Hand.
+
+## Kartenansicht der Touren und Gipfel-Knopf
+
+Code: `src/lib/startGroups.ts`, `src/components/ToursOverview.tsx`, `src/lib/peakSwitch.ts`.
+
+- **Zahlen und Symbole:** Startpunkte werden je Zoomstufe selbst zusammengefasst, damit bekannt ist, ab wann sich eine Zahl teilt. Ein Tipp zoomt genau dorthin. Starts im Umkreis von 100 m gelten als derselbe Startplatz: Die Zahl bekommt ein kleines Karten-Symbol, und das Fenster zeigt die Touren zum Durchwischen, neueste zuerst.
+- **Heatmap:** Ausschnitt und Zoom bleiben beim Umschalten. Neu eingepasst wird nur beim ersten Öffnen, bei geänderten Filtern und über „Ganze Tour“.
+- **Gipfel-Knopf:** drei Stufen (aus, ein, mit Name und Höhe), je Karte in den Einstellungen der Datenbank gemerkt. „Aus“ blendet auch erreichte Gipfel aus. Nur auf der Gipfelkarte fehlt „aus“.
+- **Wegpunkt auf einem Gipfel:** höchstens 35 m daneben. Er bekommt das Berg-Symbol, die übrigen Punkte werden ohne Lücke gezählt.

@@ -3,7 +3,7 @@ import * as TaskManager from 'expo-task-manager';
 
 import { geoidHeight } from './geoid';
 import { copyWaysFromGuide } from './tourWays';
-import { addPoints, createTour, deleteTour, finishTour, getPoints, getRecordingState, getTour, setLastSport, setRecordingState } from './db';
+import { addPoints, createTour, deleteTour, finishTour, getPoints, getRecordingState, getTour, RIDE, setLastSport, setRecordingState } from './db';
 import { getRecSettings, onLocations, prepareExtras, startExtras, stopExtras } from './recordingExtras';
 
 export const LOCATION_TASK = 'touren-aufzeichnung';
@@ -32,6 +32,7 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(LOCATION_TASK, 
     await onLocations(
       data.locations.map((l) => ({ lat: l.coords.latitude, lon: l.coords.longitude, acc: l.coords.accuracy, t: l.timestamp })),
       tour?.started_at ?? Date.now(),
+      tour?.sport === RIDE,
     );
   } catch (e) {
     console.warn('Punkte konnten nicht gespeichert werden', e);
@@ -102,7 +103,7 @@ export async function stopRecording(): Promise<number | null> {
   setRecordingState(null);
   if (!s) return null;
   if (getPoints(s.tourId).length < 2) {
-    deleteTour(s.tourId);
+    deleteTour(s.tourId, true);
     return null;
   }
   finishTour(s.tourId, Date.now());

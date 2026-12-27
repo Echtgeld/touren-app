@@ -83,7 +83,7 @@ export function LocationSheet({ visible, onClose }: { visible: boolean; onClose:
           {row('Genauigkeit', fix?.acc != null ? `± ${meters(fix.acc)}` : '–')}
           {row('Stand', fix ? `${time(fix.t)} Uhr` : '–')}
           <Button style={{ marginTop: 16 }} icon={ShareIcon} title="Standort teilen" disabled={!fix} onPress={() => fix && Share.share({ message: locationText(fix) })} />
-          <Text style={{ fontSize: 14, lineHeight: 20, color: c.muted, paddingVertical: 12 }}>
+          <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted, paddingVertical: 12 }}>
             Koordinaten und Höhe gibt es auch ohne Netz. Verschickt wird dein Standort nur, wenn du auf „Standort teilen“ tippst.
           </Text>
         </>

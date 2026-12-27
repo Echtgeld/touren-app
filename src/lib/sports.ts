@@ -1,5 +1,5 @@
 import {
-  Compass, Dog, Footprints, Kayak, MountainSnow, PersonCycling, PersonRunning,
+  CarFront, Compass, Dog, Footprints, Kayak, MountainSnow, PersonCycling, PersonRunning,
   PersonSwimming, PersonWalking, Sailboat, Snowflake, TreePine,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -22,6 +22,7 @@ export const SPORT_ICONS: Record<string, LucideIcon> = {
   forest: TreePine,
   dog: Dog,
   compass: Compass,
+  car: CarFront,
 };
 
 export const iconFor = (key: string | undefined): LucideIcon => SPORT_ICONS[key ?? ''] ?? Footprints;

@@ -4,8 +4,9 @@ import { computeStats, simplifyLine, type SpeedKind, type TourStats, type TrackP
 import { geoidHeight } from './geoid';
 import { findPeaks, mergePeaks, type PeakVisit } from './peaks';
 import { type RestoreResult, restoreFrom } from './restoreDb';
-import { brouterProfile } from './routing';
+import { brouterProfile, speedKind } from './routing';
 import { applyDelta, getStand, setupSync, type Stand, touchTour, writeDelta } from './syncDb';
+import { emptyTrash, listTrash, restoreTrash, setupTrash, toTrash } from './trash';
 
 // Alle Daten liegen nur in dieser Datei auf dem iPhone.
 const db = SQLite.openDatabaseSync('touren.db');
@@ -63,7 +64,8 @@ db.execSync(`
     ('wandern', 'Wandern', 'hike', 0),
     ('rad', 'Fahrrad', 'bike', 1),
     ('mtb', 'Mountainbike', 'mtb', 2),
-    ('laufen', 'Laufen', 'run', 3);
+    ('laufen', 'Laufen', 'run', 3),
+    ('fahrt', 'Fahrt', 'car', 999);
 `);
 
 db.execSync(`
@@ -114,7 +116,8 @@ db.execSync('CREATE TABLE IF NOT EXISTS tour_dem (tour_id INTEGER PRIMARY KEY, d
 db.execSync('CREATE TABLE IF NOT EXISTS tour_pace (tour_id INTEGER PRIMARY KEY, stamp TEXT NOT NULL, data TEXT NOT NULL)');
 
 // Spalten, die später dazugekommen sind
-for (const col of ['rating INTEGER', 'source TEXT', 'ways TEXT']) {
+// done: von Hand gesetzt, wann die Planung gemacht wurde. 0 = offen, leer = aus den Touren ermittelt (siehe planLink.ts)
+for (const col of ['rating INTEGER', 'source TEXT', 'ways TEXT', 'done INTEGER']) {
   try {
     db.execSync(`ALTER TABLE plans ADD COLUMN ${col}`);
   } catch {
@@ -131,14 +134,28 @@ for (const col of ['place TEXT', 'line TEXT', 'source TEXT', 'notes TEXT', 'rati
 }
 
 setupSync(db);
+setupTrash(db);
+
+// Startort je Planung als Zwischenspeicher (siehe places.ts), key = gerundeter Startpunkt
+db.execSync('CREATE TABLE IF NOT EXISTS start_places (key TEXT PRIMARY KEY, place TEXT NOT NULL)');
 
 /* ---------- Sportarten ---------- */
 
 export type Sport = { id: string; name: string; icon: string; sort: number; hidden: number };
 
+/**
+ * Sportart für Bus und Auto. Solche Aufzeichnungen zählen nirgends mit: nicht bei den Touren, in der Statistik,
+ * bei Gipfeln, Strecken und dem eigenen Tempo. Deshalb liefern `listTours` und `listPeakVisits` sie nicht.
+ */
+export const RIDE = 'fahrt';
+
+/** Alle Sportarten mit „Fahrt“ (immer zuletzt), z. B. zum Aufzeichnen */
 export function listSports(): Sport[] {
-  return db.getAllSync<Sport>('SELECT * FROM sports WHERE hidden = 0 ORDER BY sort, name');
+  return db.getAllSync<Sport>(`SELECT * FROM sports WHERE hidden = 0 OR id = '${RIDE}' ORDER BY id = '${RIDE}', sort, name`);
 }
+
+/** Sportarten, die mitzählen, also ohne „Fahrt“ */
+export const tourSports = () => listSports().filter((s) => s.id !== RIDE);
 
 /** Liefert auch ausgeblendete Sportarten, damit alte Touren ihren Namen behalten. */
 export function getSport(id: string): Sport | null {
@@ -147,7 +164,7 @@ export function getSport(id: string): Sport | null {
 
 export function addSport(name: string, icon: string): string {
   const id = `s${Date.now()}`;
-  const max = db.getFirstSync<{ m: number | null }>('SELECT MAX(sort) AS m FROM sports')?.m ?? 0;
+  const max = db.getFirstSync<{ m: number | null }>('SELECT MAX(sort) AS m FROM sports WHERE id <> ?', RIDE)?.m ?? 0;
   db.runSync('INSERT INTO sports (id, name, icon, sort) VALUES (?, ?, ?, ?)', id, name, icon, max + 1);
   return id;
 }
@@ -173,7 +190,9 @@ export function getLastSport(): string | null {
   return db.getFirstSync<{ value: string }>('SELECT value FROM state WHERE key = ?', 'lastSport')?.value ?? null;
 }
 
+/** „Fahrt“ wird nicht gemerkt, sonst wäre sie bei der nächsten Tour vorausgewählt */
 export function setLastSport(id: string) {
+  if (id === RIDE) return;
   db.runSync('INSERT OR REPLACE INTO state (key, value) VALUES (?, ?)', 'lastSport', id);
 }
 
@@ -306,7 +325,7 @@ export function setTourPace(tourId: number, stamp: string, data: string) {
 /** Tempo-Glättung je Sportart: Rad oder zu Fuß */
 export function speedKindOf(sportId: string | null | undefined): SpeedKind {
   const sp = sportId ? getSport(sportId) : null;
-  return brouterProfile(sp?.icon, sp?.name).kind;
+  return speedKind(brouterProfile(sp?.icon, sp?.name).kind);
 }
 
 /**
@@ -381,7 +400,13 @@ export function getTour(id: number): Tour | null {
   return db.getFirstSync<Tour>('SELECT * FROM tours WHERE id = ?', id);
 }
 
+/** Alle Touren ohne Fahrten (siehe RIDE), neueste zuerst */
 export function listTours(): Tour[] {
+  return db.getAllSync<Tour>('SELECT * FROM tours WHERE ended_at IS NOT NULL AND sport <> ? ORDER BY started_at DESC', RIDE);
+}
+
+/** Alle Touren und Fahrten, neueste zuerst */
+export function listAllTours(): Tour[] {
   return db.getAllSync<Tour>('SELECT * FROM tours WHERE ended_at IS NOT NULL ORDER BY started_at DESC');
 }
 
@@ -455,11 +480,24 @@ export function toursWithoutPlace(): Tour[] {
 }
 
 export function updateTourInfo(id: number, name: string, notes: string, rating: number | null, sport: string) {
+  const before = getTour(id);
   db.runSync('UPDATE tours SET name = ?, notes = ?, rating = ?, sport = ? WHERE id = ?', name, notes || null, rating, sport, id);
+  // Tempo-Glättung und Gipfel hängen von der Sportart ab
+  if (before?.ended_at && before.sport !== sport) finishTour(id, before.ended_at);
 }
 
-export function deleteTour(id: number) {
+/** Tour nachträglich als Fahrt führen. Ein automatisch vergebener Name („Wanderung am Morgen“) passt sich an. */
+export function markAsRide(id: number) {
+  const t = getTour(id);
+  if (!t) return;
+  const name = t.name === defaultName(t.sport, t.started_at) ? defaultName(RIDE, t.started_at) : t.name;
+  updateTourInfo(id, name, t.notes ?? '', t.rating, RIDE);
+}
+
+/** Tour löschen. Sie liegt danach 30 Tage im Papierkorb, außer mit `forever`. */
+export function deleteTour(id: number, forever = false) {
   db.withTransactionSync(() => {
+    if (!forever) toTrash(db, 'tours', id);
     db.runSync('DELETE FROM points WHERE tour_id = ?', id);
     db.runSync('DELETE FROM matched_points WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tour_dem WHERE tour_id = ?', id);
@@ -563,8 +601,10 @@ export function setTourCollections(tourId: number, ids: number[]) {
   });
 }
 
-export function toursInCollection(id: number): Set<number> {
-  return new Set(db.getAllSync<{ tour_id: number }>('SELECT tour_id FROM tour_collections WHERE collection_id = ?', id).map((r) => r.tour_id));
+/** Touren, die in mindestens einer dieser Sammlungen sind */
+export function toursInCollections(ids: number[]): Set<number> {
+  const marks = ids.map(() => '?').join(', ');
+  return new Set(db.getAllSync<{ tour_id: number }>(`SELECT tour_id FROM tour_collections WHERE collection_id IN (${marks})`, ...ids).map((r) => r.tour_id));
 }
 
 /* ---------- Markierungen ---------- */
@@ -596,7 +636,7 @@ export type PeakVisitRow = TourPeak & { sport: string; tour_name: string; starte
 /** Gipfel einer Tour neu ermitteln und speichern */
 function savePeaks(tourId: number, points: TrackPoint[]) {
   let found: PeakVisit[] = [];
-  try {
+  if (getTour(tourId)?.sport !== RIDE) try {
     found = findPeaks(points);
     // Beim Aufzeichnen gemeldete Gipfel bleiben, auch wenn die an die Wege angepasste Spur etwas weiter weg liegt
     if (hasMatchedPoints(tourId)) found = mergePeaks(found, findPeaks(getRawPoints(tourId)));
@@ -632,7 +672,8 @@ export function listTourPeaks(tourId: number): TourPeak[] {
 export function listPeakVisits(): PeakVisitRow[] {
   return db.getAllSync<PeakVisitRow>(
     `SELECT p.peak_id AS id, p.tour_id, p.name, p.ele, p.lat, p.lon, p.t, t.sport, t.name AS tour_name, t.started_at
-       FROM tour_peaks p JOIN tours t ON t.id = p.tour_id WHERE t.ended_at IS NOT NULL ORDER BY p.t DESC`,
+       FROM tour_peaks p JOIN tours t ON t.id = p.tour_id WHERE t.ended_at IS NOT NULL AND t.sport <> ? ORDER BY p.t DESC`,
+    RIDE,
   );
 }
 
@@ -658,8 +699,10 @@ export type Plan = {
   source: string | null;
   /** Wegarten als JSON {asphalt, schotter, pfad, unbekannt} in Metern */
   ways: string | null;
+  /** Von Hand gesetzt: gemacht am, 0 = offen, null = aus den Touren ermittelt (planLink.ts) */
+  done: number | null;
 };
-export type PlanInput = Omit<Plan, 'id' | 'created_at' | 'rating' | 'source' | 'ways'> & { source?: string | null; ways?: string | null };
+export type PlanInput = Omit<Plan, 'id' | 'created_at' | 'rating' | 'source' | 'ways' | 'done'> & { source?: string | null; ways?: string | null };
 
 export function listPlans(): Plan[] {
   // Ziele, die beim Aufzeichnen eingegeben wurden, sind nur vorübergehend und erscheinen nicht in der Liste
@@ -695,11 +738,31 @@ export function setTourWays(id: number, ways: string | null) {
   db.runSync('UPDATE tours SET ways = ? WHERE id = ?', ways, id);
 }
 
+export function setPlanDone(id: number, done: number | null) {
+  db.runSync('UPDATE plans SET done = ? WHERE id = ?', done, id);
+}
+
 export function setPlanRating(id: number, rating: number | null) {
   db.runSync('UPDATE plans SET rating = ? WHERE id = ?', rating, id);
 }
 
+/** Planung löschen. Sie liegt danach 30 Tage im Papierkorb, ein vorübergehendes Ziel ist gleich weg. */
 export function deletePlan(id: number) {
-  db.runSync('DELETE FROM plans WHERE id = ?', id);
+  db.withTransactionSync(() => {
+    if (getPlan(id)?.source !== 'ziel') toTrash(db, 'plans', id);
+    db.runSync('DELETE FROM plans WHERE id = ?', id);
+  });
   if (getSetting('guideTour') === `p:${id}`) setSetting('guideTour', '');
 }
+
+/* ---------- Papierkorb (siehe trash.ts) ---------- */
+
+export const trashItems = () => listTrash(db);
+export const clearTrash = (uid?: string) => emptyTrash(db, uid);
+/** Tour oder Planung zurückholen, liefert die neue Nummer */
+export const restoreFromTrash = (uid: string) => restoreTrash(db, uid);
+
+/* ---------- Startorte der Planungen ---------- */
+
+export const getStartPlace = (key: string) => db.getFirstSync<{ place: string }>('SELECT place FROM start_places WHERE key = ?', key)?.place ?? null;
+export const setStartPlace = (key: string, place: string) => db.runSync('INSERT OR REPLACE INTO start_places (key, place) VALUES (?, ?)', key, place);

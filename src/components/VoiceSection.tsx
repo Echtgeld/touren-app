@@ -12,7 +12,7 @@ export function VoiceSection() {
   const [words, setWords] = useState(getVoiceWords());
   return (
     <Section icon={Mic} title="Spracheingabe" hint="Tournamen per Sprache, Befehlswörter ändern.">
-      <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
+      <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
         Beim Namen einer Tour oder Planung das Mikrofon antippen und sprechen. Diese Wörter werden als Befehl ausgeführt und nicht in den Namen geschrieben. Die Erkennung läuft nur auf dem iPhone.
       </Text>
       {VOICE_COMMANDS.map((cmd) => (
@@ -39,5 +39,5 @@ export function VoiceSection() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  input: { width: 130, borderRadius: radius.m, paddingHorizontal: 12, paddingVertical: 9, fontSize: 16 },
+  input: { width: 130, borderRadius: radius.m, paddingHorizontal: 12, paddingVertical: 9, fontSize: 17 },
 });

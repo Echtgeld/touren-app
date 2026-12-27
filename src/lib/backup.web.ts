@@ -6,7 +6,7 @@ import { Alert } from 'react-native';
 import { replaceAll } from '@/web/folder';
 import { exportMain, isSqlite, openBytes, saveNow } from '@/web/shims/sqlite';
 
-import { getSetting, listPlans, listTours, mergeBackup, setSetting } from './db';
+import { getSetting, listPlans, listAllTours, mergeBackup, setSetting } from './db';
 
 /** Sicherung als Datei herunterladen. Die App am iPhone kann sie genauso einlesen. */
 export async function exportBackup() {
@@ -39,7 +39,7 @@ export async function importBackup() {
   const other = openBytes(bytes);
   try {
     if (!other.exec("SELECT 1 FROM sqlite_master WHERE name = 'tours'").length) throw new Error('keine Touren enthalten');
-    const empty = !listTours().length && !listPlans().length;
+    const empty = !listAllTours().length && !listPlans().length;
     const mode = empty ? 'alles' : await ask();
     if (!mode) return null;
     if (mode === 'neu') return mergeBackup(other.filename);

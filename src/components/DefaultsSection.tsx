@@ -1,15 +1,13 @@
-import { ChevronRight, History, SlidersHorizontal } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { History, SlidersHorizontal } from 'lucide-react-native';
+import { Text, View } from 'react-native';
 
-import { OptionSheet, type Option } from '@/components/OptionSheet';
+import { DefaultRow } from '@/components/DefaultRow';
+import type { Option } from '@/components/OptionSheet';
 import { ALL_SPORTS, sportOptions } from '@/components/SportSymbol';
 import { Section } from '@/components/Section';
 import type { Sport } from '@/lib/db';
 import {
   type DefaultKey,
-  getDefault,
-  setDefault,
   STATS_METRICS,
   STATS_MODES,
   STATS_PERIODS,
@@ -22,8 +20,6 @@ import { useColors } from '@/theme/colors';
 /** Einstellungen → Voreinstellungen: womit Statistik, Touren, Aufzeichnen und Planen starten */
 export function DefaultsSection({ sports }: { sports: Sport[] }) {
   const c = useColors();
-  const [, setTick] = useState(0);
-  const [open, setOpen] = useState<DefaultKey | null>(null);
 
   const allSports: Option[] = [{ id: 'zuletzt', label: 'Zuletzt gewählte', icon: <History size={22} color={c.text} /> }, ALL_SPORTS, ...sportOptions(sports)];
   const lastOrSport: Option[] = [{ id: 'zuletzt', label: 'Zuletzt benutzte', icon: <History size={22} color={c.text} /> }, ...sportOptions(sports)];
@@ -54,44 +50,18 @@ export function DefaultsSection({ sports }: { sports: Sport[] }) {
       ],
     },
   ];
-  const label = (key: DefaultKey, options: Option[]) => options.find((o) => o.id === getDefault(key))?.label ?? options[0]?.label ?? '';
-  const current = groups.flatMap((g) => g.rows).find((r) => r.key === open);
 
   return (
     <Section icon={SlidersHorizontal} title="Voreinstellungen" hint={IS_WEB ? 'Womit Statistik, Touren und Planen starten.' : 'Womit Statistik, Touren, Aufzeichnen und Planen starten.'}>
-      <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
+      <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
         Auf der Seite selbst kannst du jederzeit umstellen. Das gilt dann bis zur nächsten Änderung hier. Den Kartentyp stellst du unter „Karten“ ein.
       </Text>
       {groups.map((g) => (
         <View key={g.title} style={{ gap: 2 }}>
           <Text style={{ fontSize: 13, fontWeight: '700', color: c.muted, marginTop: 10, textTransform: 'uppercase' }}>{g.title}</Text>
-          {g.rows.map((r) => (
-            <Pressable key={r.key} onPress={() => setOpen(r.key)} style={[styles.row, { borderBottomColor: c.line }]}>
-              <Text style={{ flex: 1, fontSize: 16, color: c.text }}>{r.label}</Text>
-              <Text style={{ fontSize: 15, color: c.muted, maxWidth: 190 }} numberOfLines={1}>
-                {label(r.key, r.options)}
-              </Text>
-              <ChevronRight size={18} color={c.muted} />
-            </Pressable>
-          ))}
+          {g.rows.map((r) => <DefaultRow key={r.key} name={r.key} label={r.label} options={r.options} />)}
         </View>
       ))}
-      <OptionSheet
-        visible={!!current}
-        title={current?.label ?? ''}
-        value={current ? getDefault(current.key) : ''}
-        options={current?.options ?? []}
-        onSelect={(id) => {
-          if (!current) return;
-          setDefault(current.key, id);
-          setTick((t) => t + 1);
-        }}
-        onClose={() => setOpen(null)}
-      />
     </Section>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth },
-});

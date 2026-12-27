@@ -6,3 +6,6 @@ export const PAGE = { width: '100%', maxWidth: 900, alignSelf: 'center' } as con
 /** Breite des Scrollbalkens, wie in public/index.html */
 export const SCROLLBAR = 8;
 export const NO_LOCATION = 'Erlaube der Seite im Browser den Zugriff auf den Standort. Ohne Standort tippst du den Start auf der Karte an.';
+
+/** Zusatz für jeden `Switch`: Im Browser wäre der Knopf eingeschaltet sonst türkis */
+export const SWITCH: object = { activeThumbColor: '#fff' };
