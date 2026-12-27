@@ -120,7 +120,7 @@ export default function FilmScreen() {
     return (
       <View style={[styles.center, { backgroundColor: c.bg }]}>
         <Stack.Screen options={{ headerShown: true, title: 'Als Film teilen' }} />
-        <Text style={{ color: c.text, textAlign: 'center' }}>{tour ? 'Diese Tour ist zu kurz für einen Film.' : 'Tour nicht gefunden.'}</Text>
+        <Text style={{ fontSize: 15, color: c.text, textAlign: 'center' }}>{tour ? 'Diese Tour ist zu kurz für einen Film.' : 'Tour nicht gefunden.'}</Text>
       </View>
     );
   }
@@ -189,7 +189,7 @@ export default function FilmScreen() {
             <View style={[styles.bar, { backgroundColor: c.surface2 }]}>
               <View style={{ width: `${phase.part * 100}%`, height: '100%', borderRadius: 4, backgroundColor: c.accent }} />
             </View>
-            <Text style={{ fontSize: 14, lineHeight: 20, color: c.muted }}>
+            <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted }}>
               {IS_WEB ? 'Lass dieses Fenster so lange offen und im Vordergrund.' : 'Lass Summit so lange offen, der Bildschirm bleibt an.'}
             </Text>
             <View style={{ flex: 1 }} />
@@ -198,7 +198,7 @@ export default function FilmScreen() {
         ) : phase.is === 'fertig' ? (
           <View style={styles.body}>
             <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>Dein Film ist fertig</Text>
-            <Text style={{ fontSize: 14, lineHeight: 20, color: c.muted }}>
+            <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted }}>
               {total} Sekunden · {Math.max(1, Math.round(phase.bytes / 1e6))} MB · ohne Ton
             </Text>
             <View style={{ flex: 1 }} />
@@ -234,7 +234,7 @@ export default function FilmScreen() {
           </SheetFooter>
         }
       >
-        <Text style={{ fontSize: 14, lineHeight: 20, color: c.muted, marginBottom: 12 }}>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted, marginBottom: 12 }}>
           {photoStatus === 'denied'
             ? 'Kein Zugriff auf Fotos. Du kannst ihn in den iPhone-Einstellungen unter Summit → Fotos erlauben.'
             : IS_WEB

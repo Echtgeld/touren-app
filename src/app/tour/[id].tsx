@@ -1,8 +1,8 @@
 import { type CameraRef, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Check, ChevronRight, Ellipsis, Expand, Film, Image as ImageIcon, Images, Mic, Mountain, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, TrendingUp, Scissors, Share2, Signpost, Star, Trash, X } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronRight, Ellipsis, Expand, Film, Image as ImageIcon, Images, Mic, Mountain, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, TrendingUp, Scissors, Share2, Signpost, Star, Trash } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
@@ -15,14 +15,16 @@ import { GradeLegend } from '@/components/GradeLegend';
 import { NameDialog } from '@/components/NameDialog';
 import { WayBar } from '@/components/WayBar';
 import { fetchTourWays } from '@/lib/tourWays';
-import { fastest, routeOf } from '@/lib/sameRoute';
+import { fastest, routeOf, sameShare } from '@/lib/sameRoute';
 import type { WayMix } from '@/lib/routing';
 import { ShareCard, shareTourImage } from '@/components/ShareCard';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
+import { PeakLayer, PeakPin } from '@/components/PeakLayer';
+import { PhotoViewer } from '@/components/PhotoViewer';
 import { SportPicker } from '@/components/SportPicker';
 import { Button, Card, KEYBOARD_DONE_ID, KeyboardDoneBar, RoundButton, ValueGrid } from '@/components/ui';
-import { addCollection, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, hasMatchedPoints, listCollections, listTours, listMarkers, listSports, listTourPeaks, setMatchedPoints, setSetting, setTourCollections, speedKindOf, updateTourInfo } from '@/lib/db';
+import { addCollection, RIDE, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, hasMatchedPoints, listCollections, listTours, listMarkers, listSports, listTourPeaks, setMatchedPoints, setSetting, setTourCollections, speedKindOf, updateTourInfo } from '@/lib/db';
 import { autoDem } from '@/lib/dem';
 import { matchTour } from '@/lib/mapMatch';
 import { markerEmoji, markerLabel } from '@/lib/markers';
@@ -38,6 +40,7 @@ import { fitBox } from '@/lib/mapFit';
 import { FLOAT_GAP, MAP_BUTTON, mapTop, radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
+import { useNearPeaks } from '@/lib/useNearPeaks';
 
 export default function TourDetail() {
   const pc = usePcLayout();
@@ -76,7 +79,11 @@ export default function TourDetail() {
     return listCollections().filter((x) => mine.has(x.id));
   }, [tourId, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const { photos, status: photoStatus, load: loadPhotos } = useTourPhotos(tour?.started_at ?? null, tour?.ended_at ?? null);
-  const [photo, setPhoto] = useState<string | null>(null);
+  // großes Foto: Stelle in `photos`
+  const [photo, setPhoto] = useState<number | null>(null);
+  // Beim Ziehen im Diagramm steht die Seite still
+  const [holding, setHolding] = useState(false);
+  const near = useNearPeaks(points);
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const [showMe, setShowMe] = useState(false);
@@ -105,12 +112,13 @@ export default function TourDetail() {
   if (!tour) {
     return (
       <View style={[styles.center, { backgroundColor: c.bg }]}>
-        <Text style={{ color: c.text }}>Tour nicht gefunden.</Text>
+        <Text style={{ fontSize: 15, color: c.text }}>Tour nicht gefunden.</Text>
       </View>
     );
   }
 
   const sport = getSport(tour.sport);
+  const ride = tour.sport === RIDE;
 
   function onDelete() {
     Alert.alert('Tour löschen?', 'Das kann nicht rückgängig gemacht werden.', [
@@ -195,6 +203,7 @@ export default function TourDetail() {
         cameraRef={cameraRef}
         controlsTop={top + MAP_BUTTON + 8}
         controls={[
+          <MapRoundButton key="gipfel" icon={Mountain} label={near.label} active={near.on} onPress={near.toggle} />,
           box && <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={() => cameraRef.current?.fitBounds(box, { padding: mapPadding, duration: 500 })} />,
           <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
           <MapTypeButton key="typ" scope="tour" />,
@@ -202,16 +211,10 @@ export default function TourDetail() {
       >
         {box && <MapCamera ref={cameraRef} initialViewState={{ bounds: box, padding: mapPadding }} />}
         <RouteLayer shape={shape} />
-        {peaks.map((p) => (
-          <MapMarker key={`g${p.id}`} id={`g${p.id}`} lngLat={[p.lon, p.lat]} onPress={() => Alert.alert(p.name, [p.ele != null ? meters(p.ele) : null, time(p.t)].filter(Boolean).join(' · '))}>
-            <View style={styles.peakPin}>
-              <Mountain size={16} color="#fff" />
-            </View>
-          </MapMarker>
-        ))}
+        <PeakLayer more={near.peaks} reached={peaks} onPress={(p) => Alert.alert(p.name, [p.ele != null ? meters(p.ele) : null, time(p.t)].filter(Boolean).join(' · '))} />
         <MarkerLayer markers={markers} onPress={(m) => Alert.alert(`${markerEmoji(m.kind)} ${markerLabel(m.kind)}`, time(m.t))} />
         {photos.filter((p) => p.lat != null).map((p) => (
-          <MapMarker key={p.id} id={`p${p.id}`} lngLat={[p.lon!, p.lat!]} onPress={() => setPhoto(p.uri)}>
+          <MapMarker key={p.id} id={`p${p.id}`} lngLat={[p.lon!, p.lat!]} onPress={() => setPhoto(photos.indexOf(p))}>
             <Image source={{ uri: p.uri }} style={styles.photoPin} />
           </MapMarker>
         ))}
@@ -243,6 +246,7 @@ export default function TourDetail() {
       )}
       <ScrollView style={[{ backgroundColor: c.bg }, pc ? { width: 480, flexGrow: 0 } : { flex: 1 }]}
         contentContainerStyle={{ paddingBottom: 40 }}
+        scrollEnabled={!holding}
         scrollEventThrottle={32}
         onScroll={(e) => {
           // Unter der Karte bekommen die schwebenden Knöpfe eine Leiste mit dem Namen als Hintergrund
@@ -307,12 +311,10 @@ export default function TourDetail() {
               </View>
               {peaks.map((p) => (
                 <View key={p.id} style={[styles.markerRow, { borderBottomColor: c.line }]}>
-                  <View style={[styles.peakPin, { width: 28, height: 28 }]}>
-                    <Mountain size={15} color="#fff" />
-                  </View>
-                  <Text style={{ flex: 1, fontSize: 16, color: c.text }} numberOfLines={1}>{p.name}</Text>
-                  {p.ele != null && <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{meters(p.ele)}</Text>}
-                  <Text style={{ color: c.muted }}>{time(p.t)}</Text>
+                  <PeakPin />
+                  <Text style={{ flex: 1, fontSize: 17, color: c.text }} numberOfLines={1}>{p.name}</Text>
+                  {p.ele != null && <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>{meters(p.ele)}</Text>}
+                  <Text style={{ fontSize: 13, color: c.muted }}>{time(p.t)}</Text>
                 </View>
               ))}
             </Card>
@@ -328,6 +330,7 @@ export default function TourDetail() {
               cursor={cur?.art === 'hoehe' ? cur.i : null}
               onCursor={(i) => setCur({ art: 'hoehe', i })}
               onRelease={releaseCur}
+              onHold={setHolding}
               label={(i) => `${meters(profile[i].ele)} · ${km(profile[i].d)}`}
             />
             <GradeLegend />
@@ -353,6 +356,7 @@ export default function TourDetail() {
               cursor={cur?.art === 'tempo' ? cur.i : null}
               onCursor={(i) => setCur({ art: 'tempo', i })}
               onRelease={releaseCur}
+              onHold={setHolding}
               label={(i) => `${kmh(profile[i].speed)} · ${km(profile[i].d)}`}
             />
             <SpeedLegend />
@@ -367,7 +371,7 @@ export default function TourDetail() {
             />
           </Card>
 
-          <Card style={{ gap: 10 }}>
+          {!ride && <Card style={{ gap: 10 }}>
             <View style={styles.cardHead}>
               <RouteIcon size={20} color={c.accent} />
               <Text style={[styles.cardTitle, { color: c.text }]}>Wegarten</Text>
@@ -376,7 +380,7 @@ export default function TourDetail() {
               <WayBar ways={tourWays} />
             ) : (
               <>
-                <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
+                <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
                   Asphalt, Schotter oder Pfad: Dafür schickt die App vereinfachte Punkte dieser Strecke (etwa alle 300 m) an den Routendienst BRouter. Bei nachgefahrenen Planungen geht das automatisch ohne Internet.
                 </Text>
                 <Button
@@ -398,14 +402,14 @@ export default function TourDetail() {
                 />
               </>
             )}
-          </Card>
+          </Card>}
 
           {sameRuns.length > 1 && (
             <Card style={{ gap: 4 }}>
               <Pressable onPress={() => router.push(`/strecke/${tour.id}`)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4, opacity: pressed ? 0.6 : 1 })}>
                 <Repeat size={20} color={c.accent} />
                 <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }}>Diese Strecke</Text>
-                <Text style={{ color: c.muted }}>Vergleichen</Text>
+                <Text style={{ fontSize: 13, color: c.muted }}>Vergleichen</Text>
                 <ChevronRight size={22} color={c.muted} />
               </Pressable>
               {sameRuns.map((r) => {
@@ -419,7 +423,7 @@ export default function TourDetail() {
                     style={[styles.runRow, { borderTopColor: c.line, backgroundColor: self ? c.surface2 : 'transparent' }]}
                   >
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: c.text, fontWeight: self ? '700' : '500' }}>
+                      <Text style={{ fontSize: 15, color: c.text, fontWeight: self ? '700' : '500' }}>
                         {dateLong(r.tour.started_at)} · {time(r.tour.started_at)}
                       </Text>
                       <View style={{ flexDirection: 'row', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
@@ -429,7 +433,7 @@ export default function TourDetail() {
                       </View>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ color: c.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{durationExact(r.tour.moving_time)}</Text>
+                      <Text style={{ fontSize: 15, color: c.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{durationExact(r.tour.moving_time)}</Text>
                       <Text style={{ color: c.muted, fontSize: 13 }}>{kmh(r.tour.avg_speed)}</Text>
                     </View>
                     {!self && <ChevronRight size={18} color={c.muted} />}
@@ -437,7 +441,7 @@ export default function TourDetail() {
                 );
               })}
               <Text style={{ color: c.muted, fontSize: 13, lineHeight: 18, marginTop: 4 }}>
-                Gleiche Sportart, Start und Ziel je unter 300 m entfernt, Distanz ± 10 % und mindestens 90 % der Strecke höchstens 50 m daneben. Zeit = Bewegungszeit. Die schnellste gilt nur für die gleiche Richtung.
+                Gleiche Sportart, Start und Ziel je unter 300 m entfernt, Distanz ± 10 % und mindestens {sameShare()} % der Strecke höchstens 50 m daneben. Zeit = Bewegungszeit. Die schnellste gilt nur für die gleiche Richtung.
               </Text>
             </Card>
           )}
@@ -447,23 +451,23 @@ export default function TourDetail() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Images size={20} color={c.accent} />
               <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }}>Fotos von unterwegs</Text>
-              {photos.length > 0 && <Text style={{ color: c.muted }}>{photos.length}</Text>}
+              {photos.length > 0 && <Text style={{ fontSize: 13, color: c.muted }}>{photos.length}</Text>}
             </View>
             {photos.length > 0 ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {photos.map((p) => (
-                  <Pressable key={p.id} onPress={() => setPhoto(p.uri)}>
+                  <Pressable key={p.id} onPress={() => setPhoto(photos.indexOf(p))}>
                     <Image source={{ uri: p.uri }} style={styles.thumb} />
                   </Pressable>
                 ))}
               </ScrollView>
             ) : photoStatus === 'done' ? (
-              <Text style={{ color: c.muted, fontSize: 14 }}>In dieser Zeit hast du keine Fotos gemacht.</Text>
+              <Text style={{ color: c.muted, fontSize: 13 }}>In dieser Zeit hast du keine Fotos gemacht.</Text>
             ) : photoStatus === 'denied' ? (
-              <Text style={{ color: c.muted, fontSize: 14 }}>Kein Zugriff auf Fotos. Du kannst ihn in den iPhone-Einstellungen unter Summit → Fotos erlauben.</Text>
+              <Text style={{ color: c.muted, fontSize: 13 }}>Kein Zugriff auf Fotos. Du kannst ihn in den iPhone-Einstellungen unter Summit → Fotos erlauben.</Text>
             ) : (
               <>
-                <Text style={{ color: c.muted, fontSize: 14 }}>
+                <Text style={{ color: c.muted, fontSize: 13 }}>
                   Zeigt die Fotos aus deiner Fotos-App, die du während der Tour gemacht hast. Sie bleiben in der Fotos-App.
                 </Text>
                 <Button variant="secondary" icon={Images} title={photoStatus === 'loading' ? 'Suche …' : 'Fotos suchen'} onPress={() => loadPhotos(true)} />
@@ -481,8 +485,8 @@ export default function TourDetail() {
               {markers.map((m) => (
                 <View key={m.id} style={[styles.markerRow, { borderBottomColor: c.line }]}>
                   <Text style={{ fontSize: 20 }}>{markerEmoji(m.kind)}</Text>
-                  <Text style={{ flex: 1, fontSize: 16, color: c.text }}>{markerLabel(m.kind)}</Text>
-                  <Text style={{ color: c.muted }}>{time(m.t)}</Text>
+                  <Text style={{ flex: 1, fontSize: 17, color: c.text }}>{markerLabel(m.kind)}</Text>
+                  <Text style={{ fontSize: 13, color: c.muted }}>{time(m.t)}</Text>
                   <Pressable
                     hitSlop={8}
                     onPress={() => {
@@ -543,7 +547,7 @@ export default function TourDetail() {
                 onPress={() => setEdit((e) => (e ? { ...e, cols: on ? e.cols.filter((v) => v !== x.id) : [...e.cols, x.id] } : e))}
                 style={[styles.colChip, { backgroundColor: on ? c.accent : c.surface2 }]}
               >
-                <Text style={{ fontWeight: '600', color: on ? c.onAccent : c.text }}>{x.name}</Text>
+                <Text style={{ fontSize: 15, fontWeight: '600', color: on ? c.onAccent : c.text }}>{x.name}</Text>
               </Pressable>
             );
           })}
@@ -584,14 +588,7 @@ export default function TourDetail() {
         />
         <Button style={{ marginTop: 16 }} icon={Check} title="Speichern" onPress={save} />
       </BottomSheet>
-      <Modal visible={photo != null} transparent animationType="fade" onRequestClose={() => setPhoto(null)}>
-        <Pressable style={styles.photoBg} onPress={() => setPhoto(null)}>
-          {photo && <Image source={{ uri: photo }} style={{ width: '100%', height: '80%' }} resizeMode="contain" />}
-          <Pressable hitSlop={12} onPress={() => setPhoto(null)} accessibilityRole="button" accessibilityLabel="Schließen" style={{ position: 'absolute', top: insets.top + 12, right: 20 }}>
-            <X size={24} color="#fff" />
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <PhotoViewer photos={photos} index={photo} onClose={() => setPhoto(null)} />
 
       <View style={{ position: 'absolute', left: -2000, top: 0 }} pointerEvents="none">
         <ShareCard ref={shareRef} tour={tour} sportName={sport?.name ?? 'Tour'} mapImage={snap} peaks={peaks} profile={profile} grades={grades} />
@@ -602,8 +599,8 @@ export default function TourDetail() {
         value=""
         options={[
           { id: 'edit', label: 'Bearbeiten', icon: <Pencil size={22} color={c.text} /> },
-          ...(IS_WEB ? [] : [{ id: 'follow', label: 'Nachfahren', icon: <Navigation size={22} color={c.text} /> }]),
-          { id: 'plan', label: 'Als Planung speichern', icon: <Signpost size={22} color={c.text} /> },
+          ...(IS_WEB || ride ? [] : [{ id: 'follow', label: 'Nachfahren', icon: <Navigation size={22} color={c.text} /> }]),
+          ...(ride ? [] : [{ id: 'plan', label: 'Als Planung speichern', icon: <Signpost size={22} color={c.text} /> }]),
           { id: 'gpx', label: IS_WEB ? 'GPX speichern' : 'GPX teilen', icon: <Share2 size={22} color={c.text} /> },
           { id: 'image', label: 'Übersicht als Bild teilen', icon: <ImageIcon size={22} color={c.text} /> },
           { id: 'film', label: 'Als Film teilen', icon: <Film size={22} color={c.text} /> },
@@ -644,18 +641,16 @@ const styles = StyleSheet.create({
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   cardTitle: { flex: 1, fontSize: 17, fontWeight: '700' },
   runRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 8, borderTopWidth: StyleSheet.hairlineWidth, borderRadius: 8 },
-  badge: { fontSize: 11, fontWeight: '700', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
-  peakPin: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#8A5A2B', borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  badge: { fontSize: 12, fontWeight: '700', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 76, alignItems: 'center', justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   photoPin: { width: 40, height: 40, borderRadius: 8, borderWidth: 2, borderColor: '#fff' },
   thumb: { width: 96, height: 96, borderRadius: 10 },
-  photoBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' },
   colChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill },
   markerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   body: { padding: 16, gap: 16 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  meta: { fontSize: 14, flexShrink: 1 },
+  meta: { fontSize: 13, flexShrink: 1 },
   label: { fontSize: 15, fontWeight: '600', marginTop: 14, marginBottom: 6 },
   input: { borderRadius: radius.m, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
 });

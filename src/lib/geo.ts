@@ -387,3 +387,9 @@ export function climbOf(pts: { ele: number | null }[]) {
   }
   return { up: Math.round(up), down: Math.round(down) };
 }
+
+/** Auf- und Abstieg im gezoomten Bereich, z. B. „ · ↗ 120 m ↘ 40 m“ */
+export function climbText(pts: { ele: number | null }[]) {
+  const { up, down } = climbOf(pts);
+  return up || down ? ` · ↗ ${up} m ↘ ${down} m` : '';
+}

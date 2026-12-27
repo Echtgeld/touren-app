@@ -11,9 +11,9 @@ import { Stars } from '@/components/Stars';
 import { RouteThumb } from '@/components/RouteThumb';
 import { SortButton } from '@/components/SortButton';
 import { Button } from '@/components/ui';
-import { getLastSport, getSetting, listPlans, listSports, type Plan, type Sport, setSetting } from '@/lib/db';
+import { getLastSport, getSetting, listPlans, type Plan, type Sport, setSetting, tourSports } from '@/lib/db';
 import { duration, km, meters } from '@/lib/format';
-import { type OwnPace, ownPace, planTime, type PlanTime } from '@/lib/planTime';
+import { type OwnPace, ownPace, planAverage, planTime, type PlanTime } from '@/lib/planTime';
 import { IS_WEB, PAGE } from '@/lib/platform';
 import { parseSort, sorter, type Sorting, sortText, TOUR_SORTS } from '@/lib/sort';
 import { SportSymbol } from '@/components/SportSymbol';
@@ -37,7 +37,7 @@ export default function PlansScreen() {
     const out = new Map<number, PlanTime>();
     for (const p of plans) {
       if (!paces.has(p.sport)) paces.set(p.sport, ownPace(p.sport));
-      out.set(p.id, planTime(JSON.parse(p.line), p.sport, p.duration, paces.get(p.sport)));
+      out.set(p.id, planTime(JSON.parse(p.line), p.sport, planAverage(p), paces.get(p.sport)));
     }
     return out;
   }, [plans]);
@@ -57,7 +57,7 @@ export default function PlansScreen() {
   useFocusEffect(
     useCallback(() => {
       setPlans(listPlans());
-      setSports(listSports());
+      setSports(tourSports());
     }, []),
   );
 
@@ -98,7 +98,7 @@ export default function PlansScreen() {
           <Pressable onPress={() => router.push(`/plan/${item.id}?from=planen`)} style={styles.row}>
             <RouteThumb line={line} id={-item.id} />
             <View style={{ flex: 1, gap: 3 }}>
-              <Text style={{ fontSize: 18, fontWeight: '700', color: c.text }} numberOfLines={1}>{item.name}</Text>
+              <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1}>{item.name}</Text>
               {both && (
                 <Text style={{ fontSize: 15, color: c.text }} numberOfLines={1}>
                   Du {duration(time.own!)} · Durchschnitt {duration(time.average)}

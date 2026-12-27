@@ -13,7 +13,7 @@ import { getSport, listTours, type Tour } from '@/lib/db';
 import { dateLong, durationExact, km, kmh, speedDiff, time, timeDiff } from '@/lib/format';
 import { usePcLayout } from '@/lib/platform';
 import { deviations, loadTrack, sameWay } from '@/lib/routeCompare';
-import { fastest, routeName, routeOf } from '@/lib/sameRoute';
+import { fastest, routeName, routeOf, sameShare } from '@/lib/sameRoute';
 import { FLOAT_GAP, radius, shadow, trendColor, useColors } from '@/theme/colors';
 
 const METRICS = ['Zeit', 'Ø-Tempo'] as const;
@@ -104,7 +104,7 @@ export default function RouteScreen() {
       <>
         <Stack.Screen options={{ headerShown: true, title: 'Strecke' }} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}>
-          <Text style={{ color: c.text }}>Strecke nicht gefunden.</Text>
+          <Text style={{ fontSize: 15, color: c.text }}>Strecke nicht gefunden.</Text>
         </View>
       </>
     );
@@ -138,7 +138,7 @@ export default function RouteScreen() {
               <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }}>{routeName(group)}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <SportSymbol icon={sport?.icon} size={18} />
-                <Text style={{ flex: 1, fontSize: 14, color: c.muted }}>
+                <Text style={{ flex: 1, fontSize: 13, color: c.muted }}>
                   {sport?.name ?? 'Tour'} · {runs.length}× · {km(base.distance)}{places.length === 1 ? ` · ${places[0]}` : ''}
                 </Text>
               </View>
@@ -238,7 +238,7 @@ export default function RouteScreen() {
               <Pressable onPress={() => router.push(`/strecke/${opposite[0].id}`)}>
                 <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <ArrowLeftRight size={20} color={c.accent} />
-                  <Text style={{ flex: 1, fontSize: 16, fontWeight: '600', color: c.text }}>In Gegenrichtung</Text>
+                  <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.text }}>In Gegenrichtung</Text>
                   <Text style={{ fontSize: 15, color: c.muted }}>{opposite.length}×</Text>
                   <ChevronRight size={20} color={c.muted} />
                 </Card>
@@ -246,7 +246,7 @@ export default function RouteScreen() {
             )}
 
             <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted }}>
-              Gleiche Strecke heißt: gleiche Sportart und Richtung, Start und Ziel je unter 300 m entfernt, Distanz ± 10 % und mindestens 90 % des Wegs höchstens 50 m daneben. Zeit = Bewegungszeit.
+              Gleiche Strecke heißt: gleiche Sportart und Richtung, Start und Ziel je unter 300 m entfernt, Distanz ± 10 % und mindestens {sameShare()} % des Wegs höchstens 50 m daneben. Zeit = Bewegungszeit.
             </Text>
           </ScrollView>
           {picked.length > 0 && (

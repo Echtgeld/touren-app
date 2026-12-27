@@ -24,7 +24,7 @@ export function FolderSection() {
     verbunden: `Deine Touren liegen im Ordner „${folder.name}“.`,
     fehler: `Speichern in „${folder.name}“ klappt nicht.`,
   }[folder.status];
-  const text = { fontSize: 14, color: c.muted, lineHeight: 20 };
+  const text = { fontSize: 13, color: c.muted, lineHeight: 18 };
   return (
     <Section icon={FolderOpen} title="Ordner am PC" hint={hint}>
       {!FOLDER_SUPPORTED ? (

@@ -2,7 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-import { getPlan, getPoints, getSport, getTour, insertFullTour, listPlans, listSports, savePlan } from './db';
+import { getPlan, getPoints, getSport, getTour, insertFullTour, listPlans, tourSports, savePlan } from './db';
 import type { TrackPoint } from './geo';
 import { brouterProfile, routeFromLine, type RoutePoint, thinLine, waypointsFromLine } from './routing';
 import { parseGpx, parseGpxRoute, toGpx } from './gpx';
@@ -13,13 +13,13 @@ function guessSport(name: string | null, type: string | null, fallback: string):
   const rules: [RegExp, string][] = [
     [/mountainbike|mtb|mountain_bik/, 'mtb'],
     [/rad|bike|cycl|gravel|fahrrad|touringbicycle|racebike/, 'rad'],
-    [/lauf|run|jog/, 'laufen'],
+    [/lauf|\brun|running|jog/, 'laufen'], // nicht nur „run“, das steckt auch in „Wanderung“,
     [/wander|hik|walk|spazier|berg/, 'wandern'],
   ];
-  const known = new Set(listSports().map((x) => x.id));
+  const known = new Set(tourSports().map((x) => x.id));
   for (const [re, id] of rules) if (re.test(s) && known.has(id)) return id;
   // Eigene Sportarten über ihren Namen erkennen
-  const own = listSports().find((x) => s.includes(x.name.toLowerCase()));
+  const own = tourSports().find((x) => s.includes(x.name.toLowerCase()));
   return own?.id ?? fallback;
 }
 

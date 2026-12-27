@@ -57,7 +57,7 @@ export function ShareCard({
         <View style={{ gap: 3 }}>
           {/* Langer Name wird umgebrochen, nicht abgeschnitten */}
           <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }}>{tour.name}</Text>
-          <Text style={{ fontSize: 14, color: c.muted }}>
+          <Text style={{ fontSize: 13, color: c.muted }}>
             {sportName} · {dateLong(tour.started_at)}
             {tour.place ? ` · ${tour.place}` : ''}
           </Text>

@@ -58,13 +58,13 @@ export function PlanTimeSection({ sports }: { sports: Sport[] }) {
         }}
       />
       {TEXTS[mode].map((text) => (
-        <Text key={text} style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>{text}</Text>
+        <Text key={text} style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>{text}</Text>
       ))}
       {rows.map(({ sport, tours, distance, ready, own, average }) => (
         <View key={sport.id} style={{ gap: 8, marginTop: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <SportSymbol icon={sport.icon} size={20} />
-            <Text style={{ flex: 1, fontSize: 16, fontWeight: '600', color: c.text }} numberOfLines={1}>{sport.name}</Text>
+            <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1}>{sport.name}</Text>
             {mode !== 'durchschnitt' && tours > 0 && (
               <Text style={{ fontSize: 13, color: c.muted }}>{tours} {tours === 1 ? 'Tour' : 'Touren'} · {km(distance)}</Text>
             )}
@@ -74,7 +74,7 @@ export function PlanTimeSection({ sports }: { sports: Sport[] }) {
           ) : mode === 'durchschnitt' || ready ? (
             <SpeedValues v={mode === 'durchschnitt' ? average : own} />
           ) : (
-            <Text style={{ fontSize: 14, color: c.muted }}>Noch zu wenig aufgezeichnet, es gilt der Durchschnitt.</Text>
+            <Text style={{ fontSize: 13, color: c.muted }}>Noch zu wenig aufgezeichnet, es gilt der Durchschnitt.</Text>
           )}
         </View>
       ))}
@@ -85,7 +85,6 @@ export function PlanTimeSection({ sports }: { sports: Sport[] }) {
 function SpeedValues({ v }: { v: Speeds }) {
   return (
     <ValueGrid
-      small
       items={[
         { label: 'Ebene', value: kmh(v.flat) },
         { label: 'Bergauf', value: kmh(v.up) },
@@ -102,7 +101,7 @@ function Compare({ own, average }: { own: Speeds; average: Speeds }) {
     <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
       <Text style={{ flex: 1.1, fontSize: 12, color: c.muted }} numberOfLines={1}>{label}</Text>
       {cells.map((x, i) => (
-        <Text key={i} style={{ flex: 1, fontSize: head ? 12 : 15, fontWeight: head ? '400' : '700', color: head ? c.muted : c.text, textAlign: 'center' }} numberOfLines={1}>{x}</Text>
+        <Text key={i} style={{ flex: 1, fontSize: head ? 13 : 15, fontWeight: head ? '400' : '700', color: head ? c.muted : c.text, textAlign: 'center' }} numberOfLines={1}>{x}</Text>
       ))}
     </View>
   );

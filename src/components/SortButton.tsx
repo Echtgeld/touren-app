@@ -18,7 +18,7 @@ export function SortButton({ fields, value, onChange, fit }: {
   return (
     <View style={[styles.box, { backgroundColor: c.surface2 }, fit ? styles.fit : styles.grow]}>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`Sortieren nach: ${label}`} style={({ pressed }) => [styles.field, pressed && styles.pressed]}>
-        <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: '600', color: c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
+        <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
           {label}
         </Text>
         <ChevronDown size={14} color={c.muted} />
@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
   box: { flexDirection: 'row', alignItems: 'stretch', borderRadius: radius.pill },
   // etwas breiter als ein einfacher Chip, weil der Pfeil dazukommt
   grow: { flex: 1.5 },
-  fit: { alignSelf: 'flex-start', width: 132 },
+  fit: { alignSelf: 'flex-start', width: 142 },
   field: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 9, paddingLeft: 8, paddingRight: 3 },
   line: { width: StyleSheet.hairlineWidth, marginVertical: 8, opacity: 0.6 },
   arrow: { width: 31, alignItems: 'center', justifyContent: 'center', paddingRight: 3 },

@@ -155,7 +155,7 @@ export default function TrimScreen() {
         {/* Blau wie die Linie, die übrig bleibt: Grün geht auf Satellitenbildern unter */}
         <Pressable onPress={onSave} disabled={!changed} style={[styles.confirm, changed ? [{ backgroundColor: c.track, borderColor: '#FFFFFF' }, mapShadow] : { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }]}>
           <Scissors size={18} color={changed ? '#FFFFFF' : c.text} />
-          <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: '700', color: changed ? '#FFFFFF' : c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
+          <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: '700', color: changed ? '#FFFFFF' : c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
             Zuschneiden bestätigen
           </Text>
         </Pressable>
@@ -213,7 +213,7 @@ export default function TrimScreen() {
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
         <Icon size={16} color={c.text} />
-        <Text style={{ fontSize: 16, fontWeight: '700', color: c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+        <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
           {value}
         </Text>
       </View>

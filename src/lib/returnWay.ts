@@ -1,5 +1,5 @@
 import { haversine } from './geo';
-import { brouterRoute, type LngLat, type RoutePoint, type RouteResult } from './routing';
+import { brouterRoute, type LngLat, type MoveKind, type RoutePoint, type RouteResult } from './routing';
 
 /** Rückweg einer Rundtour: Führt er über den Hinweg, und gibt es einen anderen ohne großen Umweg? */
 
@@ -62,7 +62,7 @@ export function sharedPart(back: RoutePoint[], out: RoutePoint[]): number {
  * über den die normale Suche diesen Weg findet. null = keiner ohne großen Umweg.
  */
 export async function otherWayBack(
-  from: LngLat, start: LngLat, out: RoutePoint[], direct: number, profile: string, kind: 'fuss' | 'rad', signal: AbortSignal,
+  from: LngLat, start: LngLat, out: RoutePoint[], direct: number, profile: string, kind: MoveKind, signal: AbortSignal,
 ): Promise<{ via: LngLat; extra: number } | null> {
   const good = (r: RouteResult) => r.distance <= direct * MAX_DETOUR && sharedPart(r.line, out) <= MAX_SHARED;
   const found = await Promise.all([1, 2].map((n) => brouterRoute([from, start], profile, kind, signal, n).catch(() => null)));

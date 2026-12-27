@@ -1,8 +1,8 @@
 import { type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, ChevronLeft, ChevronRight, Expand } from 'lucide-react-native';
+import { ArrowLeft, ChevronLeft, ChevronRight, Expand, Mountain } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip } from '@/components/Chip';
@@ -13,17 +13,20 @@ import { OptionSheet } from '@/components/OptionSheet';
 import { SpeedLegend } from '@/components/ChartLegend';
 import { GradeLegend } from '@/components/GradeLegend';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
+import { PeakLayer } from '@/components/PeakLayer';
 import { RouteLayer } from '@/components/RouteLayer';
 import { RoundButton, ValueGrid } from '@/components/ui';
-import { getPoints, getTour, speedKindOf } from '@/lib/db';
+import { getPoints, getTour, listTourPeaks, speedKindOf } from '@/lib/db';
 import { clock, duration, km, kmh, meters, kmExact } from '@/lib/format';
 import { ZOOM_COLOR, ZOOM_FOOT_HEIGHT, ZoomFoot } from '@/components/ZoomFoot';
-import { bounds, buildProfile, climbOf, gradeColors, gradeAt, toLineString } from '@/lib/geo';
+import { bounds, buildProfile, climbText, gradeColors, gradeAt, toLineString } from '@/lib/geo';
 import { fitBox } from '@/lib/mapFit';
 import { PROFILE_KINDS } from '@/lib/profiles';
-import { FLOAT_GAP, floatPanel, mapTop, radius, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, floatPanel, mapTop, shadow, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
+import { useZoomFit } from '@/lib/useZoomFit';
+import { useNearPeaks } from '@/lib/useNearPeaks';
 
 /** Große Ansicht: Karte + Profil mit Cursor, die Position wird auf der Karte markiert */
 export default function ProfileView() {
@@ -36,6 +39,8 @@ export default function ProfileView() {
   const tour = useMemo(() => getTour(tourId), [tourId]);
   const points = useMemo(() => getPoints(tourId), [tourId]);
   const shape = useMemo(() => toLineString(points), [points]);
+  const reached = useMemo(() => listTourPeaks(tourId), [tourId]);
+  const near = useNearPeaks(points);
   const bbox = useMemo(() => bounds(points), [points]);
   const profile = useMemo(() => buildProfile(points, speedKindOf(tour?.sport)), [points, tour?.sport]);
   const elevations = useMemo(() => profile.map((q) => q.ele), [profile]);
@@ -65,7 +70,7 @@ export default function ProfileView() {
     if (bbox) cameraRef.current?.fitBounds(fitBox(bbox, win, PADDING), { padding: PADDING, duration: 500 });
   }
 
-  function fitRange() {
+  useZoomFit(range, () => {
     if (rangePts.length < 2) {
       if (bbox) cameraRef.current?.fitBounds(fitBox(bbox, win, PADDING), { padding: PADDING, duration: 500 });
       return;
@@ -75,7 +80,7 @@ export default function ProfileView() {
       w = Math.min(w, q.lon); e = Math.max(e, q.lon); so = Math.min(so, q.lat); n = Math.max(n, q.lat);
     }
     cameraRef.current?.fitBounds(fitBox([w, so, e, n], win, PADDING), { padding: PADDING, duration: 500 });
-  }
+  });
   const kind = PROFILE_KINDS[kindIdx];
   const color = kind.id === 'hoehe' ? c.elevation : c.route;
 
@@ -124,6 +129,7 @@ export default function ProfileView() {
         controlsTop={mapTop(insets.top)}
         controlsBottom={FLOAT_GAP + PANEL_HEIGHT + 8}
         controls={[
+          <MapRoundButton key="gipfel" icon={Mountain} label={near.label} active={near.on} onPress={near.toggle} />,
           <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={showAll} />,
           <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
           <MapTypeButton key="typ" scope="verlauf" />,
@@ -137,6 +143,7 @@ export default function ProfileView() {
             <Layer id="bereich-linie" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ZOOM_COLOR, 'line-width': 6 }} />
           </GeoJSONSource>
         )}
+        <PeakLayer more={near.peaks} reached={reached} />
         {marker && (
           <GeoJSONSource id="cursor" data={marker}>
             <Layer id="cursor-dot" type="circle" paint={{ 'circle-radius': 9, 'circle-color': color, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 }} />
@@ -177,12 +184,11 @@ export default function ProfileView() {
           onRelease={releaseCursor}
           xRange={range}
           onZoom={setRange}
-          onZoomEnd={fitRange}
         />
         {/* Legende und Fußzeile haben eine feste Höhe: Das Fenster bleibt beim Umschalten und Zoomen gleich groß */}
         <View style={styles.legend}>{kind.id === 'hoehe' ? <GradeLegend size={12} /> : <SpeedLegend size={12} />}</View>
         <ZoomFoot
-          text={range ? `${km(range[1] - range[0])}${rangeClimb(rangePts)}` : null}
+          text={range ? `${km(range[1] - range[0])}${climbText(rangePts)}` : null}
           hint="Ziehen zeigt die Stelle, zwei Finger zoomen"
           onReset={showAll}
         />
@@ -198,12 +204,6 @@ export default function ProfileView() {
       />
     </View>
   );
-}
-
-/** Auf- und Abstieg im gezoomten Bereich */
-function rangeClimb(pts: { ele: number | null }[]) {
-  const { up, down } = climbOf(pts);
-  return up || down ? ` · ↗ ${up} m ↘ ${down} m` : '';
 }
 
 function fmtGrade(g: number | null) {

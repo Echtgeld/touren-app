@@ -1,8 +1,8 @@
-import { getPoints, getSport, getTourPace, listTours, setTourPace, speedKindOf, type Tour } from './db';
+import { getPoints, getSport, getTourPace, listTours, type Plan, setTourPace, speedKindOf, type Tour } from './db';
 import { getDefault } from './defaults';
 import { buildProfile } from './geo';
 import { addSums, averageRates, emptySums, type PaceRates, type PaceSums, personalTime, ratesFrom, tourSums } from './pace';
-import { bikeSpeed, bikeTime, brouterProfile, hikingTime, type RoutePoint } from './routing';
+import { averageTime, bikeSpeed, brouterProfile, type RoutePoint, RUN_KMH, speedKind, WALK_KMH } from './routing';
 
 /** So viele der neuesten Touren je Sportart zählen, damit die Werte zur aktuellen Form passen */
 const RECENT = 30;
@@ -31,7 +31,7 @@ export function ownPace(sportId: string, all: Tour[] = listTours()): OwnPace {
   for (const t of tours) addSums(sums, sumsOf(t));
   const sp = getSport(sportId);
   const { kind, profile } = brouterProfile(sp?.icon, sp?.name);
-  return { rates: ratesFrom(sums, averageRates(kind, kind === 'rad' ? bikeSpeed(profile) : 4)), sums, tours: tours.length };
+  return { rates: ratesFrom(sums, averageRates(speedKind(kind), kind === 'rad' ? bikeSpeed(profile) : kind === 'lauf' ? RUN_KMH : WALK_KMH)), sums, tours: tours.length };
 }
 
 export type Speeds = { flat: number | null; up: number | null; down: number | null };
@@ -49,7 +49,7 @@ export function ownSpeeds({ sums, rates }: OwnPace): Speeds {
 export function averageSpeeds(sportId: string, { sums }: OwnPace): Speeds {
   const sp = getSport(sportId);
   const { kind, profile } = brouterProfile(sp?.icon, sp?.name);
-  const time = (d: number, up: number, down: number) => (kind === 'rad' ? bikeTime(d, up, bikeSpeed(profile)) : hikingTime(d, up, down));
+  const time = (d: number, up: number, down: number) => averageTime(kind, d, up, down, profile);
   const climb = (s: { d: number; h: number }) => 1000 * (s.d >= MIN_SHOWN ? s.h / s.d : 0.1);
   return { flat: 1000 / time(1000, 0, 0), up: 1000 / time(1000, climb(sums.up), 0), down: 1000 / time(1000, 0, climb(sums.down)) };
 }
@@ -65,6 +65,13 @@ export const timeMode = () => getDefault('planTime') as TimeMode;
 
 /** own = persönliche Zeit (null = zu wenig Touren), main = die Zeit, die gilt, wenn nur eine Platz hat */
 export type PlanTime = { mode: TimeMode; average: number; own: number | null; main: number };
+
+/** Durchschnittszeit einer gespeicherten Planung, immer mit den heutigen Durchschnittswerten */
+export function planAverage(p: Pick<Plan, 'sport' | 'distance' | 'ascent' | 'descent'>) {
+  const sp = getSport(p.sport);
+  const { kind, profile } = brouterProfile(sp?.icon, sp?.name);
+  return averageTime(kind, p.distance, p.ascent, p.descent, profile);
+}
 
 export function planTime(line: RoutePoint[], sportId: string, average: number, pace?: OwnPace): PlanTime {
   const mode = timeMode();

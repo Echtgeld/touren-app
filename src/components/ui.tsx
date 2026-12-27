@@ -29,7 +29,7 @@ export function Segmented<T extends string>({ options, value, onChange, small }:
               on && { backgroundColor: c.surface, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
             ]}
           >
-            <Text style={{ fontSize: 14, fontWeight: '600', color: on ? c.text : c.muted }} numberOfLines={1} maxFontSizeMultiplier={1.2}>{o}</Text>
+            <Text style={{ fontSize: 15, fontWeight: '600', color: on ? c.text : c.muted }} numberOfLines={1} maxFontSizeMultiplier={1.2}>{o}</Text>
           </Pressable>
         );
       })}
@@ -112,12 +112,12 @@ export const commonFontSize = (texts: string[], width: number, size: number) =>
   width > 0 ? Math.min(size, Math.floor((width / Math.max(1, ...texts.map(textWidth))) * 2) / 2) : size;
 
 /** Werte in gleich breiten Spalten, mittig und alle in derselben Schriftgröße. Eine unvollständige Zeile steht auch mittig. */
-export function ValueGrid({ items, columns = 3, small, large, gap = 14, fixed }: { items: Value[]; columns?: number; small?: boolean; large?: boolean; /** Abstand zwischen den Zeilen */ gap?: number; /** Schriftgröße des iPhones nicht übernehmen und bei langen Texten alle gemeinsam verkleinern (für Fenster mit fester Höhe) */ fixed?: boolean }) {
+export function ValueGrid({ items, columns = 3, large, gap = 14, fixed }: { items: Value[]; columns?: number; large?: boolean; /** Abstand zwischen den Zeilen */ gap?: number; /** Schriftgröße des iPhones nicht übernehmen und bei langen Texten alle gemeinsam verkleinern (für Fenster mit fester Höhe) */ fixed?: boolean }) {
   const c = useColors();
   const [width, setWidth] = useState(0);
   const cell = fixed ? width / columns - 2 : 0;
-  const valueSize = commonFontSize(items.map((v) => v.value), cell, small ? 15 : large ? 22 : 17);
-  const labelSize = commonFontSize(items.map((v) => v.label), cell, small ? 11 : large ? 14 : 12);
+  const valueSize = commonFontSize(items.map((v) => v.value), cell, large ? 22 : 17);
+  const labelSize = commonFontSize(items.map((v) => v.label), cell, large ? 15 : 13);
   const rows: Value[][] = [];
   for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
   return (

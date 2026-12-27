@@ -1,21 +1,26 @@
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Text } from 'react-native';
 
 import { RouteRow } from '@/components/RouteRow';
-import { getSport, listTours, type Tour } from '@/lib/db';
+import { listTours, type Tour } from '@/lib/db';
 import { PAGE } from '@/lib/platform';
+import { inRange, parseScope, scopeFilter, scopeText } from '@/lib/statsScope';
 import { useRepeatedRoutes } from '@/lib/useRoutes';
 import { useColors } from '@/theme/colors';
 
-/** Alle Strecken, die mindestens zweimal gefahren wurden */
+/** Alle Strecken, die in der Auswahl der Statistik mindestens zweimal gemacht wurden */
 export default function RoutesScreen() {
   const c = useColors();
-  const p = useLocalSearchParams<{ sport?: string }>();
-  const sport = p.sport && p.sport !== 'alle' ? p.sport : null;
+  const { sport, sammlung, from, to, title } = useLocalSearchParams<{ sport?: string; sammlung?: string; from?: string; to?: string; title?: string }>();
   const [tours, setTours] = useState<Tour[]>([]);
   useFocusEffect(useCallback(() => setTours(listTours()), []));
-  const groups = useRepeatedRoutes(tours)?.filter((g) => !sport || g.base.sport === sport);
+  const { counts, scope } = useMemo(() => {
+    const s = parseScope({ sport, sammlung, from, to, title });
+    const fits = scopeFilter(s);
+    return { counts: (t: Tour) => fits(t.sport, t.id) && inRange(t.started_at, s), scope: scopeText(s) };
+  }, [sport, sammlung, from, to, title]);
+  const groups = useRepeatedRoutes(tours, counts);
   return (
     <>
       <Stack.Screen options={{ headerShown: true, title: 'Meine Strecken' }} />
@@ -27,7 +32,7 @@ export default function RoutesScreen() {
         ListHeaderComponent={
           groups?.length ? (
             <Text style={{ fontSize: 15, color: c.muted, paddingVertical: 10 }}>
-              {groups.length === 1 ? '1 Strecke' : `${groups.length} Strecken`} mit mindestens zwei Fahrten{sport ? ` · ${getSport(sport)?.name}` : ''}
+              {groups.length === 1 ? '1 Strecke' : `${groups.length} Strecken`} mit mindestens zwei Fahrten{scope ? ` · ${scope}` : ''}
             </Text>
           ) : null
         }

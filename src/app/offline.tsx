@@ -107,11 +107,11 @@ export default function OfflineMaps() {
 
       <Card style={{ gap: 4 }}>
         <SectionTitle>Gespeicherte Regionen</SectionTitle>
-        {packs.length === 0 && <Text style={{ color: c.muted, paddingVertical: 8 }}>Noch keine Regionen gespeichert.</Text>}
+        {packs.length === 0 && <Text style={{ fontSize: 15, color: c.muted, paddingVertical: 8 }}>Noch keine Regionen gespeichert.</Text>}
         {packs.map((p) => (
           <View key={p.id} style={[styles.row, { borderBottomColor: c.line }]}>
             <View style={{ flex: 1, gap: 4 }}>
-              <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{p.name}</Text>
+              <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>{p.name}</Text>
               <Text style={{ fontSize: 13, color: c.muted }}>
                 {p.style ? `${p.style} · ` : ''}{p.sizeMb.toLocaleString('de-DE', { maximumFractionDigits: 0 })} MB ·{' '}
                 {p.state === 'complete' || p.percent >= 100 ? 'fertig' : `${p.percent} %`}

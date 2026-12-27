@@ -1,13 +1,16 @@
 // Gleiche Strecken finden: Touren in Gruppen einteilen („Meine Strecken“, „Diese Strecke“).
 // Gleich gilt: gleiche Sportart, Start und Ziel je höchstens 300 m auseinander,
-// Distanz ± 10 % und mindestens 90 % der Punkte höchstens 50 m von der anderen Linie entfernt.
+// Distanz ± 10 % und mindestens 95 % der Punkte höchstens 50 m von der anderen Linie entfernt (Einstellung „Gleiche Strecke“).
 // Hin- und Rückrichtung sind getrennte Strecken, weil bergauf und bergab nicht vergleichbar sind.
 import type { Tour } from './db';
+import { getDefault } from './defaults';
 import { gap, indexAt, near, type Path, toPath } from './path';
 
 const END_LIMIT = 300;
 const LINE_LIMIT = 50;
-const SHARE = 0.9;
+/** Anteil des Wegs in Prozent, der übereinstimmen muss (Einstellung) */
+export const sameShare = () => Number(getDefault('sameRoute'));
+let minShare = 0.95;
 const MIN_DISTANCE = 300;
 
 export type RouteGroup = {
@@ -34,8 +37,8 @@ function share(a: Path, b: Path, limit: number, min = 0) {
   return 1 - misses / total;
 }
 
-/** Mindestens 90 % der Punkte von a liegen an b */
-const covered = (a: Path, b: Path) => share(a, b, LINE_LIMIT, SHARE - 1e-9) > 0;
+/** Genug Punkte von a liegen an b */
+const covered = (a: Path, b: Path) => share(a, b, LINE_LIMIT, minShare - 1e-9) > 0;
 
 type Relation = 0 | 1 | -1;
 
@@ -95,6 +98,12 @@ let last: { sig: string; groups: { base: number; runs: number[]; opposite: numbe
 
 /** Alle Strecken, auch die nur einmal gefahrenen. Jede Tour gehört zu genau einer Strecke. */
 export function groupRoutes(all: Tour[]): RouteGroup[] {
+  const wanted = sameShare() / 100;
+  if (wanted !== minShare) {
+    minShare = wanted;
+    relations.clear();
+    last = null;
+  }
   const tours = [...all].sort((a, b) => b.started_at - a.started_at);
   const byId = new Map(tours.map((t) => [t.id, t]));
   const sig = tours.map((t) => `${shapeOf(t).key}:${t.sport}:${t.distance}`).join();
@@ -172,9 +181,13 @@ function build(tours: Tour[]) {
   }));
 }
 
-/** Strecken mit mindestens zwei Fahrten, die häufigsten zuerst */
-export function repeatedRoutes(tours: Tour[]): RouteGroup[] {
+/**
+ * Strecken mit mindestens zwei Fahrten, die häufigsten zuerst. `counts`: nur diese Touren zählen (gewählter Zeitraum,
+ * Sportart, Sammlung). Eingeteilt werden trotzdem immer alle, damit eine Strecke in jedem Zeitraum dieselbe bleibt.
+ */
+export function repeatedRoutes(tours: Tour[], counts?: (t: Tour) => boolean): RouteGroup[] {
   return groupRoutes(tours)
+    .map((g) => (counts ? { ...g, runs: g.runs.filter(counts), opposite: g.opposite.filter(counts) } : g))
     .filter((g) => g.runs.length > 1)
     .sort((a, b) => b.runs.length - a.runs.length || b.runs[0].started_at - a.runs[0].started_at);
 }

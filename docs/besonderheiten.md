@@ -168,7 +168,7 @@ Sollte expo-location künftig auch im Hintergrund die Höhe über dem Meer liefe
 
 Code: `src/lib/sameRoute.ts` (Einteilung), `src/lib/routeCompare.ts` (Abweichungen und Zeitabstand), `src/lib/path.ts`.
 
-- **Gleich** heißt: gleiche Sportart, Start und Ziel je höchstens 300 m entfernt, Distanz ± 10 %, 90 % der Punkte höchstens 50 m neben der anderen Linie, in beide Richtungen geprüft.
+- **Gleich** heißt: gleiche Sportart, Start und Ziel je höchstens 300 m entfernt, Distanz ± 10 %, 95 % der Punkte (Einstellung „Gleiche Strecke“: 90, 95 oder 98 %) höchstens 50 m neben der anderen Linie, in beide Richtungen geprüft.
 - **Richtung:** Hin und zurück sind getrennte Strecken. Bei Rundtouren entscheidet der Vergleich an neun Stellen. Geht es auf demselben Weg hin und zurück, gibt es keine Gegenrichtung.
 - **Einteilung:** Jede Tour wird nur mit einem Vorbild je Strecke verglichen. Das verhindert Ketten (5 km passt zu 5,4 km, das zu 5,9 km …) und ist schnell: 600 Touren in etwa 0,4 s ohne JIT, vorher 31 s mit jedem Paar.
 - **Vorbild** ist die Fahrt, deren Weg die anderen am ehesten folgen, nicht die neueste. Sonst wäre nach einem Umweg der übliche Weg die Abweichung.
@@ -183,7 +183,7 @@ Code: `src/lib/pace.ts` (Berechnung), `src/lib/planTime.ts` (Touren auswerten, E
 - **Geplante Strecke:** wird genauso zerlegt, damit Tour und Planung zusammenpassen. Gerade Linien ohne Höhen rechnen mit dem Tempo in der Ebene.
 - **Mindestmenge:** 5 km je Sportart. Fehlen ebene Stücke (unter 2 km) oder Höhenmeter (unter 100 m bergauf bzw. bergab), gilt dafür der Durchschnitt, angepasst daran, wie schnell man insgesamt ist.
 - **Weggelassen:** Stücke mit unmöglichem Tempo oder Steigtempo, z. B. Seilbahn oder Autofahrt.
-- **Durchschnitt:** wie bisher DIN 33466 zu Fuß, 15 km/h (Rennrad 25 km/h) plus 10 Minuten je 100 Hm auf dem Rad. In der Planung gespeichert ist immer der Durchschnitt, die persönliche Zeit wird beim Anzeigen berechnet und passt sich neuen Touren an.
+- **Durchschnitt:** DIN 33466 zu Fuß (4 km/h), beim Laufen dieselbe Zeit mal 4/9 (9 km/h), 15 km/h (Rennrad 25 km/h) plus 10 Minuten je 100 Hm auf dem Rad. In der Planung gespeichert ist immer der Durchschnitt, die persönliche Zeit wird beim Anzeigen berechnet und passt sich neuen Touren an.
 - **Tempo in den Einstellungen:** zeigt die Werte der gewählten Auswahl. Beim Durchschnitt bergauf und bergab wird die mittlere Steigung der eigenen Touren eingesetzt (ohne Touren 10 %), damit beide Zeilen vergleichbar sind.
 - **Beim Nachfahren** nutzt die Ankunftszeit die persönliche Zeit, wenn sie eingestellt ist.
 - **Zwischenspeicher:** Tabelle `tour_pace`, je Tour. Ändern sich Distanz, Zeit, Höhenmeter oder Radfahren/zu Fuß, wird die Tour neu ausgewertet. Bei Änderungen an `tourSums` muss `PACE_VERSION` hochgezählt werden.
@@ -200,6 +200,17 @@ Geprüft an den GPX-Dateien vom Dezember 2026. Die Zeit jeder Tour wurde nur aus
 | 18.12., 3,3 km, 46 Hm (gleiche Tour, zweite Datei) | 29 | 59 | 40 |
 
 Das sind nur drei verschiedene Touren. Die bergige war dabei die einzige mit Höhenmetern, bergauf und bergab galt dort also der angepasste Durchschnitt.
+
+## Fahrten (Bus, Auto)
+
+Code: `src/lib/rides.ts`, Sportart `fahrt` in `src/lib/db.ts`.
+
+- **Zählt nirgends mit:** `listTours` und `listPeakVisits` liefern keine Fahrten. Wer sie braucht (Tourenliste, Sicherung, Abgleich), nimmt `listAllTours`.
+- **Erkennen:** Frage nach dem Beenden, wenn mindestens 1 km aufgezeichnet wurde und 40 % der Strecke schneller als 25 km/h (zu Fuß) bzw. 45 km/h (Rad, ohne Abfahrten steiler als 2 %) waren.
+
+## Doppelte Touren
+
+Code: `src/lib/duplicates.ts`. Doppelt heißt: gleiche Gegend und mindestens die Hälfte der kürzeren Tour liegt in der Zeit der anderen. Gelöscht wird nur nach Auswahl und Rückfrage, Sammlungen, Sterne und Notiz gehen auf die behaltene Tour über. „Beide behalten“ wird gemerkt.
 
 ## Gipfel in deiner Nähe
 

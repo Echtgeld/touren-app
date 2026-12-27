@@ -48,7 +48,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Dünne gestrichelte Linie: Der Weg wird noch gesucht
 • Pfeil oben links mit ungespeicherten Punkten: Die App fragt, ob du speichern, verwerfen oder weiter planen willst
 • Zeit: aus deinem eigenen Tempo berechnet, sobald du mit der Sportart mindestens 5 km aufgezeichnet hast. In den Einstellungen unter „Zeit beim Planen“ wählst du Durchschnitt, Persönlich oder Beides
-• Strich oben am Fenster antippen oder nach oben wischen: Höhenprofil, Wegarten (z. B. Asphalt oder Schotter), höchster und tiefster Punkt
+• Strich oben am Fenster antippen oder nach oben wischen: Höhenprofil, Wegarten (z. B. Asphalt oder Schotter), höchster und tiefster Punkt. Im Höhenprofil zoomst du mit zwei Fingern, der Bereich ist auf der Karte lila
 • Runder Knopf mit Sportart-Symbol: Sportart ändern. „Rennrad“ plant auf Asphalt
 • Näher heranzoomen: Gipfel erscheinen mit Name und Höhe
 • Drei Punkte: Umbenennen, Bewerten, Wegpunkte als Liste, Meine Touren einblenden, GPX teilen, Löschen
@@ -66,7 +66,10 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Für eine Gegend: Einstellungen → Karten → Offline-Karten verwalten
 
 *Touren*
-• Nach Name oder Ort suchen, nach Sportart oder Sammlung filtern, sortieren (der Pfeil dreht die Reihenfolge um)
+• Nach Name oder Ort suchen. Darunter eine Zeile zum seitlichen Wischen: sortieren (der Pfeil dreht die Reihenfolge um) und filtern nach Sportarten, Zeitraum, Dauer oder Distanz, Höhenmetern und Ort. Beim Ort zählt der Startpunkt der Tour
+• Das X links in der Zeile setzt alle Filter zurück. Beim Profil steht, wie viele Touren gerade zu sehen sind
+• „Fahrten“ zeigt Bus- und Autofahrten. Sie haben die Sportart „Fahrt“ und zählen nirgends mit. Passt das Tempo dazu, fragt die App nach dem Aufzeichnen, ob sie die Tour als Fahrt speichern soll
+• Ist eine Tour doppelt vorhanden, steht über der Suche ein Hinweis. Du entscheidest, welche bleibt
 • ▲ in der Liste: Anzahl der Gipfel auf dieser Tour
 • „Kartenansicht“: Die Zahlen zeigen, wie viele Touren dort starten. Zahl antippen, dann unten die Tour wählen
 • „Heatmap“ in der Kartenansicht: alle gefahrenen Wege auf einen Blick
@@ -75,10 +78,11 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 *Eine Tour ansehen*
 • Ins Diagramm tippen: Wert an dieser Stelle. Überschrift antippen: große Karte mit Diagramm
 • Große Karte: im Diagramm mit zwei Fingern zoomen. Der Bereich wird auf der Karte lila. „Ganze Tour“ zoomt zurück
+• Berg-Knopf auf der Karte: Gipfel neben der Tour ein- und ausblenden. Wie weit, stellst du unter Einstellungen → Karten ein
 • Zurück geht es hier nur mit dem Pfeil oben links, nicht durch Wischen
 • „Diese Strecke“: alle Fahrten auf derselben Strecke, die schnellste ist markiert. Überschrift antippen: alle auf einer Karte ansehen und vergleichen
 • „Wegarten ermitteln“: Anteil an Asphalt, Schotter und Pfad
-• „Fotos suchen“: deine Fotos von unterwegs, auch auf der Karte
+• „Fotos suchen“: deine Fotos von unterwegs, auch auf der Karte. Im großen Foto wischst du zum nächsten
 • Drei Punkte → Bearbeiten: Name, Sportart, Sammlungen, Sterne und Notiz. Neue Sammlungen legst du hier an
 • Drei Punkte: auch Als Planung speichern, GPX teilen, Übersicht als Bild teilen
 • Drei Punkte → Als Film teilen: Die Route läuft auf der Karte ab, mit Höhenprofil, Gipfeln und Fotos. Format, Länge, Karte und Fotos sind wählbar, der Film hat keinen Ton. Danach teilen (z. B. über WhatsApp) oder speichern
@@ -87,15 +91,16 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Zuschneiden und Löschen sind endgültig
 
 *Statistik*
-• Oben Sportart und Zeitraum wählen. Mit den Pfeilen blätterst du zu früheren Zeiträumen
+• Oben Zeitraum, Sportarten und Sammlung wählen, das gilt für die ganze Seite. Mit den Pfeilen blätterst du zu früheren Zeiträumen
 • Die Prozentzahl vergleicht mit dem Zeitraum davor
 • Diagramm: Touren, Zeit, Distanz, Aufstieg oder Gipfel, nach Wochen, Monaten oder Jahren
-• Balken antippen: Die Kacheln darüber zeigen nur diese Zeit. „Ganzer Zeitraum“ führt zurück
+• Balken antippen: Die ganze Seite zeigt nur diese Zeit. „Ganzer Zeitraum“ führt zurück
+• Gipfel: Ein Tipp auf ein Sportart-Symbol zeigt nur die Gipfel dieser Sportart
 • Weiter unten: Sportarten, Gipfel, Meine Strecken, Rekorde, Ziele und Kalender
 • Teilen-Knopf oben rechts: Statistik als Bild verschicken
 
 *Gleiche Touren vergleichen*
-• Statistik → „Meine Strecken“ listet alle Strecken, die du mindestens zweimal gemacht hast. Der Pfeil zeigt, ob du zuletzt schneller oder langsamer warst
+• Statistik → „Meine Strecken“ listet alle Strecken, die du im gewählten Zeitraum mindestens zweimal gemacht hast. Wie genau der Weg übereinstimmen muss, stellst du unter Einstellungen → Gleiche Strecke ein. Der Pfeil zeigt, ob du zuletzt schneller oder langsamer warst
 • Strecke antippen: Karte mit allen Fahrten, Entwicklung von Zeit und Ø-Tempo, Abstand zur Bestzeit. Ein Tipp auf einen Punkt im Diagramm öffnet die Tour
 • Karte: Blau ist der übliche Weg. Farbige Stücke zeigen, wo eine Fahrt anders verlief. Gleiche Umwege haben dieselbe Farbe
 • Fahrt antippen: Sie wird auf der Karte hervorgehoben. Zwei anhaken und „Diese zwei vergleichen“ tippen: Tempo übereinander und wo du Zeit gewonnen oder verloren hast. Beide Diagramme lassen sich mit zwei Fingern zoomen, am PC mit dem Mausrad
@@ -108,7 +113,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Enthalten sind Deutschland, Österreich, die Schweiz und Südtirol, auch ohne Internet
 
 *Gipfel in deiner Nähe*
-• Planen → „Gipfel in deiner Nähe“, auch über Statistik → Gipfel
+• Planen → „Gipfel in deiner Nähe“
 • Weißer Kreis mit orangem Rand: Der Gipfel fehlt dir noch. Brauner Kreis mit Berg: schon erreicht. Oben wählst du, welche zu sehen sind
 • Weit herausgezoomt erscheinen nur die höchsten Gipfel. Näher heranzoomen zeigt alle
 • „Als Liste zeigen“: Gipfel im Ausschnitt nach Distanz oder Höhe. Verschiebst du die Karte, ändert sich auch die Liste
@@ -120,7 +125,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Einstellungen*
 • Profil, Sportarten, Sammlungen, Ziele und Darstellung (hell oder dunkel)
-• Karten: Kartentyp für alle Karten. Planen beginnt immer mit „Standard“
+• Karten: Kartentyp für alle Karten, Gipfelnamen und Gipfel neben der Tour. Planen beginnt immer mit „Standard“
 • Voreinstellungen: womit Statistik, Touren, Aufzeichnen und Planen starten
 • Zeit beim Planen: welche Zeit angezeigt wird, dazu dein Tempo je Sportart in der Ebene, bergauf und bergab
 • Ganz unten steht die Version

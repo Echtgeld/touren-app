@@ -33,21 +33,27 @@ type Props = {
   xRange?: [number, number] | null;
   /** Mit zwei Fingern zoomen: liefert den neuen Ausschnitt (null = ganze Strecke) */
   onZoom?: (range: [number, number] | null) => void;
-  /** Zweiter Finger liegt auf dem Diagramm (z. B. um das Scrollen der Seite anzuhalten) */
-  onZoomStart?: () => void;
-  /** Zoomen beendet (Finger losgelassen) */
-  onZoomEnd?: () => void;
+  /** true, solange seitlich gezogen oder gezoomt wird: Die Seite darf dann nicht mitrollen */
+  onHold?: (on: boolean) => void;
   /** Finger vom Diagramm genommen (z. B. um den Cursor nach ein paar Sekunden auszublenden) */
   onRelease?: () => void;
 };
 
 const PAD = { left: 50, right: 12, top: 12, bottom: 24 };
 
-export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background, bands, second, zero, xRange, onZoom, onZoomStart, onZoomEnd, onRelease }: Props) {
+export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background, bands, second, zero, xRange, onZoom, onHold, onRelease }: Props) {
   const colors = useColors();
   const [w, setW] = useState(0);
   // Zwei-Finger-Zoom: Abstand und Ausschnitt beim Aufsetzen
   const pinch = useRef<{ span: number; center: number; x0: number; x1: number } | null>(null);
+  // Wo der Finger aufgesetzt hat, und ob die Seite gerade angehalten ist
+  const start = useRef({ x: 0, y: 0 });
+  const held = useRef(false);
+  const hold = (on: boolean) => {
+    if (held.current === on) return;
+    held.current = on;
+    onHold?.(on);
+  };
   // Mausrad: eigener Listener, denn nur so lässt sich das Scrollen der Seite beim Zoomen verhindern
   const wheel = useRef<((e: WheelEvent, left: number) => boolean) | null>(null);
   const wheelRef = useCallback((view: View | null) => {
@@ -87,7 +93,7 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
     // gleiche Höhe wie das Diagramm, damit das Fenster darum nicht springt
     return (
       <View onLayout={onLayout} style={{ height: H, justifyContent: 'center' }}>
-        <Text style={{ fontSize: 14, color: colors.muted }}>Noch nicht genug Daten</Text>
+        <Text style={{ fontSize: 13, color: colors.muted }}>Noch nicht genug Daten</Text>
       </View>
     );
   }
@@ -131,7 +137,8 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
   const ticksY = zero ? [...(minY < -far ? [minY] : []), 0, ...(maxY > far ? [maxY] : [])] : [minY, (minY + maxY) / 2, maxY];
   // Kleinster Ausschnitt: 200 m, bei weit auseinanderliegenden Werten so viel, dass noch eine Kurve zu sehen ist
   const minWidth = Math.min(fullMax, Math.max(200, (12 * fullMax) / data.length));
-  const ticksX = [0, 0.25, 0.5, 0.75, 1];
+  // Mit zwei Nachkommastellen ab 10 km passen nur drei Beschriftungen nebeneinander
+  const ticksX = xRange && x1 >= 10_000 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1];
 
   // Index des Punktes, der der angetippten x-Position am nächsten liegt
   function indexAt(px: number) {
@@ -209,6 +216,8 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
       onZoom([from, from + width]);
       return;
     }
+    const dx = Math.abs(e.nativeEvent.pageX - start.current.x);
+    if (dx > 5 && dx > Math.abs(e.nativeEvent.pageY - start.current.y)) hold(true);
     if (pinch.current) return; // nach dem Zoomen nicht gleich den Cursor springen lassen
     onCursor?.(indexAt(e.nativeEvent.locationX));
   };
@@ -230,7 +239,6 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
       const from = Math.max(0, Math.min(fullMax - width, at - ((at - x0) / spanX) * width));
       onZoom([from, from + width]);
     }
-    onZoomEnd?.();
     return true;
   };
 
@@ -243,29 +251,29 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
       {...mouse}
       onLayout={onLayout}
       // im Browser mit Touch: zwei Finger zoomen das Diagramm und nicht die ganze Seite
-      style={[{ height: H }, IS_WEB && onZoom && ({ touchAction: 'pan-y' } as object)]}
+      style={[{ height: H }, IS_WEB && (onZoom || onCursor) && ({ touchAction: 'pan-y' } as object)]}
       onStartShouldSetResponder={() => !!(onCursor || onTap || onZoom)}
       onMoveShouldSetResponder={() => !!(onCursor || onZoom)}
       onResponderTerminationRequest={() => !onCursor && !onZoom}
       onResponderGrant={(e) => {
         pinch.current = null;
+        start.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
         move(e);
       }}
       onResponderMove={move}
       onResponderStart={(e) => {
-        if (onZoom && e.nativeEvent.touches?.length >= 2) onZoomStart?.();
+        if (onZoom && e.nativeEvent.touches?.length >= 2) hold(true);
       }}
       onResponderTerminate={() => {
+        hold(false);
         onRelease?.();
-        if (!pinch.current) return;
         pinch.current = null;
-        onZoomEnd?.();
       }}
       onResponderRelease={(e) => {
+        hold(false);
         onRelease?.();
         if (pinch.current) {
           pinch.current = null;
-          onZoomEnd?.();
           return;
         }
         onTap?.(indexAt(e.nativeEvent.locationX));

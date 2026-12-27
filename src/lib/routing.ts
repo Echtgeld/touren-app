@@ -1,4 +1,4 @@
-import { haversine } from './geo';
+import { haversine, type SpeedKind } from './geo';
 
 /**
  * Tourplanung: Route zwischen Wegpunkten.
@@ -56,22 +56,43 @@ function waysFrom(messages: unknown): WayMix | null {
   return mix.asphalt + mix.schotter + mix.pfad + mix.unbekannt > 0 ? mix : null;
 }
 
+/** Fortbewegung: bestimmt Wege, Durchschnittstempo und die Glättung des Tempos. „auto“ gilt für die Sportart „Fahrt“ (Bus, Auto). */
+export type MoveKind = 'fuss' | 'lauf' | 'rad' | 'auto';
+/** Glättung und Auswertung unterscheiden nur zwischen zu Fuß und schneller */
+export const speedKind = (kind: MoveKind): SpeedKind => (kind === 'fuss' || kind === 'lauf' ? 'fuss' : 'rad');
+
 /** BRouter-Profil je Sportart (Symbol der Sportart aus den Einstellungen) */
-export function brouterProfile(sportIcon: string | undefined, sportName?: string): { profile: string; kind: 'fuss' | 'rad' } {
+export function brouterProfile(sportIcon: string | undefined, sportName?: string): { profile: string; kind: MoveKind } {
   // Rennrad: eigenes Profil, bevorzugt Asphalt
   if (sportIcon === 'road' || /renn|road/i.test(sportName ?? '')) return { profile: 'fastbike', kind: 'rad' };
   switch (sportIcon) {
     case 'bike':
     case 'mtb':
       return { profile: 'trekking', kind: 'rad' };
+    case 'car':
+      return { profile: 'car-fast', kind: 'auto' };
+    case 'run':
+      return { profile: 'hiking-mountain', kind: 'lauf' };
     default:
       return { profile: 'hiking-mountain', kind: 'fuss' };
   }
 }
 
+/** Durchschnittstempo in der Ebene (km/h) beim Wandern (DIN 33466), beim Laufen und mit Bus oder Auto */
+export const WALK_KMH = 4;
+export const RUN_KMH = 9;
+const CAR_KMH = 60;
+
+/** Durchschnittszeit in Sekunden. Beim Laufen wie beim Wandern, nur um so viel schneller wie in der Ebene. */
+export function averageTime(kind: MoveKind, distance: number, ascent: number, descent: number, profile = '') {
+  if (kind === 'auto') return (distance / 1000 / CAR_KMH) * 3600;
+  if (kind === 'rad') return bikeTime(distance, ascent, bikeSpeed(profile));
+  return hikingTime(distance, ascent, descent) * (kind === 'lauf' ? WALK_KMH / RUN_KMH : 1);
+}
+
 /** Gehzeit nach DIN 33466: 4 km/h, 300 Hm/h bergauf, 500 Hm/h bergab */
-export function hikingTime(distance: number, ascent: number, descent: number) {
-  const h = distance / 1000 / 4;
+function hikingTime(distance: number, ascent: number, descent: number) {
+  const h = distance / 1000 / WALK_KMH;
   const v = ascent / 300 + descent / 500;
   return (Math.max(h, v) + Math.min(h, v) / 2) * 3600;
 }
@@ -80,7 +101,7 @@ export function hikingTime(distance: number, ascent: number, descent: number) {
 export const bikeSpeed = (profile: string) => (profile === 'fastbike' ? 25 : 15);
 
 /** Fahrzeit grob: 15 km/h (Rennrad 25 km/h) plus 10 Minuten je 100 Hm */
-export function bikeTime(distance: number, ascent: number, kmh = 15) {
+function bikeTime(distance: number, ascent: number, kmh = 15) {
   return (distance / 1000 / kmh) * 3600 + (ascent / 100) * 600;
 }
 
@@ -110,10 +131,10 @@ export function lengthOf(line: RoutePoint[]) {
   return d;
 }
 
-export function straightRoute(points: LngLat[], kind: 'fuss' | 'rad'): RouteResult {
+export function straightRoute(points: LngLat[], kind: MoveKind): RouteResult {
   const line: RoutePoint[] = points.map((p) => [p[0], p[1]]);
   const distance = lengthOf(line);
-  return { line, distance, ascent: 0, descent: 0, duration: kind === 'rad' ? bikeTime(distance, 0) : hikingTime(distance, 0, 0), routed: false };
+  return { line, distance, ascent: 0, descent: 0, duration: averageTime(kind, distance, 0, 0), routed: false };
 }
 
 /** Antworten von BRouter je Punktfolge. So fragt die Planung jeden Abschnitt nur einmal ab. */
@@ -138,7 +159,7 @@ const routeKey = (points: LngLat[], profile: string, kind: string, alternative =
   `${kind} ${profile} ${alternative} ${points.map((p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`).join('|')}`;
 
 /** alternative: 0 = beste Route, 1 bis 3 = andere Wege zum selben Ziel */
-export async function brouterRoute(points: LngLat[], profile: string, kind: 'fuss' | 'rad', signal?: AbortSignal, alternative = 0): Promise<RouteResult> {
+export async function brouterRoute(points: LngLat[], profile: string, kind: MoveKind, signal?: AbortSignal, alternative = 0): Promise<RouteResult> {
   const key = routeKey(points, profile, kind, alternative);
   const known = knownRoutes.get(key);
   if (known) return known;
@@ -185,7 +206,7 @@ export async function brouterRoute(points: LngLat[], profile: string, kind: 'fus
   });
 }
 
-async function askBrouter(points: LngLat[], profile: string, kind: 'fuss' | 'rad', alternative: number, signal: AbortSignal): Promise<RouteResult> {
+async function askBrouter(points: LngLat[], profile: string, kind: MoveKind, alternative: number, signal: AbortSignal): Promise<RouteResult> {
   const lonlats = points.map((p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`).join('|');
   const url = `https://brouter.de/brouter?lonlats=${encodeURIComponent(lonlats)}&profile=${profile}&alternativeidx=${alternative}&format=geojson`;
   const res = await fetch(url, { signal });
@@ -200,7 +221,7 @@ async function askBrouter(points: LngLat[], profile: string, kind: 'fuss' | 'rad
   const distance = Number(props['track-length']) || lengthOf(line);
   const { up, down } = climb(line);
   const ascent = Number(props['filtered ascend']) || up;
-  const duration = kind === 'rad' ? bikeTime(distance, ascent, bikeSpeed(profile)) : hikingTime(distance, ascent, down);
+  const duration = averageTime(kind, distance, ascent, down, profile);
   return { line, distance, ascent, descent: down, duration, routed: true, ways };
 }
 
@@ -208,7 +229,7 @@ async function askBrouter(points: LngLat[], profile: string, kind: 'fuss' | 'rad
  * Linie an den Wegpunkten teilen und den Verlauf je Abschnitt merken, auch bei einer gespeicherten Planung.
  * Gesucht sind die Stellen auf der Linie, die der Reihe nach zusammen am nächsten an den Punkten liegen.
  */
-export function rememberShapes(points: LngLat[], line: RoutePoint[], profile: string, kind: 'fuss' | 'rad') {
+export function rememberShapes(points: LngLat[], line: RoutePoint[], profile: string, kind: MoveKind) {
   const n = points.length;
   const m = line.length;
   if (n < 2 || m < 2) return;
@@ -240,7 +261,7 @@ export function rememberShapes(points: LngLat[], line: RoutePoint[], profile: st
 }
 
 /** Route aus einer fertigen Linie (GPX-Datei oder gefahrene Tour) */
-export function routeFromLine(line: RoutePoint[], kind: 'fuss' | 'rad'): RouteResult {
+export function routeFromLine(line: RoutePoint[], kind: MoveKind): RouteResult {
   const distance = lengthOf(line);
   const { up, down } = climb(line);
   const hasEle = line.some((p) => p[2] != null);
@@ -249,7 +270,7 @@ export function routeFromLine(line: RoutePoint[], kind: 'fuss' | 'rad'): RouteRe
     distance,
     ascent: up,
     descent: down,
-    duration: kind === 'rad' ? bikeTime(distance, up) : hikingTime(distance, up, down),
+    duration: averageTime(kind, distance, up, down),
     routed: hasEle,
   };
 }
@@ -286,7 +307,7 @@ export function thinLine(line: RoutePoint[], max = 3000): RoutePoint[] {
 type Piece = { points: LngLat[]; routed: boolean; known?: RouteResult };
 
 /** straight[i] = Abschnitt von Punkt i-1 zu Punkt i als gerade Linie. Benachbarte unbekannte Abschnitte bleiben zusammen. */
-function piecesOf(points: LngLat[], straight: boolean[], profile: string, kind: 'fuss' | 'rad'): Piece[] {
+function piecesOf(points: LngLat[], straight: boolean[], profile: string, kind: MoveKind): Piece[] {
   const out: Piece[] = [];
   let i = 0;
   while (i < points.length - 1) {
@@ -315,7 +336,7 @@ function piecesOf(points: LngLat[], straight: boolean[], profile: string, kind: 
   return out;
 }
 
-function joinRoutes(results: RouteResult[], profile: string, kind: 'fuss' | 'rad', failed: boolean): RouteResult & { failed: boolean } {
+function joinRoutes(results: RouteResult[], profile: string, kind: MoveKind, failed: boolean): RouteResult & { failed: boolean } {
   const line: RoutePoint[] = [];
   const parts: RoutePart[] = [];
   let distance = 0, ascent = 0, descent = 0;
@@ -331,12 +352,12 @@ function joinRoutes(results: RouteResult[], profile: string, kind: 'fuss' | 'rad
       for (const key of Object.keys(res.ways) as (keyof WayMix)[]) ways[key] += res.ways[key];
     }
   });
-  const duration = kind === 'rad' ? bikeTime(distance, ascent, bikeSpeed(profile)) : hikingTime(distance, ascent, descent);
+  const duration = averageTime(kind, distance, ascent, descent, profile);
   return { line, distance, ascent, descent, duration, routed: results.some((r) => r.routed), ways, parts, failed };
 }
 
 /** Route ohne Anfrage, wenn alle Abschnitte schon bekannt sind, sonst null */
-export function knownRoute(points: LngLat[], straight: boolean[], profile: string, kind: 'fuss' | 'rad') {
+export function knownRoute(points: LngLat[], straight: boolean[], profile: string, kind: MoveKind) {
   const pieces = piecesOf(points, straight, profile, kind);
   return pieces.every((p) => p.known) ? joinRoutes(pieces.map((p) => p.known!), profile, kind, false) : null;
 }
@@ -344,7 +365,7 @@ export function knownRoute(points: LngLat[], straight: boolean[], profile: strin
 /** Was sich sofort zeichnen lässt, bis die Route da ist: bekannte Stücke und für die übrigen Abschnitte (open) gerade Linien */
 export type RouteDraft = { parts: RoutePart[]; open: LngLat[][] };
 
-export function draftRoute(points: LngLat[], straight: boolean[], profile: string, kind: 'fuss' | 'rad'): RouteDraft {
+export function draftRoute(points: LngLat[], straight: boolean[], profile: string, kind: MoveKind): RouteDraft {
   const parts: RoutePart[] = [];
   const open: LngLat[][] = [];
   for (const p of piecesOf(points, straight, profile, kind)) {
@@ -371,7 +392,7 @@ export async function mixedRoute(
   points: LngLat[],
   straight: boolean[],
   profile: string,
-  kind: 'fuss' | 'rad',
+  kind: MoveKind,
   signal?: AbortSignal,
 ): Promise<RouteResult & { failed: boolean }> {
   let failed = false;

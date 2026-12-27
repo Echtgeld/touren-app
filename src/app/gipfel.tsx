@@ -3,24 +3,22 @@ import { Mountain } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { getSport, listPeakVisits } from '@/lib/db';
+import { listPeakVisits } from '@/lib/db';
 import { dateLong, meters } from '@/lib/format';
 import { summarizePeaks } from '@/lib/peakStats';
+import { inRange, parseScope, scopeFilter, scopeText } from '@/lib/statsScope';
 import { useColors } from '@/theme/colors';
 import { PAGE } from '@/lib/platform';
 
 /** Alle gesammelten Gipfel, nach Höhe sortiert (wie „Gesammelte Gipfel“ bei Komoot) */
 export default function CollectedPeaks() {
   const c = useColors();
-  const p = useLocalSearchParams<{ sport?: string; from?: string; to?: string; title?: string }>();
-  const sport = p.sport && p.sport !== 'alle' ? p.sport : null;
-  const from = Number(p.from) || 0;
-  const to = Number(p.to) || 8.64e15;
-  const { list, visits } = useMemo(
-    () => summarizePeaks(listPeakVisits().filter((v) => (!sport || v.sport === sport) && v.started_at >= from && v.started_at < to)),
-    [sport, from, to],
-  );
-  const scope = [p.title && p.title !== 'Alle Touren' ? p.title : null, sport ? getSport(sport)?.name : null].filter(Boolean).join(' · ');
+  const { sport, sammlung, from, to, title } = useLocalSearchParams<{ sport?: string; sammlung?: string; from?: string; to?: string; title?: string }>();
+  const { list, visits, scope } = useMemo(() => {
+    const s = parseScope({ sport, sammlung, from, to, title });
+    const fits = scopeFilter(s);
+    return { ...summarizePeaks(listPeakVisits().filter((v) => fits(v.sport, v.tour_id) && inRange(v.started_at, s))), scope: scopeText(s) };
+  }, [sport, sammlung, from, to, title]);
 
   return (
     <>
@@ -47,7 +45,7 @@ export default function CollectedPeaks() {
                 {item.count === 1 ? '1× besucht' : `${item.count}× besucht`} · zuletzt {dateLong(item.lastAt)}
               </Text>
             </View>
-            <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{meters(item.ele)}</Text>
+            <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>{meters(item.ele)}</Text>
           </Pressable>
         )}
       />

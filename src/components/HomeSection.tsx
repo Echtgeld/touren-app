@@ -19,7 +19,7 @@ export function HomeSection() {
   useFocusEffect(reload);
   return (
     <Section icon={House} title="Zuhause" hint={home?.name ?? 'Noch nicht festgelegt.'}>
-      <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
+      <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
         {`Damit wählst du dein Zuhause beim ${IS_WEB ? 'Planen' : 'Aufzeichnen und Planen'} mit einem Tipp als Ziel. Die Adresse ist in der Sicherung enthalten und wird zwischen iPhone und PC abgeglichen.`}
       </Text>
       <Button variant="secondary" icon={home ? Pencil : House} title={home ? 'Adresse ändern' : 'Adresse festlegen'} onPress={() => setOpen(true)} />

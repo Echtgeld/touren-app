@@ -18,7 +18,7 @@ export function WayBar({ ways }: { ways: WayMix }) {
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 10, rowGap: 4 }}>
         {shown.map((k) => (
-          <Text key={k.key} style={{ fontSize: 11, color: c.muted }}>
+          <Text key={k.key} style={{ fontSize: 12, color: c.muted }}>
             <Text style={{ color: k.color, fontWeight: '800' }}>■ </Text>
             {k.label} {Math.round((ways[k.key] / total) * 100)} % ({km(ways[k.key])})
           </Text>

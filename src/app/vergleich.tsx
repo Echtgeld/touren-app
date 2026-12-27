@@ -16,6 +16,10 @@ import { usePcLayout } from '@/lib/platform';
 import { align, bestAndWorst, loadTrack, type Sample, type Stretch } from '@/lib/routeCompare';
 import { trendColor, useColors } from '@/theme/colors';
 
+/** Breite der Linien auf der Karte */
+const WIDTH_A = 8;
+const WIDTH_B = 3.5;
+
 /** Zwei Fahrten derselben Strecke übereinander: a ist die ältere (blau), b die neuere (orange) */
 export default function CompareScreen() {
   const c = useColors();
@@ -36,19 +40,23 @@ export default function CompareScreen() {
       a && b
         ? [
             // breite blaue Linie unter der schmaleren orangen: Gemeinsame Stücke zeigen beide Farben
-            { lines: loadTrack(a).lines, color: colorA, width: 8 },
-            { lines: loadTrack(b).lines, color: colorB, width: 3.5 },
+            { lines: loadTrack(a).lines, color: colorA, width: WIDTH_A },
+            { lines: loadTrack(b).lines, color: colorB, width: WIDTH_B },
           ]
         : [],
     [a, b, colorA, colorB],
   );
   const [cur, setCur, releaseCur] = useFadingCursor<number>();
-  // Gezoomter Bereich beider Diagramme (Meter von–bis), wird auf der Karte lila unterlegt
+  // Gezoomter Bereich beider Diagramme (Meter von–bis), ist auf der Karte kräftig, der Rest blass
   const [range, setRange] = useState<[number, number] | null>(null);
-  // Mit zwei Fingern im Diagramm steht die Seite still
-  const [zooming, setZooming] = useState(false);
+  // Beim Ziehen und Zoomen im Diagramm steht die Seite still
+  const [holding, setHolding] = useState(false);
   const inRange = useMemo(() => (range ? samples.filter((s) => s.x >= range[0] && s.x <= range[1]) : []), [range, samples]);
-  const focus = useMemo(() => (inRange.length > 1 ? inRange.map((s) => [s.a.lon, s.a.lat]) : null), [inRange]);
+  const focus = useMemo<MapLine[] | null>(() => {
+    if (inRange.length < 2) return null;
+    const part = (of: 'a' | 'b') => [inRange.map((s) => [s[of].lon, s[of].lat])];
+    return [{ lines: part('a'), color: colorA, width: WIDTH_A }, { lines: part('b'), color: colorB, width: WIDTH_B }];
+  }, [inRange, colorA, colorB]);
   const [tableWidth, setTableWidth] = useState(0);
   const at = cur != null ? samples[cur] : null;
   const dots = useMemo(
@@ -61,7 +69,7 @@ export default function CompareScreen() {
       <>
         <Stack.Screen options={{ headerShown: true, title: 'Vergleich' }} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}>
-          <Text style={{ color: c.text }}>Tour nicht gefunden.</Text>
+          <Text style={{ fontSize: 15, color: c.text }}>Tour nicht gefunden.</Text>
         </View>
       </>
     );
@@ -84,7 +92,7 @@ export default function CompareScreen() {
   const stretch = (s: Pick<Stretch, 'from' | 'to'>) => `km ${de(s.from)} bis ${de(s.to)}`;
   const chart = {
     cursor: cur, onCursor: setCur, onRelease: releaseCur,
-    xRange: range, onZoom: setRange, onZoomStart: () => setZooming(true), onZoomEnd: () => setZooming(false),
+    xRange: range, onZoom: setRange, onHold: setHolding,
   };
   const leadOf = (s: Sample) => s.ta - s.tb;
   // Im Ausschnitt nur mit Nulllinie, wenn der Vorsprung dort wechselt. Sonst wäre die Kurve zu flach.
@@ -99,7 +107,7 @@ export default function CompareScreen() {
       <Stack.Screen options={{ gestureEnabled: false }} />
       <View style={{ flex: 1, flexDirection: pc ? 'row' : 'column', backgroundColor: c.bg }}>
         <RoutesMap lines={lines} dots={dots} focus={focus} onShowAll={() => setRange(null)} />
-        <ScrollView scrollEnabled={!zooming} style={pc ? { width: 480, flexGrow: 0 } : { flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 24 }}>
+        <ScrollView scrollEnabled={!holding} style={pc ? { width: 480, flexGrow: 0 } : { flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 24 }}>
           <View style={{ gap: 6 }}>
             <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }}>
               {!timed ? 'Vergleich' : Math.abs(lead) < 1 ? 'Gleich schnell' : (
@@ -188,7 +196,7 @@ function RideLabel({ tour, color }: { tour: Tour; color: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Swatch color={color} />
-      <Text style={{ flex: 1, fontSize: 14, color: c.text }} numberOfLines={1}>
+      <Text style={{ flex: 1, fontSize: 15, color: c.text }} numberOfLines={1}>
         {dateLong(tour.started_at)} · {time(tour.started_at)} · {tour.name}
       </Text>
     </View>
@@ -213,7 +221,7 @@ function Gain({ label, where, value, better = false }: { label: string; where: s
         <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }}>{label}</Text>
         <Text style={{ fontSize: 13, color: c.muted }}>{where}</Text>
       </View>
-      <Text style={{ fontSize: 16, fontWeight: '700', color: trendColor(c, better) }}>{value}</Text>
+      <Text style={{ fontSize: 17, fontWeight: '700', color: trendColor(c, better) }}>{value}</Text>
     </View>
   );
 }

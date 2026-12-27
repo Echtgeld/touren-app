@@ -1,16 +1,17 @@
 import { ChevronDown } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { type ReactNode, useEffect, useRef } from 'react';
+import { Pressable, ScrollView, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
+import { IS_WEB, usePcLayout } from '@/lib/platform';
 import { radius, useColors } from '@/theme/colors';
 
 /** Knopf für Filter und Auswahl. Ohne eigenes Symbol steht rechts ein Pfeil (öffnet ein Auswahlfenster). */
-export function Chip({ label, active, icon, wide, fit, small, plain, onPress }: { label: string; active?: boolean; /** nur so breit wie der Text, außerhalb von `ChipRow` */ fit?: boolean; /** so hoch wie `RoundButton`, z. B. im Fenster unter der Karte */ small?: boolean; /** ohne Pfeil: schaltet direkt um, statt ein Fenster zu öffnen */ plain?: boolean; /** etwas breiter, damit „Alle Sportarten“ ganz zu lesen ist */ wide?: boolean; icon?: ReactNode; onPress: () => void }) {
+export function Chip({ label, name, active, icon, wide, fit, small, plain, onPress }: { label: string; /** für die Sprachausgabe, wenn die Beschriftung allein nicht reicht */ name?: string; active?: boolean; /** nur so breit wie der Text, außerhalb von `ChipRow` */ fit?: boolean; /** so hoch wie `RoundButton`, z. B. im Fenster unter der Karte */ small?: boolean; /** ohne Pfeil: schaltet direkt um, statt ein Fenster zu öffnen */ plain?: boolean; /** etwas breiter, damit „Alle Sportarten“ ganz zu lesen ist */ wide?: boolean; icon?: ReactNode; onPress: () => void }) {
   const c = useColors();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[styles.chip, fit ? styles.fit : { flex: wide ? 1.5 : 1 }, small && styles.small, { backgroundColor: active ? c.accentSoft : c.surface2 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: !!active }} style={[styles.chip, fit ? styles.fit : { flex: wide ? 1.5 : 1 }, small && styles.small, { backgroundColor: active ? c.accentSoft : c.surface2 }]}>
       {icon}
-      <Text style={{ flexShrink: 1, fontSize: small ? 13 : 14, fontWeight: '600', color: active ? c.accentText : c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
+      <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: '600', color: active ? c.accentText : c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
         {label}
       </Text>
       {!icon && !plain && <ChevronDown size={14} color={active ? c.accentText : c.muted} />}
@@ -33,7 +34,36 @@ export function ChipRow({ children, count, style }: { children: ReactNode; count
   );
 }
 
+/**
+ * Knöpfe (`fit`) in einer Zeile zum seitlichen Wischen. Reicht über den Seitenrand (16) hinaus, damit man sieht, dass es weitergeht.
+ * In der PC-Ansicht stehen sie untereinander, denn mit der Maus lässt sich nicht wischen. In der Handy-Ansicht am PC rollt das Mausrad.
+ */
+export function ChipScroll({ children }: { children: ReactNode }) {
+  const pc = usePcLayout();
+  const box = useRef<ScrollView>(null);
+  useEffect(() => {
+    const el = IS_WEB && !pc && (box.current?.getScrollableNode() as HTMLElement | undefined);
+    if (!el) return;
+    const roll = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth) return;
+      el.scrollLeft += e.deltaY;
+      e.preventDefault();
+    };
+    el.addEventListener('wheel', roll, { passive: false });
+    return () => el.removeEventListener('wheel', roll);
+  }, [pc]);
+  if (pc) return <View style={styles.wrap}>{children}</View>;
+  return (
+    <ScrollView ref={box} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={styles.scrollRow}>
+      {children}
+    </ScrollView>
+  );
+}
+
 const styles = StyleSheet.create({
+  scroll: { marginHorizontal: -16, flexGrow: 0 },
+  scrollRow: { gap: 6, paddingHorizontal: 16 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   row: { flexDirection: 'row', gap: 6 },
   // gleicher Innenabstand wie ein Knopf, sonst werden die Knöpfe daneben breiter
   gap: { flex: 1, paddingHorizontal: 6 },

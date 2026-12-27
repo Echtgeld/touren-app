@@ -25,8 +25,8 @@ export function RecordingSettings() {
     return (
       <View style={styles.settingRow}>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{title}</Text>
-          <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>{text}</Text>
+          <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>{title}</Text>
+          <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>{text}</Text>
         </View>
         <Switch value={value} trackColor={{ true: c.accent }} onValueChange={onChange} />
       </View>
@@ -35,13 +35,13 @@ export function RecordingSettings() {
 
   return (
     <View style={{ gap: 12 }}>
-      <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>Sprachansage</Text>
+      <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>Sprachansage</Text>
       <Segmented
         options={ANNOUNCE}
         value={rs.announceKm === 0 ? 'Aus' : rs.announceKm === 1 ? 'Jeden km' : 'Alle 5 km'}
         onChange={(v) => updateRs({ announceKm: v === 'Aus' ? 0 : v === 'Jeden km' ? 1 : 5 })}
       />
-      <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>Sagt Distanz und Zeit an, auch bei gesperrtem iPhone.</Text>
+      <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>Sagt Distanz und Zeit an, auch bei gesperrtem iPhone.</Text>
       {switchRow('Akku-Sparmodus', 'GPS etwas ungenauer und seltener. Hält deutlich länger, Distanz kann leicht abweichen.', rs.powerSave, (v) => updateRs({ powerSave: v }))}
       {switchRow(
         'Spur an Wege anpassen',
@@ -62,7 +62,7 @@ export function RecordingSettings() {
         rs.turnHints,
         (v) => updateRs({ turnHints: v }),
       )}
-      <Text style={{ fontSize: 14, color: c.muted, lineHeight: 20 }}>
+      <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
         Auto-Pause ist immer aktiv: Stehst du, läuft die Bewegungszeit nicht weiter. Beim Aufzeichnen siehst du dann oben „Auto-Pause“.
       </Text>
     </View>

@@ -113,8 +113,8 @@ export async function stopExtras(keep = false) {
   }
 }
 
-/** Wird mit jedem Paket neuer GPS-Punkte aufgerufen (auch im Hintergrund). */
-export async function onLocations(locs: Loc[], startedAt: number) {
+/** Wird mit jedem Paket neuer GPS-Punkte aufgerufen (auch im Hintergrund). `ride`: Bus oder Auto, dort zählen keine Gipfel. */
+export async function onLocations(locs: Loc[], startedAt: number, ride = false) {
   const e = load();
   if (!e) return;
   const s = getRecSettings();
@@ -143,7 +143,7 @@ export async function onLocations(locs: Loc[], startedAt: number) {
   }
 
   // Gipfel: dieselbe Erkennung wie bei der gespeicherten Tour, hier nur auf den neuen Punkten
-  if (s.peakAlert && locs.length) {
+  if (s.peakAlert && !ride && locs.length) {
     try {
       const pts = (e.last ? [e.last, ...locs] : locs).map((l) => ({ ...l, ele: null, speed: null, seg: 0 }));
       for (const p of findPeaks(pts)) {

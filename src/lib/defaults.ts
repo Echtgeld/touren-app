@@ -22,6 +22,12 @@ export const DEFAULTS = {
   planSport: 'zuletzt',
   /** Zeit beim Planen: 'durchschnitt', 'persoenlich' oder 'beide' (siehe planTime.ts) */
   planTime: 'persoenlich',
+  /** Gleiche Strecke: so viel Prozent des Wegs müssen übereinstimmen (siehe sameRoute.ts) */
+  sameRoute: '95',
+  /** Gipfelnamen auf Karten: 'auto' = nur wo Platz ist, 'immer' oder 'aus' */
+  peakNames: 'auto',
+  /** Gipfel neben einer Tour: so viele Kilometer weit */
+  peakRange: '3',
 } as const;
 
 export type DefaultKey = keyof typeof DEFAULTS;
@@ -51,6 +57,17 @@ export const STATS_PERIODS = [
 ];
 export const STATS_METRICS = (['Touren', 'Zeit', 'Distanz', 'Aufstieg', 'Gipfel'] as const).map((x) => ({ id: x, label: x }));
 export const STATS_MODES = ['Wochen', 'Monate', 'Jahre'].map((x) => ({ id: x, label: x }));
+export const SAME_ROUTE = [
+  { id: '90', label: 'Locker (90 %)' },
+  { id: '95', label: 'Normal (95 %)' },
+  { id: '98', label: 'Streng (98 %)' },
+];
+export const PEAK_NAMES = [
+  { id: 'auto', label: 'Automatisch' },
+  { id: 'immer', label: 'Immer' },
+  { id: 'aus', label: 'Aus' },
+];
+export const PEAK_RANGES = ['1', '2', '3', '5', '10'].map((x) => ({ id: x, label: `${x} km` }));
 export const TOUR_VIEWS = [
   { id: 'liste', label: 'Liste' },
   { id: 'karte', label: 'Kartenansicht' },

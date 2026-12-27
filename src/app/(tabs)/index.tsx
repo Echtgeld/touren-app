@@ -23,7 +23,7 @@ import { SportPicker } from '@/components/SportPicker';
 import { type SheetStage, SwipeSheet } from '@/components/SwipeSheet';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Button, RoundButton } from '@/components/ui';
-import { addMarker, deletePlan, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, speedKindOf, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
+import { addMarker, deletePlan, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, markAsRide, RIDE, speedKindOf, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
 import { clock, distanceParts, meterParts, meters, type Parts, speedParts } from '@/lib/format';
 import { avgSpeedReady, buildProfile, computeStats, haversine, type ProfilePoint, toLineString, type TourStats } from '@/lib/geo';
 import { MARKER_KINDS } from '@/lib/markers';
@@ -33,6 +33,7 @@ import { findPeaks, mergePeaks, PEAK_RADIUS, type PeakVisit } from '@/lib/peaks'
 import { getHome } from '@/lib/home';
 import type { Place } from '@/lib/placeSearch';
 import { fillMissingPlaces } from '@/lib/places';
+import { tourLooksLikeRide } from '@/lib/rides';
 import { ensurePermissions, pauseRecording, restoreRecording, resumeRecording, startRecording, stopRecording } from '@/lib/recorder';
 import { boxOf, fitBox } from '@/lib/mapFit';
 import { FLOAT_GAP, radius, shadow, useColors } from '@/theme/colors';
@@ -165,7 +166,7 @@ export default function RecordScreen() {
     const scan = peakScan.current;
     if (scan.tourId !== s.tourId || pts.length < scan.count) Object.assign(scan, { tourId: s.tourId, count: 0, found: [] });
     if (pts.length > scan.count) {
-      scan.found = mergePeaks(scan.found, findPeaks(pts.slice(Math.max(0, scan.count - 1))));
+      if (tour.sport !== RIDE) scan.found = mergePeaks(scan.found, findPeaks(pts.slice(Math.max(0, scan.count - 1))));
       scan.count = pts.length;
     }
     setPeaks(scan.found);
@@ -263,6 +264,7 @@ export default function RecordScreen() {
           const src = guideSource();
           if (src?.planId && getPlan(src.planId)?.source === 'ziel') removeGuide();
           if (id) {
+            if (await askRide(id)) markAsRide(id);
             // Spur an die Wege anpassen (Einstellung, braucht Internet, sonst bleibt sie wie aufgezeichnet)
             setBusy('Spur wird an die Wege angepasst …');
             try {
@@ -279,6 +281,17 @@ export default function RecordScreen() {
         },
       },
     ]);
+  }
+
+  /** Passt das Tempo zu Bus oder Auto, einmal nachfragen. So verfälscht eine vergessene Umstellung die Statistik nicht. */
+  function askRide(id: number): Promise<boolean> {
+    if (!tourLooksLikeRide(id)) return Promise.resolve(false);
+    return new Promise((resolve) =>
+      Alert.alert('Als Fahrt speichern?', 'Das Tempo passt zu Bus oder Auto. Eine Fahrt zählt nicht in der Statistik. Ändern kannst du das jederzeit beim Bearbeiten der Tour.', [
+        { text: 'Nein, als Tour', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Als Fahrt', onPress: () => resolve(true) },
+      ]),
+    );
   }
 
   async function onPauseToggle() {
@@ -634,7 +647,7 @@ export default function RecordScreen() {
         <Pressable onPress={() => setGuideSheet(true)} style={[styles.guideChip, { top: insets.top + 12, backgroundColor: c.surface }, shadow]}>
           <View style={styles.guideRow}>
             <Navigation size={16} color={back ? '#F08C00' : '#2F6FDE'} />
-            <Text style={{ flex: 1, color: c.text, fontWeight: '600' }} numberOfLines={1}>{back ? 'Zurück zum Start' : `Vorlage: ${guide.name}`}</Text>
+            <Text style={{ fontSize: 15, flex: 1, color: c.text, fontWeight: '600' }} numberOfLines={1}>{back ? 'Zurück zum Start' : `Vorlage: ${guide.name}`}</Text>
             <Ellipsis size={18} color={c.muted} />
             <Pressable hitSlop={10} onPress={removeGuide}>
               <X size={18} color={c.muted} />
@@ -806,15 +819,16 @@ export default function RecordScreen() {
         {recording ? (
           <View style={[styles.fixed, { backgroundColor: c.surface2 }]}>
             <View style={styles.timeRow}>
-              <View style={{ flex: 1 }}>
+              {/* gleiche Spalten wie „Pause“ und „Beenden“ darunter, der Pfeil liegt am Rand darüber */}
+              <View style={styles.timeCell}>
                 <Text style={[styles.time, { color: c.text }]}>{clock(stats?.movingTime ?? 0)}</Text>
-                <Text style={[styles.label, { color: c.muted, textAlign: 'left' }]}>Bewegungszeit</Text>
+                <Text style={[styles.label, { color: c.muted }]}>Bewegungszeit</Text>
               </View>
-              <View style={{ alignItems: 'flex-end' }}>
+              <View style={styles.timeCell}>
                 <Text style={[styles.time, { color: c.text }]}>{clock(stats?.totalTime ?? 0)}</Text>
-                <Text style={[styles.label, { color: c.muted, textAlign: 'right' }]}>Gesamtzeit</Text>
+                <Text style={[styles.label, { color: c.muted }]}>Gesamtzeit</Text>
               </View>
-              <RoundButton variant="surface" icon={stage === 0 ? ChevronUp : ChevronDown} label={stage === 0 ? 'Werte aufklappen' : 'Fenster zuklappen'} onPress={() => setStage(stage === 0 ? 1 : 0)} />
+              <RoundButton variant="surface" style={styles.fold} icon={stage === 0 ? ChevronUp : ChevronDown} label={stage === 0 ? 'Werte aufklappen' : 'Fenster zuklappen'} onPress={() => setStage(stage === 0 ? 1 : 0)} />
             </View>
             <View style={styles.buttons}>
               {/* wie bei Komoot: „Fortsetzen“ zeigt schon, dass pausiert ist */}
@@ -916,7 +930,9 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   fixed: { borderRadius: radius.card, padding: 10, gap: 6 },
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  timeCell: { flex: 1, alignItems: 'center' },
+  fold: { position: 'absolute', right: 0 },
   time: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   buttons: { flexDirection: 'row', gap: 10 },
 });

@@ -4,7 +4,7 @@ import { computeStats, simplifyLine, type SpeedKind, type TourStats, type TrackP
 import { geoidHeight } from './geoid';
 import { findPeaks, mergePeaks, type PeakVisit } from './peaks';
 import { type RestoreResult, restoreFrom } from './restoreDb';
-import { brouterProfile } from './routing';
+import { brouterProfile, speedKind } from './routing';
 import { applyDelta, getStand, setupSync, type Stand, touchTour, writeDelta } from './syncDb';
 
 // Alle Daten liegen nur in dieser Datei auf dem iPhone.
@@ -63,7 +63,8 @@ db.execSync(`
     ('wandern', 'Wandern', 'hike', 0),
     ('rad', 'Fahrrad', 'bike', 1),
     ('mtb', 'Mountainbike', 'mtb', 2),
-    ('laufen', 'Laufen', 'run', 3);
+    ('laufen', 'Laufen', 'run', 3),
+    ('fahrt', 'Fahrt', 'car', 999);
 `);
 
 db.execSync(`
@@ -136,9 +137,19 @@ setupSync(db);
 
 export type Sport = { id: string; name: string; icon: string; sort: number; hidden: number };
 
+/**
+ * Sportart für Bus und Auto. Solche Aufzeichnungen zählen nirgends mit: nicht bei den Touren, in der Statistik,
+ * bei Gipfeln, Strecken und dem eigenen Tempo. Deshalb liefern `listTours` und `listPeakVisits` sie nicht.
+ */
+export const RIDE = 'fahrt';
+
+/** Alle Sportarten mit „Fahrt“ (immer zuletzt), z. B. zum Aufzeichnen */
 export function listSports(): Sport[] {
-  return db.getAllSync<Sport>('SELECT * FROM sports WHERE hidden = 0 ORDER BY sort, name');
+  return db.getAllSync<Sport>(`SELECT * FROM sports WHERE hidden = 0 OR id = '${RIDE}' ORDER BY id = '${RIDE}', sort, name`);
 }
+
+/** Sportarten, die mitzählen, also ohne „Fahrt“ */
+export const tourSports = () => listSports().filter((s) => s.id !== RIDE);
 
 /** Liefert auch ausgeblendete Sportarten, damit alte Touren ihren Namen behalten. */
 export function getSport(id: string): Sport | null {
@@ -147,7 +158,7 @@ export function getSport(id: string): Sport | null {
 
 export function addSport(name: string, icon: string): string {
   const id = `s${Date.now()}`;
-  const max = db.getFirstSync<{ m: number | null }>('SELECT MAX(sort) AS m FROM sports')?.m ?? 0;
+  const max = db.getFirstSync<{ m: number | null }>('SELECT MAX(sort) AS m FROM sports WHERE id <> ?', RIDE)?.m ?? 0;
   db.runSync('INSERT INTO sports (id, name, icon, sort) VALUES (?, ?, ?, ?)', id, name, icon, max + 1);
   return id;
 }
@@ -173,7 +184,9 @@ export function getLastSport(): string | null {
   return db.getFirstSync<{ value: string }>('SELECT value FROM state WHERE key = ?', 'lastSport')?.value ?? null;
 }
 
+/** „Fahrt“ wird nicht gemerkt, sonst wäre sie bei der nächsten Tour vorausgewählt */
 export function setLastSport(id: string) {
+  if (id === RIDE) return;
   db.runSync('INSERT OR REPLACE INTO state (key, value) VALUES (?, ?)', 'lastSport', id);
 }
 
@@ -306,7 +319,7 @@ export function setTourPace(tourId: number, stamp: string, data: string) {
 /** Tempo-Glättung je Sportart: Rad oder zu Fuß */
 export function speedKindOf(sportId: string | null | undefined): SpeedKind {
   const sp = sportId ? getSport(sportId) : null;
-  return brouterProfile(sp?.icon, sp?.name).kind;
+  return speedKind(brouterProfile(sp?.icon, sp?.name).kind);
 }
 
 /**
@@ -381,7 +394,13 @@ export function getTour(id: number): Tour | null {
   return db.getFirstSync<Tour>('SELECT * FROM tours WHERE id = ?', id);
 }
 
+/** Alle Touren ohne Fahrten (siehe RIDE), neueste zuerst */
 export function listTours(): Tour[] {
+  return db.getAllSync<Tour>('SELECT * FROM tours WHERE ended_at IS NOT NULL AND sport <> ? ORDER BY started_at DESC', RIDE);
+}
+
+/** Alle Touren und Fahrten, neueste zuerst */
+export function listAllTours(): Tour[] {
   return db.getAllSync<Tour>('SELECT * FROM tours WHERE ended_at IS NOT NULL ORDER BY started_at DESC');
 }
 
@@ -455,7 +474,18 @@ export function toursWithoutPlace(): Tour[] {
 }
 
 export function updateTourInfo(id: number, name: string, notes: string, rating: number | null, sport: string) {
+  const before = getTour(id);
   db.runSync('UPDATE tours SET name = ?, notes = ?, rating = ?, sport = ? WHERE id = ?', name, notes || null, rating, sport, id);
+  // Tempo-Glättung und Gipfel hängen von der Sportart ab
+  if (before?.ended_at && before.sport !== sport) finishTour(id, before.ended_at);
+}
+
+/** Tour nachträglich als Fahrt führen. Ein automatisch vergebener Name („Wanderung am Morgen“) passt sich an. */
+export function markAsRide(id: number) {
+  const t = getTour(id);
+  if (!t) return;
+  const name = t.name === defaultName(t.sport, t.started_at) ? defaultName(RIDE, t.started_at) : t.name;
+  updateTourInfo(id, name, t.notes ?? '', t.rating, RIDE);
 }
 
 export function deleteTour(id: number) {
@@ -596,7 +626,7 @@ export type PeakVisitRow = TourPeak & { sport: string; tour_name: string; starte
 /** Gipfel einer Tour neu ermitteln und speichern */
 function savePeaks(tourId: number, points: TrackPoint[]) {
   let found: PeakVisit[] = [];
-  try {
+  if (getTour(tourId)?.sport !== RIDE) try {
     found = findPeaks(points);
     // Beim Aufzeichnen gemeldete Gipfel bleiben, auch wenn die an die Wege angepasste Spur etwas weiter weg liegt
     if (hasMatchedPoints(tourId)) found = mergePeaks(found, findPeaks(getRawPoints(tourId)));
@@ -632,7 +662,8 @@ export function listTourPeaks(tourId: number): TourPeak[] {
 export function listPeakVisits(): PeakVisitRow[] {
   return db.getAllSync<PeakVisitRow>(
     `SELECT p.peak_id AS id, p.tour_id, p.name, p.ele, p.lat, p.lon, p.t, t.sport, t.name AS tour_name, t.started_at
-       FROM tour_peaks p JOIN tours t ON t.id = p.tour_id WHERE t.ended_at IS NOT NULL ORDER BY p.t DESC`,
+       FROM tour_peaks p JOIN tours t ON t.id = p.tour_id WHERE t.ended_at IS NOT NULL AND t.sport <> ? ORDER BY p.t DESC`,
+    RIDE,
   );
 }
 

@@ -1,6 +1,6 @@
 import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, OfflineManager, UserLocation } from '@maplibre/maplibre-react-native';
 import { usePreventRemove } from '@react-navigation/native';
-import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
 import { ArrowLeft, ArrowLeftRight, ChevronDown, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, House, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Navigation, Pencil, Repeat, Save, Search, Share2, Square, SquareCheck, Star, Trash, Undo2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -12,11 +12,13 @@ import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { GradeLegend } from '@/components/GradeLegend';
 import { WayBar } from '@/components/WayBar';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
+import { peakLabel, peakNameStyle } from '@/components/PeakLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { Button, ValueGrid } from '@/components/ui';
-import { deletePlan, getLastSport, getPlan, getSetting, getSport, listSports, listTours, renamePlan, sportWord, savePlan, setPlanRating, setSetting } from '@/lib/db';
+import { ZOOM_COLOR, ZoomFoot } from '@/components/ZoomFoot';
+import { deletePlan, getLastSport, getPlan, getSetting, getSport, listTours, renamePlan, sportWord, savePlan, setPlanRating, setSetting, tourSports } from '@/lib/db';
 import { duration, km, kmh, meters, kmExact } from '@/lib/format';
-import { gradeColors, haversine, type ProfilePoint } from '@/lib/geo';
+import { climbText, gradeColors, haversine, type ProfilePoint } from '@/lib/geo';
 import { sharePlanGpx } from '@/lib/importExport';
 import { getHome, homePlace } from '@/lib/home';
 import { peaksInBounds } from '@/lib/peaks';
@@ -32,17 +34,18 @@ import { PlaceSheet } from '@/components/PlaceSheet';
 import { SwipeSheet } from '@/components/SwipeSheet';
 import { NameDialog } from '@/components/NameDialog';
 import { getDefault } from '@/lib/defaults';
-import { planTime } from '@/lib/planTime';
+import { planAverage, planTime } from '@/lib/planTime';
 import { IS_WEB, NO_LOCATION, usePcLayout } from '@/lib/platform';
 import { currentPosition, startCenter } from '@/lib/position';
 import { useAppActive } from '@/lib/useAppActive';
+import { useZoomFit } from '@/lib/useZoomFit';
 
 const FALLBACK: LngLat = [10.3, 47.55];
 
 const NO_WAY = 'Kein Weg gefunden. Gerade Linien werden gezeigt.';
 type PinMode = 'start' | 'ende' | 'zwischen';
 /** Höhe des Fensters beim Start und für einen neuen Punkt, bis sie gemessen ist */
-const PANEL_HEIGHT = 224;
+const PANEL_HEIGHT = 228;
 
 type Pin = { p: LngLat; at: number | null; title: string; follow: boolean; me: LngLat | null | undefined; show: boolean };
 
@@ -149,7 +152,7 @@ export default function PlanEditor() {
   // aus dem Aufzeichnen-Bildschirm geöffnet („Route anpassen“): Speichern führt zurück
   const fromRecording = from === 'aufzeichnen';
   const existing = useMemo(() => (id && id !== 'neu' ? getPlan(Number(id)) : null), [id]);
-  const sports = useMemo(() => listSports(), []);
+  const sports = useMemo(tourSports, []);
   const [planId, setPlanId] = useState<number | null>(existing?.id ?? null);
   const [name, setName] = useState(existing?.name ?? '');
   const [sport, setSport] = useState<string>(() => {
@@ -198,6 +201,8 @@ export default function PlanEditor() {
   const [moving, setMoving] = useState<number | null>(null);
   // Stelle im Höhenprofil, die auf der Karte markiert wird
   const [cursor, setCursor, releaseCursor] = useFadingCursor<number>();
+  // Gezoomter Bereich im Höhenprofil (Meter von–bis), auf der Karte lila
+  const [range, setRange] = useState<[number, number] | null>(null);
   // Vorhandene Planung: gespeicherte Linie zeigen, erst nach einer Änderung neu berechnen
   const keepStored = useRef(!!existing);
   // Rückgängig / Wiederholen: frühere und rückgängig gemachte Stände der Punkteliste
@@ -272,13 +277,15 @@ export default function PlanEditor() {
     const list = peaksInBounds(view.bounds, view.zoom < 12 ? 60 : 200);
     return {
       type: 'FeatureCollection' as const,
-      features: list.map((p) => ({
+      features: list.map((p, i) => ({
         type: 'Feature' as const,
-        properties: { label: p.ele != null ? `${p.name}\n${Math.round(p.ele)} m` : p.name },
+        properties: { label: peakLabel(p), rang: i },
         geometry: { type: 'Point' as const, coordinates: [p.lon, p.lat] },
       })),
     };
   }, [view]);
+
+  const peakNames = peakNameStyle();
 
   // Zuhause als schneller Vorschlag, beim Öffnen der Suche frisch gelesen
   const home = useMemo(() => (searchOpen ? getHome() : null), [searchOpen]);
@@ -425,7 +432,7 @@ export default function PlanEditor() {
       const line = JSON.parse(existing.line) as RoutePoint[];
       const r = routeFromLine(line, kind.kind);
       if (existing.routed === 1 && !straight.some(Boolean)) rememberShapes(points, line, kind.profile, kind.kind);
-      setRoute({ ...r, distance: existing.distance, ascent: existing.ascent, descent: existing.descent, duration: existing.duration, routed: existing.routed === 1 });
+      setRoute({ ...r, distance: existing.distance, ascent: existing.ascent, descent: existing.descent, duration: planAverage(existing), routed: existing.routed === 1 });
       return;
     }
     setCursor(null);
@@ -509,6 +516,32 @@ export default function PlanEditor() {
       return { x: d, y: p[2] ?? null };
     });
   }, [route]);
+
+  // Andere Route: Der gezoomte Bereich passt nicht mehr
+  const routeChanged = useRef(false);
+  useEffect(() => {
+    routeChanged.current = range != null;
+    setRange(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route]);
+  const rangeLine = useMemo(() => {
+    if (!range || !route) return null;
+    const part = route.line.filter((_, i) => profile[i] && profile[i].x >= range[0] && profile[i].x <= range[1]);
+    return part.length > 1 ? part : null;
+  }, [range, route, profile]);
+  function showAll() {
+    setRange(null);
+    if (bbox) cameraRef.current?.fitBounds(fitBox(bbox, mapSize, fit), { padding: fit, duration: 500 });
+  }
+  // Karte auf den gezoomten Bereich, beim Herauszoomen wieder auf die ganze Tour, nach einer Änderung der Route bleibt sie stehen
+  useZoomFit(range, () => {
+    if (routeChanged.current) {
+      routeChanged.current = false;
+      return;
+    }
+    const box = rangeLine ? boxOf(rangeLine) : bbox;
+    if (box) cameraRef.current?.fitBounds(fitBox(box, mapSize, fit), { padding: fit, duration: 500 });
+  });
 
   const eleRange = useMemo(() => {
     const ys = profile.map((q) => q.y).filter((y): y is number => y != null);
@@ -847,7 +880,7 @@ export default function PlanEditor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saveNext, draft]);
 
-  // Zurück mit ungespeicherten Punkten: erst fragen, auch beim Wischen vom Rand
+  // Zurück mit ungespeicherten Punkten: erst fragen
   const navigation = useNavigation();
   const [leaving, setLeaving] = useState<null | (() => void)>(null);
   /** Bildschirm ohne Nachfrage verlassen, sobald die Sperre aufgehoben ist */
@@ -999,7 +1032,7 @@ export default function PlanEditor() {
   const mapButtons = (
     <>
       <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={goBack} style={pc ? undefined : { position: 'absolute', top, left: FLOAT_GAP }} />
-      {pc && <Text style={{ flex: 1, fontSize: 18, fontWeight: '800', color: c.text }} numberOfLines={1}>{name || 'Tour planen'}</Text>}
+      {pc && <Text style={{ flex: 1, fontSize: 17, fontWeight: '800', color: c.text }} numberOfLines={1}>{name || 'Tour planen'}</Text>}
       <MapRoundButton icon={Ellipsis} label="Mehr" onPress={() => setMenu(true)} style={pc ? undefined : { position: 'absolute', top, right: FLOAT_GAP }} />
     </>
   );
@@ -1018,12 +1051,12 @@ export default function PlanEditor() {
     <View style={{ gap: 8 }}>
       <Pressable accessibilityRole="search" onPress={() => setSearchOpen(true)} style={[styles.searchBox, { backgroundColor: c.surface2 }]}>
         <Search size={18} color={c.muted} />
-        <Text style={{ flex: 1, fontSize: 16, color: c.muted }} numberOfLines={1} allowFontScaling={false}>Ort oder Gipfel suchen</Text>
+        <Text style={{ flex: 1, fontSize: 15, color: c.muted }} numberOfLines={1} allowFontScaling={false}>Ort oder Gipfel suchen</Text>
       </Pressable>
       {points.length === 0 && (
         <Pressable onPress={startHere} style={[styles.searchBox, { backgroundColor: c.surface2 }]}>
           <LocateFixed size={18} color={c.accent} />
-          <Text style={{ flex: 1, fontSize: 16, fontWeight: '600', color: c.text }} numberOfLines={1} allowFontScaling={false}>Mein Standort als Start</Text>
+          <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={1} allowFontScaling={false}>Mein Standort als Start</Text>
         </Pressable>
       )}
     </View>
@@ -1037,7 +1070,6 @@ export default function PlanEditor() {
   const none = draft ? '…' : '–';
   const values = (
     <ValueGrid
-      small
       fixed
       columns={4}
       items={[
@@ -1054,15 +1086,19 @@ export default function PlanEditor() {
         <>
           {/* Platz über dem Diagramm für die Werte am Cursor */}
           <View style={{ paddingTop: 20 }}>
-            <ProfileChart data={profile} unit="m" color={c.elevation} height={144} bands={grades} cursor={cursor} onCursor={setCursor} onRelease={releaseCursor} label={(i) => `${km(profile[i].x)} · ${profile[i].y != null ? meters(profile[i].y!) : '–'}`} />
+            <ProfileChart data={profile} unit="m" color={c.elevation} height={144} bands={grades} cursor={cursor} onCursor={setCursor} onRelease={releaseCursor} xRange={range} onZoom={setRange} label={(i) => `${km(profile[i].x)} · ${profile[i].y != null ? meters(profile[i].y!) : '–'}`} />
           </View>
-          <GradeLegend size={11} />
+          <GradeLegend size={12} />
+          <ZoomFoot
+            text={range ? `${km(range[1] - range[0])}${rangeLine ? climbText(rangeLine.map((p) => ({ ele: p[2] ?? null }))) : ''}` : null}
+            hint="Ziehen zeigt die Stelle, zwei Finger zoomen"
+            onReset={showAll}
+          />
         </>
       )}
       {ways && <WayBar ways={ways} />}
       {/* Weitere Details wie bei Komoot: höchster und tiefster Punkt, Ø-Tempo */}
       <ValueGrid
-        small
         columns={3}
         items={[
           { label: 'Höchster Punkt', value: eleRange ? meters(eleRange.max) : '–' },
@@ -1079,17 +1115,19 @@ export default function PlanEditor() {
   );
   const tools = (
     <View style={{ flexDirection: 'row', gap: 4 }}>
-      <Tool icon={Undo2} label="Zurück" disabled={!pin && undoStack.current.length === 0} onPress={undo} />
-      <Tool icon={Redo2} label="Vorwärts" disabled={redoStack.current.length === 0 && !redoPin.current} onPress={redo} />
-      <Tool icon={Repeat} label="Rundtour" disabled={!canLoop} active={loop} onPress={roundTrip} />
-      <Tool icon={ArrowLeftRight} label="Umkehren" disabled={points.length < 2} onPress={reverse} />
-      <Tool icon={Save} label={dirty || !planId ? 'Speichern' : 'Gespeichert'} disabled={(!route && !draft) || !!saveNext} onPress={() => save(fromRecording ? backToRecording : undefined)} />
-      {!IS_WEB && <Tool icon={Navigation} label="Nachfahren" disabled={(!route && !draft) || !!saveNext} onPress={follow_} accent />}
+      <Tool icon={Undo2} label="Zurück" iconOnly disabled={!pin && undoStack.current.length === 0} onPress={undo} />
+      <Tool icon={Redo2} label="Vorwärts" iconOnly disabled={redoStack.current.length === 0 && !redoPin.current} onPress={redo} />
+      <Tool icon={Repeat} label="Rundtour" share={58} disabled={!canLoop} active={loop} onPress={roundTrip} />
+      <Tool icon={ArrowLeftRight} label="Umkehren" share={64} disabled={points.length < 2} onPress={reverse} />
+      <Tool icon={Save} label={dirty || !planId ? 'Speichern' : 'Gespeichert'} share={76} disabled={(!route && !draft) || !!saveNext} onPress={() => save(fromRecording ? backToRecording : undefined)} />
+      {!IS_WEB && <Tool icon={Navigation} label="Nachfahren" share={72} disabled={(!route && !draft) || !!saveNext} onPress={follow_} accent />}
     </View>
   );
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {/* Zurück nur über den Pfeil: Beim Ziehen im Höhenprofil würde sonst die ganze Seite mitwischen */}
+      <Stack.Screen options={{ gestureEnabled: false }} />
       <View style={{ flex: 1, flexDirection: pc ? 'row' : 'column' }}>
       <View style={{ flex: 1 }}>
         {(existing || center) && appActive ? (
@@ -1103,7 +1141,7 @@ export default function PlanEditor() {
             // Sportart als Knopf auf der Karte (spart die Zeile unten)
             <SportPicker key="sport" sports={sports} value={sport} onChange={(s) => { setSport(s); setDirty(true); }} mapButton />,
             route && !IS_WEB && <MapRoundButton key="offline" icon={CloudDownload} label="Karte offline speichern" onPress={saveOffline} />,
-            bbox && <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={() => cameraRef.current?.fitBounds(fitBox(bbox, mapSize, fit), { padding: fit, duration: 500 })} />,
+            bbox && <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={showAll} />,
             <MapRoundButton key="ort" icon={LocateFixed} label="Mein Standort" onPress={locate} />,
             <MapTypeButton key="typ" scope="planen" />,
           ]}
@@ -1125,19 +1163,7 @@ export default function PlanEditor() {
           {peakData && (
             <GeoJSONSource id="gipfel" data={peakData}>
               <Layer id="gipfel-punkt" type="circle" paint={{ 'circle-radius': 4, 'circle-color': '#8A5A2B', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5 }} />
-              <Layer
-                id="gipfel-name"
-                type="symbol"
-                layout={{
-                  'text-field': ['get', 'label'],
-                  'text-font': ['Noto Sans Regular'],
-                  'text-size': 12,
-                  'text-offset': [0, 0.6],
-                  'text-anchor': 'top',
-                  'text-optional': true,
-                }}
-                paint={{ 'text-color': '#5A3A1B', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 }}
-              />
+              {peakNames && <Layer id="gipfel-name" {...peakNames} />}
             </GeoJSONSource>
           )}
           {mine && (
@@ -1156,6 +1182,12 @@ export default function PlanEditor() {
             <GeoJSONSource id="plan-gerade" data={partsFeature(drawn, false)}>
               <Layer id="plan-gerade-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.8 }} />
               <Layer id="plan-gerade-line" type="line" layout={{ 'line-cap': 'butt', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 5, 'line-dasharray': [1.5, 1.2] }} />
+            </GeoJSONSource>
+          )}
+          {rangeLine && (
+            <GeoJSONSource id="bereich" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: rangeLine.map((q) => [q[0], q[1]]) } }}>
+              <Layer id="bereich-rand" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 10 }} />
+              <Layer id="bereich-linie" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ZOOM_COLOR, 'line-width': 6 }} />
             </GeoJSONSource>
           )}
           {openLines.length > 0 && (
@@ -1209,7 +1241,7 @@ export default function PlanEditor() {
         ) : (
           <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', gap: 10 }]}>
             <ActivityIndicator color={c.accent} />
-            <Text style={{ color: c.muted }}>Standort wird bestimmt …</Text>
+            <Text style={{ fontSize: 15, color: c.muted }}>Standort wird bestimmt …</Text>
           </View>
         )}
         {!pc && mapButtons}
@@ -1217,18 +1249,18 @@ export default function PlanEditor() {
           <View style={[styles.notes, { top: top + MAP_BUTTON + 8 }]}>
             {moving != null && (
               <Pressable onPress={() => setMoving(null)} style={[styles.hintRow, { backgroundColor: '#FFD43B' }, shadow]}>
-                <Text style={{ flex: 1, fontSize: 14, fontWeight: '700', color: '#222' }}>Tippe auf die neue Stelle für Punkt {marker(moving)}</Text>
+                <Text style={{ flex: 1, fontSize: 15, fontWeight: '700', color: '#222' }}>Tippe auf die neue Stelle für Punkt {marker(moving)}</Text>
                 <X size={18} color="#222" />
               </Pressable>
             )}
             {back && (
               <View style={[styles.hintRow, { backgroundColor: c.surface }, pc && { alignSelf: 'flex-start', width: 420 }, shadow]}>
                 <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '600', color: c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>{back.text}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>{back.text}</Text>
                   {/* Gleich hoch, ob noch gesucht wird oder nicht */}
                   <View style={{ height: 44, justifyContent: 'center' }}>
                   {!back.other && (
-                    <Text style={{ fontSize: 14, color: c.muted }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
+                    <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
                       {back.other === null ? 'Kein anderer Rückweg ohne großen Umweg' : 'Anderer Rückweg wird gesucht …'}
                     </Text>
                   )}
@@ -1432,20 +1464,24 @@ function Choice({ label, on, onPress, disabled, check }: { label: string; on: bo
   );
 }
 
-/** Kleiner Knopf in der Leiste unter der Karte: Symbol mit Beschriftung */
-function Tool({ icon: Icon, label, onPress, disabled, accent, active }: { icon: typeof Undo2; label: string; onPress: () => void; disabled?: boolean; accent?: boolean; /** eingeschaltet, nochmal tippen schaltet aus */ active?: boolean }) {
+/** Kleiner Knopf in der Leiste unter der Karte: Symbol mit Beschriftung, `iconOnly` schmal und nur das Symbol */
+function Tool({ icon: Icon, label, onPress, disabled, accent, active, iconOnly, share = 64 }: { icon: typeof Undo2; label: string; iconOnly?: boolean; /** Anteil an der Breite, passend zur Länge der Beschriftung */ share?: number; onPress: () => void; disabled?: boolean; accent?: boolean; /** eingeschaltet, nochmal tippen schaltet aus */ active?: boolean }) {
   const c = useColors();
   const fg = accent ? c.onAccent : active ? c.accentText : c.text;
   return (
     <Pressable
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.tool, { backgroundColor: accent ? c.accent : active ? c.accentSoft : c.surface2, borderColor: active ? c.accent : 'transparent', opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.tool, iconOnly ? styles.toolIcon : { flex: share }, { backgroundColor: accent ? c.accent : active ? c.accentSoft : c.surface2, borderColor: active ? c.accent : 'transparent', opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
     >
       <Icon size={19} color={fg} />
-      <Text style={{ fontSize: 9.5, letterSpacing: -0.25, fontWeight: '600', color: fg }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} allowFontScaling={false}>
-        {label}
-      </Text>
+      {!iconOnly && (
+        <Text style={{ fontSize: 12, fontWeight: '600', color: fg }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} allowFontScaling={false}>
+          {label}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -1461,7 +1497,7 @@ function PointList({
   const count = loop ? points.length - 1 : points.length;
   return (
     <BottomSheet visible={visible} title="Wegpunkte" onClose={onClose}>
-      {count === 0 && <Text style={{ color: c.muted }}>Noch keine Punkte gesetzt.</Text>}
+      {count === 0 && <Text style={{ fontSize: 15, color: c.muted }}>Noch keine Punkte gesetzt.</Text>}
       {points.slice(0, count).map((p, i) => (
         <View key={`${i}-${p[0]}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
           <View style={[styles.wp, { backgroundColor: i === 0 ? POINT.start : label(i) === 'B' ? POINT.end : POINT.via }]}>
@@ -1525,7 +1561,8 @@ const styles = StyleSheet.create({
   column: { flex: 1, flexDirection: 'row', gap: 8 },
   choice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: radius.pill },
   radioDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  tool: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 5.5, borderWidth: 1.5, borderRadius: radius.m },
+  toolIcon: { width: 36 },
+  tool: { alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 5.5, borderWidth: 1.5, borderRadius: radius.m },
   hintRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.m },
   cursorDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#2F6FDE', borderWidth: 3, borderColor: '#fff' },
   wp: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
