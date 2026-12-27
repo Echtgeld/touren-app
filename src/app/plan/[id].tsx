@@ -1770,7 +1770,7 @@ function partsFeature(route: RouteResult | Pick<RouteDraft, 'parts'>, routed: bo
 
 const styles = StyleSheet.create({
   // Innenabstand wie beim Fenster der fertigen Route (SwipeSheet), damit die Leiste unten immer an derselben Stelle steht
-  panel: { ...floatPanel, padding: 10, gap: 10 },
+  panel: { ...floatPanel, padding: 10, paddingTop: 13, gap: 10 },
   sheet: { left: FLOAT_GAP, right: FLOAT_GAP, bottom: FLOAT_GAP, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 },
   // Alle Knöpfe im Fenster eines neuen Punkts: gleich hoch, zwei je Zeile gleich breit
   half: { flexGrow: 1, flexShrink: 1, flexBasis: 0, height: 44, minHeight: 44, paddingVertical: 0, paddingHorizontal: 6 },
