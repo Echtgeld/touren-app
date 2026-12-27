@@ -1,4 +1,4 @@
-import { Check, X } from 'lucide-react-native';
+import { ArrowLeft, Check, X } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,10 +13,12 @@ const PAD = 20;
  * Fenster, das von unten hereinfährt. Alle Auswahl- und Eingabefenster der App nutzen es,
  * damit Überschrift, Schriftgrößen und Schließen (X oben rechts oder neben das Fenster tippen) überall gleich sind.
  */
-export function BottomSheet({ visible, title, onClose, children, footer, extra }: {
+export function BottomSheet({ visible, title, onClose, onBack, children, footer, extra }: {
   visible: boolean;
   title: string;
   onClose: () => void;
+  /** Unterseite im Fenster: Pfeil vor der Überschrift führt zurück */
+  onBack?: () => void;
   children: ReactNode;
   /** bleibt unter dem scrollbaren Inhalt stehen, z. B. Knöpfe */
   footer?: ReactNode;
@@ -26,13 +28,18 @@ export function BottomSheet({ visible, title, onClose, children, footer, extra }
   const c = useColors();
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onBack ?? onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Fenster schließen" />
       {/* Die Tastatur schiebt das Fenster hoch */}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.wrap}>
         <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + 12 }]}>
           <View style={[styles.handle, { backgroundColor: c.line }]} />
           <View style={styles.head}>
+            {onBack && (
+              <Pressable hitSlop={12} onPress={onBack} accessibilityRole="button" accessibilityLabel="Zurück">
+                <ArrowLeft size={24} color={c.text} />
+              </Pressable>
+            )}
             <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>{title}</Text>
             <Pressable hitSlop={12} onPress={onClose} accessibilityRole="button" accessibilityLabel="Schließen">
               <X size={24} color={c.text} />

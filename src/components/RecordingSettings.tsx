@@ -1,18 +1,27 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Segmented } from '@/components/ui';
 import { getSetting, setSetting } from '@/lib/db';
 import { getRecSettings, type Settings as RecSettings, setRecSettings } from '@/lib/recordingExtras';
 import { SWITCH } from '@/lib/platform';
-import { useColors } from '@/theme/colors';
+import { radius, useColors } from '@/theme/colors';
 
-const ANNOUNCE = ['Aus', 'Jeden km', 'Alle 5 km'] as const;
-type Key = { [K in keyof RecSettings]: RecSettings[K] extends boolean ? K : never }[keyof RecSettings];
+const STEPS = ['Jeden km', 'Alle 5 km'] as const;
+type Event = 'km' | 'turn' | 'offRoute' | 'peak' | 'arrive' | 'still' | 'battery';
+const EVENTS: { id: Event; title: string; text: string }[] = [
+  { id: 'km', title: 'Distanz und Zeit', text: 'Deine Distanz und Zeit bis dahin.' },
+  { id: 'turn', title: 'Abbiegehinweise', text: 'Beim Nachfahren etwa 60 m vor jeder Abzweigung.' },
+  { id: 'offRoute', title: 'Route verlassen', text: 'Beim Nachfahren, wenn du mehr als 50 m daneben bist, mit Vibration.' },
+  { id: 'peak', title: 'Gipfel erreicht', text: 'Mit Name und Höhe, auch ohne Netz.' },
+  { id: 'arrive', title: 'Ziel erreicht', text: 'Beim Nachfahren am Ziel oder zurück am Start.' },
+  { id: 'still', title: 'Stillstand', text: 'Nach 15 Minuten ohne Bewegung.' },
+  { id: 'battery', title: 'Akku niedrig', text: 'Bei 20 % und 10 % Akku.' },
+];
 
 /**
- * Einstellungen zur Aufzeichnung, getrennt nach dem, was man hört, und dem, was auf dem Display erscheint.
- * Beides hat einen Hauptschalter. Die einzelnen Wahlen bleiben gespeichert, wenn er aus ist.
+ * Einstellungen zur Aufzeichnung: je Ereignis ein Schalter für die Ansage und einer für das Display.
+ * „Alle“ schaltet eine ganze Spalte, die einzelnen Wahlen bleiben dabei gespeichert.
  * `short`: beim Aufzeichnen nur Ansagen und Hinweise, also was man unterwegs umstellt.
  */
 export function RecordingSettings({ short }: { short?: boolean }) {
@@ -35,43 +44,47 @@ export function RecordingSettings({ short }: { short?: boolean }) {
       </View>
     );
   }
-  const row = (key: Key, title: string, text: string) => line(title, text, rs[key], (v) => update({ [key]: v }));
-  /** Gruppe mit Hauptschalter oben, die Zeilen darunter werden blass, wenn er aus ist */
-  const group = (key: Key, title: string, text: string, rows: ReactNode) => (
-    <View style={[styles.group, { backgroundColor: c.surface2 }]}>
-      {row(key, title, text)}
-      <View style={{ gap: 12, opacity: rs[key] ? 1 : 0.4 }} pointerEvents={rs[key] ? 'auto' : 'none'}>{rows}</View>
-    </View>
-  );
+  /** Zeile mit den beiden Schaltern Ansage und Display */
+  function pair(title: string, text: string, voice: 'voice' | `${Event}Voice`, show: 'hints' | `${Event}Show`, bold?: boolean) {
+    const one = (key: typeof voice | typeof show, name: string, on: boolean) => (
+      <View style={[styles.col, { opacity: on ? 1 : 0.4 }]} pointerEvents={on ? 'auto' : 'none'}>
+        <Switch {...SWITCH} style={styles.switch} value={rs[key]} disabled={!on} trackColor={{ true: c.accent }} onValueChange={(v) => update({ [key]: v })} accessibilityLabel={`${title}, ${name}`} />
+      </View>
+    );
+    return (
+      <View style={styles.pair}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 17, fontWeight: bold ? '700' : '400', color: c.text }}>{title}</Text>
+          <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{text}</Text>
+        </View>
+        {one(voice, 'Ansage', voice === 'voice' || rs.voice)}
+        {one(show, 'Display', show === 'hints' || rs.hints)}
+      </View>
+    );
+  }
 
   return (
     <View style={{ gap: 12 }}>
-      {group('voice', 'Sprachansagen', 'Zu hören, auch bei gesperrtem iPhone.', (
-        <>
-          <View style={{ gap: 8 }}>
-            <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>Distanz und Zeit</Text>
-            <View style={{ borderRadius: 999, backgroundColor: c.surface }}>
-              <Segmented
-                options={ANNOUNCE}
-                value={rs.announceKm === 0 ? 'Aus' : rs.announceKm === 1 ? 'Jeden km' : 'Alle 5 km'}
-                onChange={(v) => update({ announceKm: v === 'Aus' ? 0 : v === 'Jeden km' ? 1 : 5 })}
-              />
-            </View>
+      <View>
+        <View style={[styles.pair, { paddingVertical: 4 }]}>
+          <View style={{ flex: 1 }} />
+          {['Ansage', 'Display'].map((x) => <Text key={x} style={[styles.col, { textAlign: 'center', fontSize: 13, color: c.muted }]}>{x}</Text>)}
+        </View>
+        <View style={{ marginHorizontal: -10, paddingHorizontal: 10, borderRadius: radius.m, backgroundColor: c.surface2 }}>
+          {pair('Alle', 'Ansage auch bei gesperrtem iPhone, Display auch auf dem Sperrbildschirm.', 'voice', 'hints', true)}
+        </View>
+        {EVENTS.map(({ id, title, text }, i) => (
+          <View key={id} style={i < EVENTS.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }}>
+            {pair(title, text, `${id}Voice`, `${id}Show`)}
+            {id === 'km' && (
+              <View style={{ paddingBottom: 12 }}>
+                <Segmented options={STEPS} value={rs.announceKm === 5 ? 'Alle 5 km' : 'Jeden km'} onChange={(v) => update({ announceKm: v === 'Alle 5 km' ? 5 : 1 })} />
+              </View>
+            )}
           </View>
-          {row('turnHints', 'Abbiegehinweise', 'Beim Nachfahren etwa 60 m vor jeder Richtungsänderung, z. B. „In 50 Metern links“. Ermittelt aus der Form der Linie, enge Kurven können auch angesagt werden.')}
-          {row('offRouteVoice', 'Route verlassen', 'Beim Nachfahren, wenn du mehr als 50 m daneben bist, und wenn du wieder auf der Route bist.')}
-          {row('arriveVoice', 'Ziel erreicht', 'Beim Nachfahren am Ziel oder zurück am Start.')}
-        </>
-      ))}
-      {group('hints', 'Hinweise im Display', 'Zu sehen als Mitteilung, auch auf dem Sperrbildschirm.', (
-        <>
-          {row('peakAlert', 'Gipfel erreicht', 'Sobald du einen Gipfel erreicht hast, auch ohne Netz.')}
-          {row('offRouteAlert', 'Route verlassen', 'Beim Nachfahren mit Vibration, wenn du mehr als 50 m daneben bist.')}
-          {row('stillReminder', 'Stillstand', 'Wenn die Aufzeichnung läuft, du dich aber 15 Minuten nicht bewegt hast.')}
-          {row('batteryWarn', 'Akku niedrig', 'Bei 20 % und 10 % Akku.')}
-        </>
-      ))}
-      {!short && row('powerSave', 'Akku-Sparmodus', 'GPS etwas ungenauer und seltener. Hält deutlich länger, Distanz kann leicht abweichen.')}
+        ))}
+      </View>
+      {!short && line('Akku-Sparmodus', 'GPS etwas ungenauer und seltener. Hält deutlich länger, Distanz kann leicht abweichen.', rs.powerSave, (powerSave) => update({ powerSave }))}
       {!short && line(
         'Spur an Wege anpassen',
         'Nach dem Beenden folgt die Spur den Wegen: GPS-Ausreißer fallen weg, Lücken werden entlang der Wege gefüllt. Dafür gehen die Punkte der Tour an den kostenlosen Dienst Valhalla der FOSSGIS (OpenStreetMap). Bei der Tour kannst du jederzeit zur Original-Spur zurück.',
@@ -90,5 +103,8 @@ export function RecordingSettings({ short }: { short?: boolean }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  group: { gap: 12, borderRadius: 14, padding: 12 },
+  pair: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 10 },
+  // Etwas kleinere Schalter, damit die Hinweise daneben in zwei Zeilen passen (in iOS 26 sind sie 63 breit)
+  switch: { transform: [{ scale: 0.8 }] },
+  col: { width: 52, alignItems: 'center' },
 });

@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
+import { CHIP_HEIGHT } from '@/components/Chip';
 import { offlinePeaks, type Place, searchPlaces } from '@/lib/placeSearch';
 import { useColors } from '@/theme/colors';
 
@@ -132,6 +133,6 @@ export function PlaceSearch({ near, hint, quick = [], recent = [], onClearRecent
 }
 
 const styles = StyleSheet.create({
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 22, paddingHorizontal: 14 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, height: CHIP_HEIGHT, borderRadius: CHIP_HEIGHT / 2, paddingHorizontal: 14 },
   result: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
 });

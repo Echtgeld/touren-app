@@ -1,142 +1,183 @@
 import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
-import { LocateFixed, Map as MapIcon, MapPin, X } from 'lucide-react-native';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ChevronRight, FolderHeart, LocateFixed, Map as MapIcon, MapPin, X } from 'lucide-react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { AppMap } from '@/components/AppMap';
-import { BottomSheet, SheetButton, SheetFooter } from '@/components/BottomSheet';
-import { Chip, ChipRow } from '@/components/Chip';
+import { BottomSheet, CheckBox, SheetButton, SheetFooter, SheetRow } from '@/components/BottomSheet';
+import { type ActiveFilter, Chip } from '@/components/Chip';
+import { collectionLabel } from '@/components/CollectionFilterSheet';
 import { MapCamera } from '@/components/MapCamera';
 import { LocateButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { type PeakArea, peakArea, PeakLayer } from '@/components/PeakLayer';
 import { MonthCalendar } from '@/components/MonthCalendar';
 import { PlaceSearch } from '@/components/PlaceSheet';
 import { RangeSlider } from '@/components/RangeSlider';
-import { KEYBOARD_DONE_ID, KeyboardDoneBar, Segmented } from '@/components/ui';
+import { KEYBOARD_DONE_ID, KeyboardDoneBar } from '@/components/ui';
 import { type Box, boxOf } from '@/lib/mapFit';
-import { NO_LOCATION } from '@/lib/platform';
+import type { Collection } from '@/lib/db';
+import { NO_LOCATION, SWITCH } from '@/lib/platform';
 import type { PeakVisit } from '@/lib/peaks';
 import { usePeakSwitch } from '@/lib/peakSwitch';
 import { currentPosition, startCenter } from '@/lib/position';
 import type { LngLat } from '@/lib/routing';
-import { ASCENT_STOPS, dateRange, DISTANCE_STOPS, NO_FILTER, type PlaceFilter, RADIUS_STOPS, radiusText, type Span, TIME_STOPS, type TourFilter } from '@/lib/tourFilter';
+import { ASCENT_STOPS, type DateFilter, dateRange, DISTANCE_STOPS, filterLabels, NO_FILTER, type PlaceFilter, RADIUS_STOPS, radiusText, type Span, TIME_STOPS, type TourFilter } from '@/lib/tourFilter';
 import { radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
 const NONE: PeakVisit[] = [];
 
-export type FilterSheet = 'date' | 'length' | 'ascent' | 'place';
+/** Alle Filter des Fensters. `status` gibt es nur bei Planungen, `cols` und `rides` nur bei Touren. */
+export type ListFilter = { filter: TourFilter; cols: number[]; rides: boolean; status: PlanStatus };
+export type PlanStatus = 'alle' | 'offen' | 'gemacht';
+export const NO_LIST_FILTER: ListFilter = { filter: NO_FILTER, cols: [], rides: false, status: 'alle' };
 
-type SheetProps = {
-  value: TourFilter;
-  /** Anzahl Touren für den Knopf unten */
-  count: (f: TourFilter) => number;
+type Page = 'status' | keyof TourFilter | 'cols';
+const TITLE: Record<Page, string> = { status: 'Status', date: 'Zeitraum', time: 'Dauer', distance: 'Distanz', ascent: 'Höhenmeter', place: 'Ort', cols: 'Sammlungen' };
+const STATUS: { id: PlanStatus; label: string }[] = [{ id: 'alle', label: 'Alle' }, { id: 'offen', label: 'Offen' }, { id: 'gemacht', label: 'Gemacht' }];
+const NO_DAYS: ReadonlySet<string> = new Set();
+
+/** Beschriftung aller eingeschalteten Filter in der Reihenfolge des Fensters, null = nicht gefiltert */
+function labelsOf(v: ListFilter, collections: Collection[]): Record<Page, string | null> {
+  return {
+    status: v.status === 'alle' ? null : STATUS.find((x) => x.id === v.status)!.label,
+    ...filterLabels(v.filter),
+    cols: v.cols.length ? collectionLabel(v.cols, collections) : null,
+  };
+}
+
+/** Eingeschaltete Filter für die Zeile über der Liste, jeder einzeln zu entfernen */
+export function activeFilters(v: ListFilter, collections: Collection[], onChange: (v: ListFilter) => void): ActiveFilter[] {
+  const labels = labelsOf(v, collections);
+  const list = (Object.keys(labels) as Page[]).flatMap((page) => (labels[page] ? [{ key: page as string, label: labels[page], onRemove: () => onChange(without(v, page)) }] : []));
+  if (v.rides) list.push({ key: 'rides', label: 'Fahrten', onRemove: () => onChange({ ...v, rides: false }) });
+  return list;
+}
+
+function without(v: ListFilter, page: Page): ListFilter {
+  if (page === 'status') return { ...v, status: 'alle' };
+  if (page === 'cols') return { ...v, cols: [] };
+  return { ...v, filter: { ...v.filter, [page]: null } };
+}
+
+/**
+ * Filter-Fenster hinter den drei Punkten von „Touren“ und „Planen“: eine Zeile je Filter, Antippen öffnet ihn im selben Fenster.
+ * Erst der Knopf mit der Anzahl übernimmt die Auswahl.
+ */
+export function ListFilterSheet({ visible, plans, value, count, days = NO_DAYS, collections = [], onApply, onClose }: {
+  visible: boolean;
+  /** Planungen statt Touren */
+  plans?: boolean;
+  value: ListFilter;
+  count: (v: ListFilter) => number;
   /** Tage mit Tour (`toDateString`), im Kalender mit einem Punkt */
-  days: ReadonlySet<string>;
-  onApply: (f: TourFilter) => void;
+  days?: ReadonlySet<string>;
+  collections?: Collection[];
+  onApply: (v: ListFilter) => void;
   onClose: () => void;
-};
-
-/** Fenster zu den Filterknöpfen der Tourenliste. Erst „N Touren anzeigen“ übernimmt die Auswahl. */
-export function TourFilterSheets({ open, ...props }: SheetProps & { open: FilterSheet | null }) {
-  return (
-    <>
-      <DateSheet visible={open === 'date'} {...props} />
-      <LengthSheet visible={open === 'length'} {...props} />
-      <AscentSheet visible={open === 'ascent'} {...props} />
-      <PlaceFilterSheet visible={open === 'place'} {...props} />
-    </>
-  );
-}
-
-/** Auswahl im offenen Fenster, beim Öffnen mit den geltenden Filtern */
-function useDraft(visible: boolean, value: TourFilter) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => {
-    if (visible) setDraft(value);
-  }, [visible, value]);
-  return [draft, (p: Partial<TourFilter>) => setDraft((d) => ({ ...d, ...p }))] as const;
-}
-
-function FilterWindow({ visible, title, draft, reset, count, onApply, onClose, children }: Omit<SheetProps, 'value' | 'days'> & {
-  visible: boolean; title: string; draft: TourFilter; reset: () => void; children: ReactNode;
 }) {
+  const c = useColors();
+  const [draft, setDraft] = useState(value);
+  const [page, setPage] = useState<Page | null>(null);
+  useEffect(() => {
+    if (!visible) return;
+    setDraft(value);
+    setPage(null);
+  }, [visible, value]);
+  const set = (p: Partial<TourFilter>) => setDraft((d) => ({ ...d, filter: { ...d.filter, ...p } }));
+  const f = draft.filter;
+  const labels = labelsOf(draft, collections);
+  const pages: Page[] = plans ? ['status', 'time', 'distance', 'ascent', 'place'] : ['date', 'time', 'distance', 'ascent', 'place', ...(collections.length ? ['cols' as const] : [])];
   // Nur im offenen Fenster zählen
   const n = visible ? count(draft) : 0;
+  const word = plans ? (n === 1 ? 'Planung' : 'Planungen') : draft.rides ? (n === 1 ? 'Fahrt' : 'Fahrten') : n === 1 ? 'Tour' : 'Touren';
+  const whole = plans ? 'der ganzen Planung' : 'der ganzen Tour';
+
   return (
     <BottomSheet
       visible={visible}
-      title={title}
+      title={page ? TITLE[page] : 'Filter'}
       onClose={onClose}
+      onBack={page ? () => setPage(null) : undefined}
       extra={<KeyboardDoneBar />}
       footer={
         <SheetFooter>
-          <SheetButton title="Filter zurücksetzen" onPress={reset} />
-          <SheetButton primary title={n === 1 ? '1 Tour anzeigen' : `${n.toLocaleString('de-DE')} Touren anzeigen`} onPress={() => { onApply(draft); onClose(); }} />
+          <SheetButton title={page ? 'Zurücksetzen' : 'Alle zurücksetzen'} onPress={() => setDraft(page ? without(draft, page) : NO_LIST_FILTER)} />
+          <SheetButton primary title={`${n.toLocaleString('de-DE')} ${word} anzeigen`} onPress={() => { onApply(draft); onClose(); }} />
         </SheetFooter>
       }
     >
-      {children}
+      {!page && pages.map((x) => (
+        <SheetRow
+          key={x}
+          label={TITLE[x]}
+          onPress={() => setPage(x)}
+          right={
+            <View style={{ flexShrink: 1, maxWidth: '65%', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={{ flexShrink: 1, fontSize: 15, color: labels[x] ? c.accentText : c.muted }} numberOfLines={1}>{labels[x] ?? 'Alle'}</Text>
+              <ChevronRight size={20} color={c.muted} />
+            </View>
+          }
+        />
+      ))}
+      {!page && !plans && (
+        <SheetRow
+          label="Fahrten zeigen"
+          right={<Switch {...SWITCH} value={draft.rides} onValueChange={(rides) => setDraft((d) => ({ ...d, rides }))} trackColor={{ true: c.accent, false: c.line }} accessibilityLabel="Fahrten zeigen" />}
+        />
+      )}
+      {page === 'status' && STATUS.map((x) => (
+        <SheetRow key={x.id} label={x.label} selected={draft.status === x.id} onPress={() => setDraft((d) => ({ ...d, status: x.id }))} />
+      ))}
+      {page === 'cols' && collections.map((x) => (
+        <SheetRow
+          key={x.id}
+          icon={<FolderHeart size={22} color={c.text} />}
+          label={`${x.name} (${x.count})`}
+          onPress={() => setDraft((d) => ({ ...d, cols: d.cols.includes(x.id) ? d.cols.filter((i) => i !== x.id) : [...d.cols, x.id] }))}
+          right={<CheckBox on={draft.cols.includes(x.id)} />}
+        />
+      ))}
+      {page === 'date' && <DatePage value={f.date} days={days} onChange={(date) => set({ date })} />}
+      {page === 'time' && (
+        <View style={styles.page}>
+          <SpanInput label="Dauer" unit="h" stops={TIME_STOPS} value={f.time} onChange={(time) => set({ time })} />
+          <Hint>{plans ? 'Es zählt die Zeit, die in der Liste zuerst steht.' : 'Es zählt die Zeit in Bewegung, ohne Pausen.'}</Hint>
+        </View>
+      )}
+      {page === 'distance' && (
+        <View style={styles.page}>
+          <SpanInput label="Distanz" unit="km" stops={DISTANCE_STOPS} value={f.distance} onChange={(distance) => set({ distance })} />
+          <Hint>{`Es zählt die Distanz ${whole}.`}</Hint>
+        </View>
+      )}
+      {page === 'ascent' && (
+        <View style={styles.page}>
+          <SpanInput label="Aufstieg" unit="hm" stops={ASCENT_STOPS} value={f.ascent} onChange={(ascent) => set({ ascent })} />
+          <Hint>{`Es zählt der Aufstieg ${whole}.`}</Hint>
+        </View>
+      )}
+      {page === 'place' && <PlacePage plans={plans} value={f.place} onChange={(place) => set({ place })} />}
     </BottomSheet>
   );
 }
 
-
-function DateSheet({ visible, ...props }: SheetProps & { visible: boolean }) {
-  const [draft, set] = useDraft(visible, props.value);
-  const d = draft.date;
+function DatePage({ value: d, days, onChange }: { value: DateFilter | null; days: ReadonlySet<string>; onChange: (d: DateFilter | null) => void }) {
   const range = d && dateRange(d);
   // Der Kalender kennt nur ganze Tage, das Ende des Zeitraums gehört dort dazu
   const last = range && new Date(range.to - 1);
   const shown = range && last ? { from: range.from, to: +new Date(last.getFullYear(), last.getMonth(), last.getDate()) } : null;
-  const quick = (kind: 'monat' | 'jahr') => set({ date: d?.kind === kind ? null : kind === 'monat' ? { kind } : { kind } });
+  const quick = (kind: 'monat' | 'jahr' | 'zwoelf', label: string) => <Chip fill plain label={label} active={d?.kind === kind} onPress={() => onChange(d?.kind === kind ? null : { kind })} />;
   return (
-    <FilterWindow visible={visible} title="Zeitraum" draft={draft} reset={() => set({ date: null })} {...props}>
-      <View style={{ gap: 14, paddingVertical: 8 }}>
-        <ChipRow count={3}>
-          <Chip plain label="Dieser Monat" active={d?.kind === 'monat'} onPress={() => quick('monat')} />
-          <Chip plain label="Dieses Jahr" active={d?.kind === 'jahr'} onPress={() => quick('jahr')} />
-        </ChipRow>
-        <MonthCalendar
-          value={shown}
-          marked={props.days}
-          start={d?.kind === 'tage' ? d.to : Date.now()}
-          onChange={(v) => set({ date: { kind: 'tage', ...v } })}
-        />
-        <Hint>Tippe einen Tag an, für einen Zeitraum danach einen zweiten. Punkte zeigen Tage mit Tour.</Hint>
+    <View style={styles.page}>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {quick('monat', 'Dieser Monat')}
+        {quick('jahr', 'Dieses Jahr')}
+        {quick('zwoelf', 'Letzte 12 Monate')}
       </View>
-    </FilterWindow>
-  );
-}
-
-function LengthSheet({ visible, ...props }: SheetProps & { visible: boolean }) {
-  const [draft, set] = useDraft(visible, props.value);
-  const [by, setBy] = useState<'Zeit' | 'Distanz'>('Zeit');
-  useEffect(() => {
-    if (visible && props.value.distance && !props.value.time) setBy('Distanz');
-  }, [visible, props.value]);
-  return (
-    <FilterWindow visible={visible} title="Dauer" draft={draft} reset={() => set({ time: null, distance: null })} {...props}>
-      <View style={{ gap: 14, paddingVertical: 8 }}>
-        <Segmented options={['Zeit', 'Distanz'] as const} value={by} onChange={setBy} />
-        {by === 'Zeit'
-          ? <SpanInput key="zeit" label="Zeit" unit="h" stops={TIME_STOPS} value={draft.time} onChange={(time) => set({ time })} />
-          : <SpanInput key="distanz" label="Distanz" unit="km" stops={DISTANCE_STOPS} value={draft.distance} onChange={(distance) => set({ distance })} />}
-        <Hint>{by === 'Zeit' ? 'Es zählt die Zeit in Bewegung, ohne Pausen.' : 'Zeit und Distanz lassen sich zusammen einstellen.'}</Hint>
-      </View>
-    </FilterWindow>
-  );
-}
-
-function AscentSheet({ visible, ...props }: SheetProps & { visible: boolean }) {
-  const [draft, set] = useDraft(visible, props.value);
-  return (
-    <FilterWindow visible={visible} title="Höhenmeter" draft={draft} reset={() => set({ ascent: null })} {...props}>
-      <View style={{ gap: 14, paddingVertical: 8 }}>
-        <SpanInput label="Aufstieg" unit="Hm" stops={ASCENT_STOPS} value={draft.ascent} onChange={(ascent) => set({ ascent })} />
-        <Hint>Es zählt der Aufstieg der ganzen Tour.</Hint>
-      </View>
-    </FilterWindow>
+      <MonthCalendar value={shown} marked={days} start={d?.kind === 'tage' ? d.to : Date.now()} onChange={(v) => onChange({ kind: 'tage', ...v })} />
+      <Hint>Tippe einen Tag an, für einen Zeitraum danach einen zweiten. Punkte zeigen Tage mit Tour.</Hint>
+    </View>
   );
 }
 
@@ -201,11 +242,9 @@ function circleOf(p: { lon: number; lat: number; radius: number }): GeoJSON.Feat
 const START_RADIUS = 500;
 const MAP_PADDING = { top: 24, bottom: 24, left: 24, right: 60 };
 
-function PlaceFilterSheet({ visible, ...props }: SheetProps & { visible: boolean }) {
+function PlacePage({ plans, value: place, onChange }: { plans?: boolean; value: PlaceFilter | null; onChange: (p: PlaceFilter | null) => void }) {
   const c = useColors();
   const { mapStyle } = useMapType('touren');
-  const [draft, set] = useDraft(visible, props.value);
-  const p = draft.place;
   // Karte statt Suche, auch solange noch kein Ort gewählt ist
   const [onMap, setOnMap] = useState(false);
   const [near, setNear] = useState<LngLat | null>(null);
@@ -214,28 +253,24 @@ function PlaceFilterSheet({ visible, ...props }: SheetProps & { visible: boolean
   const [area, setArea] = useState<PeakArea | null>(null);
   const cameraRef = useRef<CameraRef>(null);
   useEffect(() => {
-    if (!visible) return;
-    setOnMap(false);
     startCenter(Promise.resolve(null)).then(setNear);
-  }, [visible]);
+  }, []);
 
-  const choose = (name: string, [lon, lat]: LngLat) => set({ place: { name, lon, lat, radius: p?.radius ?? START_RADIUS } });
+  const choose = (name: string, [lon, lat]: LngLat) => onChange({ name, lon, lat, radius: place?.radius ?? START_RADIUS });
   async function here() {
     const pos = await currentPosition();
     if (!pos) return Alert.alert('Standort nicht verfügbar', NO_LOCATION);
     choose('Mein Standort', pos);
   }
 
-  const circle = useMemo(() => p && circleOf(p), [p]);
+  const circle = useMemo(() => place && circleOf(place), [place]);
   const box = useMemo<Box | null>(() => circle && boxOf(circle.geometry.coordinates[0]), [circle]);
   useEffect(() => {
     if (box) cameraRef.current?.fitBounds(box, { padding: MAP_PADDING, duration: 400 });
   }, [box]);
 
-  const place: PlaceFilter | null = p;
   return (
-    <FilterWindow visible={visible} title="Ort" draft={draft} reset={() => { set({ place: null }); setOnMap(false); }} {...props}>
-      {/* gleiche Höhe mit Suche und mit Karte */}
+      // gleiche Höhe mit Suche und mit Karte
       <View style={{ minHeight: 440, gap: 12, paddingVertical: 8 }}>
         {!place && !onMap ? (
           <PlaceSearch
@@ -252,7 +287,7 @@ function PlaceFilterSheet({ visible, ...props }: SheetProps & { visible: boolean
             <View style={[styles.field, { backgroundColor: c.surface2 }]}>
               <MapPin size={18} color={c.accent} />
               <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: place ? c.text : c.muted }} numberOfLines={1}>{place?.name ?? 'Tippe auf die Karte'}</Text>
-              <Pressable hitSlop={10} accessibilityLabel="Ort entfernen" onPress={() => { set({ place: null }); setOnMap(false); }}>
+              <Pressable hitSlop={10} accessibilityLabel="Ort entfernen" onPress={() => { onChange(null); setOnMap(false); }}>
                 <X size={18} color={c.muted} />
               </Pressable>
             </View>
@@ -297,14 +332,13 @@ function PlaceFilterSheet({ visible, ...props }: SheetProps & { visible: boolean
                 label="Radius"
                 stops={RADIUS_STOPS}
                 value={{ min: 0, max: place?.radius ?? START_RADIUS }}
-                onChange={(v) => place && set({ place: { ...place, radius: v.max ?? START_RADIUS } })}
+                onChange={(v) => place && onChange({ ...place, radius: v.max ?? START_RADIUS })}
               />
             </View>
           </>
         )}
-        <Hint>Touren, die innerhalb des gewählten Radius (Luftlinie) starten.</Hint>
+        <Hint>{`${plans ? 'Planungen' : 'Touren'}, die innerhalb des gewählten Radius (Luftlinie) starten.`}</Hint>
       </View>
-    </FilterWindow>
   );
 }
 
@@ -313,10 +347,8 @@ function Hint({ children }: { children: string }) {
   return <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted }}>{children}</Text>;
 }
 
-/** Ist außer Suche, Sportart und Sammlung etwas gefiltert? */
-export const isFiltered = (f: TourFilter) => Object.keys(NO_FILTER).some((k) => f[k as keyof TourFilter] != null);
-
 const styles = StyleSheet.create({
+  page: { gap: 14, paddingVertical: 8 },
   field: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: radius.m, paddingHorizontal: 14 },
   map: { height: 250, borderRadius: radius.m, overflow: 'hidden' },
 });

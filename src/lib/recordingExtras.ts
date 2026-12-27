@@ -3,8 +3,8 @@
 // Alles hier muss sehr sparsam rechnen, sonst beendet iOS die App im Hintergrund.
 import * as Battery from 'expo-battery';
 import * as Notifications from 'expo-notifications';
-import * as Speech from 'expo-speech';
 
+import { announce } from './announce';
 import { getSetting, setSetting } from './db';
 import { haversine } from './geo';
 import { navOnLocation, resetNav } from './guideNav';
@@ -23,56 +23,82 @@ type Extra = {
   warned: number[]; // bereits gewarnte Akkustände
   last: Loc | null; // letzter GPS-Punkt, für die Strecke bis zum nächsten Paket
   peaks: number[]; // bereits gemeldete Gipfel
+  stillSaid?: boolean; // Stillstand schon angesagt
 };
 
 const KEY = 'recExtra';
 const STILL_ID = 'touren-stillstand';
 const STILL_MINUTES = 15;
+const STILL_TITLE = 'Aufzeichnung läuft noch';
+const STILL_TEXT = `Du bist seit ${STILL_MINUTES} Minuten nicht unterwegs. Tour beenden?`;
 
 /* ---------- Einstellungen ---------- */
 
+/** Je Ereignis zwei Schalter: `…Voice` wird gesprochen, `…Show` erscheint als Mitteilung im Display */
 export type Settings = {
   /** Hauptschalter für alles, was gesprochen wird */
   voice: boolean;
   /** Hauptschalter für alles, was als Mitteilung im Display erscheint */
   hints: boolean;
-  announceKm: 0 | 1 | 5;
-  powerSave: boolean;
-  stillReminder: boolean;
-  batteryWarn: boolean;
-  /** Mitteilung, wenn ein Gipfel erreicht ist */
-  peakAlert: boolean;
-  /** Nachfahren, Route verlassen: Ansage */
+  /** Distanz und Zeit: jeden oder alle 5 Kilometer */
+  announceKm: 1 | 5;
+  kmVoice: boolean;
+  kmShow: boolean;
+  turnVoice: boolean;
+  turnShow: boolean;
   offRouteVoice: boolean;
-  /** Nachfahren, Route verlassen: Vibration und Mitteilung */
-  offRouteAlert: boolean;
-  /** Nachfahren: Ansage am Ziel */
+  offRouteShow: boolean;
+  peakVoice: boolean;
+  peakShow: boolean;
   arriveVoice: boolean;
-  /** Nachfahren: Abbiegehinweise per Sprache */
-  turnHints: boolean;
+  arriveShow: boolean;
+  stillVoice: boolean;
+  stillShow: boolean;
+  batteryVoice: boolean;
+  batteryShow: boolean;
+  powerSave: boolean;
 };
 
-const DEFAULTS: Settings = { voice: true, hints: true, announceKm: 0, powerSave: false, stillReminder: true, batteryWarn: true, peakAlert: true, offRouteVoice: true, offRouteAlert: true, arriveVoice: true, turnHints: false };
+const DEFAULTS: Settings = {
+  voice: true, hints: true, announceKm: 1,
+  kmVoice: true, kmShow: false,
+  turnVoice: true, turnShow: true,
+  offRouteVoice: true, offRouteShow: true,
+  peakVoice: true, peakShow: true,
+  arriveVoice: true, arriveShow: true,
+  stillVoice: false, stillShow: true,
+  batteryVoice: true, batteryShow: true,
+  powerSave: false,
+};
+
+/** Bis 00.00.136 hieß es anders und gab es nur einen Teil der Schalter. Was es schon gab, bleibt, wie es war. */
+type OldSettings = { announceKm: 0 | 1 | 5; offRouteWarn: boolean; offRouteAlert: boolean; peakAlert: boolean; stillReminder: boolean; batteryWarn: boolean };
 
 export function getRecSettings(): Settings {
   try {
-    const s = JSON.parse(getSetting('recSettings') ?? '{}') as Partial<Settings> & { offRouteWarn?: boolean };
-    // Bis 00.00.130 gab es für „Route verlassen“ nur einen Schalter für Ansage und Mitteilung zusammen
-    const old = s.offRouteWarn == null ? {} : { offRouteVoice: s.offRouteWarn, offRouteAlert: s.offRouteWarn };
-    return { ...DEFAULTS, ...old, ...s };
+    const { announceKm, offRouteWarn, offRouteAlert, peakAlert, stillReminder, batteryWarn, ...s } = JSON.parse(getSetting('recSettings') ?? '{}') as Partial<Omit<Settings, 'announceKm'> & OldSettings>;
+    const old: Partial<Settings> = {
+      announceKm: announceKm === 5 ? 5 : 1,
+      offRouteVoice: offRouteWarn,
+      offRouteShow: offRouteAlert ?? offRouteWarn,
+      peakShow: peakAlert,
+      stillShow: stillReminder,
+      batteryShow: batteryWarn,
+    };
+    const known = Object.fromEntries(Object.entries(old).filter(([, v]) => v != null));
+    return { ...DEFAULTS, ...known, ...s };
   } catch {
-    return DEFAULTS;
+    return { ...DEFAULTS };
   }
 }
 
 /** Was gerade gilt: Ist ein Hauptschalter aus, sind auch die einzelnen Ansagen bzw. Hinweise aus */
 function active(): Settings {
   const s = getRecSettings();
-  return {
-    ...s,
-    ...(!s.voice && { announceKm: 0 as const, turnHints: false, offRouteVoice: false, arriveVoice: false }),
-    ...(!s.hints && { peakAlert: false, stillReminder: false, batteryWarn: false, offRouteAlert: false }),
-  };
+  for (const k of Object.keys(s) as (keyof Settings)[]) {
+    if ((k.endsWith('Voice') && !s.voice) || (k.endsWith('Show') && !s.hints)) Object.assign(s, { [k]: false });
+  }
+  return s;
 }
 
 export function setRecSettings(s: Partial<Settings>) {
@@ -96,7 +122,7 @@ function save(e: Extra) {
 
 export async function prepareExtras() {
   const s = active();
-  if (s.stillReminder || s.batteryWarn || s.peakAlert || s.offRouteAlert) {
+  if ((Object.keys(s) as (keyof Settings)[]).some((k) => k.endsWith('Show') && s[k])) {
     try {
       await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } });
     } catch {
@@ -108,13 +134,12 @@ export async function prepareExtras() {
 export function startExtras(resume = false) {
   const old = resume ? load() : null;
   if (!resume) resetNav();
-  const s = getRecSettings();
-  const step = s.announceKm * 1000;
+  const step = getRecSettings().announceKm * 1000;
   save({
     lat: null,
     lon: null,
     dist: old?.dist ?? 0,
-    nextAnnounce: old?.nextAnnounce ?? step,
+    nextAnnounce: old?.nextAnnounce || step,
     lastMove: Date.now(),
     lastResched: 0,
     lastBattery: 0,
@@ -163,45 +188,42 @@ export async function onLocations(locs: Loc[], startedAt: number, ride = false) 
   }
 
   // Gipfel: dieselbe Erkennung wie bei der gespeicherten Tour, hier nur auf den neuen Punkten
-  if (s.peakAlert && !ride && locs.length) {
-    try {
-      const pts = (e.last ? [e.last, ...locs] : locs).map((l) => ({ ...l, ele: null, speed: null, seg: 0 }));
-      for (const p of findPeaks(pts)) {
-        if (e.peaks?.includes(p.id)) continue;
-        e.peaks = [...(e.peaks ?? []), p.id];
-        await Notifications.scheduleNotificationAsync({
-          content: { title: `Gipfel erreicht: ${p.name}`, body: p.ele != null ? `${Math.round(p.ele).toLocaleString('de-DE')} m, ist in deiner Tour vermerkt.` : 'Ist in deiner Tour vermerkt.', sound: true },
-          trigger: null,
-        });
-      }
-    } catch {
-      // keine Erlaubnis für Mitteilungen
+  if ((s.peakVoice || s.peakShow) && !ride && locs.length) {
+    const pts = (e.last ? [e.last, ...locs] : locs).map((l) => ({ ...l, ele: null, speed: null, seg: 0 }));
+    for (const p of findPeaks(pts)) {
+      if (e.peaks?.includes(p.id)) continue;
+      e.peaks = [...(e.peaks ?? []), p.id];
+      const title = `Gipfel erreicht: ${p.name}`;
+      await announce(s.peakVoice, s.peakShow, p.ele != null ? `${title}, ${Math.round(p.ele)} Meter` : title, p.ele != null ? `${title}, ${Math.round(p.ele).toLocaleString('de-DE')} m` : title);
     }
   }
   if (locs.length) e.last = locs[locs.length - 1];
 
-  // Sprachansage
-  if (s.announceKm > 0) {
-    const step = s.announceKm * 1000;
-    if (e.nextAnnounce <= 0) e.nextAnnounce = step;
-    if (e.dist >= e.nextAnnounce) {
-      const km = Math.floor(e.dist / step) * s.announceKm;
-      e.nextAnnounce = (Math.floor(e.dist / step) + 1) * step;
-      Speech.speak(`${km} Kilometer. ${spokenDuration((now - startedAt) / 1000)}.`, {
-        language: 'de-DE',
-        useApplicationAudioSession: false,
-      });
-    }
+  // Distanz und Zeit. Weitergezählt wird auch ohne Ansage, damit nach dem Einschalten nichts nachgeholt wird.
+  const step = s.announceKm * 1000;
+  const following = (Math.floor(e.dist / step) + 1) * step;
+  // Unterwegs zwischen „Jeden km“ und „Alle 5 km“ gewechselt
+  if (e.nextAnnounce % step !== 0 || e.nextAnnounce > following) e.nextAnnounce = following;
+  if (e.dist >= e.nextAnnounce) {
+    const km = Math.floor(e.dist / step) * s.announceKm;
+    e.nextAnnounce = following;
+    await announce(s.kmVoice, s.kmShow, `${km} Kilometer. ${spokenDuration((now - startedAt) / 1000)}.`, undefined, 'touren-distanz');
   }
 
-  // Hinweis bei Stillstand: bei Bewegung den geplanten Hinweis nach hinten schieben
-  if (s.stillReminder && moved && now - e.lastResched > 60_000) {
+  // Stillstand als Ansage: Das iPhone kann sie nicht im Voraus planen, sie kommt mit dem nächsten Standort nach der Zeit
+  if (moved) e.stillSaid = false;
+  else if (s.stillVoice && !e.stillSaid && now - e.lastMove >= STILL_MINUTES * 60_000) {
+    e.stillSaid = true;
+    await announce(true, false, `${STILL_TITLE}. ${STILL_TEXT}`);
+  }
+  // Stillstand im Display: bei Bewegung den geplanten Hinweis nach hinten schieben
+  if (s.stillShow && moved && now - e.lastResched > 60_000) {
     e.lastResched = now;
     try {
       await Notifications.cancelScheduledNotificationAsync(STILL_ID);
       await Notifications.scheduleNotificationAsync({
         identifier: STILL_ID,
-        content: { title: 'Aufzeichnung läuft noch', body: `Du bist seit ${STILL_MINUTES} Minuten nicht unterwegs. Tour beenden?`, sound: true },
+        content: { title: STILL_TITLE, body: STILL_TEXT, sound: true },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: STILL_MINUTES * 60 },
       });
     } catch {
@@ -210,17 +232,14 @@ export async function onLocations(locs: Loc[], startedAt: number, ride = false) 
   }
 
   // Akku alle 5 Minuten prüfen
-  if (s.batteryWarn && now - e.lastBattery > 5 * 60_000) {
+  if ((s.batteryVoice || s.batteryShow) && now - e.lastBattery > 5 * 60_000) {
     e.lastBattery = now;
     try {
       const level = Math.round((await Battery.getBatteryLevelAsync()) * 100);
       for (const limit of [20, 10]) {
         if (level > 0 && level <= limit && !e.warned.includes(limit)) {
           e.warned.push(limit);
-          await Notifications.scheduleNotificationAsync({
-            content: { title: `Akku nur noch ${level} %`, body: 'Die Aufzeichnung läuft weiter. Denk ans Laden oder beende die Tour.', sound: true },
-            trigger: null,
-          });
+          await announce(s.batteryVoice, s.batteryShow, `Akku nur noch ${level} Prozent.`, `Akku nur noch ${level} %`);
         }
       }
     } catch {
@@ -233,6 +252,6 @@ export async function onLocations(locs: Loc[], startedAt: number, ride = false) 
 function spokenDuration(sec: number) {
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
-  if (h === 0) return `${m} Minuten`;
-  return `${h === 1 ? 'eine Stunde' : `${h} Stunden`} ${m} Minuten`;
+  if (h === 0) return m === 1 ? 'Eine Minute' : `${m} Minuten`;
+  return `${h === 1 ? 'Eine Stunde' : `${h} Stunden`} ${m === 1 ? 'eine Minute' : `${m} Minuten`}`;
 }

@@ -3,8 +3,8 @@ import { haversine } from './geo';
 
 /** Von–bis, null = keine Grenze nach oben */
 export type Span = { min: number; max: number | null };
-/** „Dieser Monat“ und „Dieses Jahr“ gelten immer für heute, sonst einzelne Tage (Beginn des ersten und des letzten Tages) */
-export type DateFilter = { kind: 'monat' } | { kind: 'jahr' } | { kind: 'tage'; from: number; to: number };
+/** „Dieser Monat“, „Dieses Jahr“ und „Letzte 12 Monate“ gelten immer für heute, sonst einzelne Tage (Beginn des ersten und des letzten Tages) */
+export type DateFilter = { kind: 'monat' } | { kind: 'jahr' } | { kind: 'zwoelf' } | { kind: 'tage'; from: number; to: number };
 export type PlaceFilter = { name: string; lon: number; lat: number; /** m */ radius: number };
 
 /** Filter der Tourenliste neben Suche, Sportart und Sammlung. null = nicht gefiltert */
@@ -30,20 +30,24 @@ export const RADIUS_STOPS = [100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 300
 export function dateRange(d: DateFilter, now = new Date()): { from: number; to: number } {
   if (d.kind === 'monat') return { from: +new Date(now.getFullYear(), now.getMonth(), 1), to: +new Date(now.getFullYear(), now.getMonth() + 1, 1) };
   if (d.kind === 'jahr') return { from: +new Date(now.getFullYear(), 0, 1), to: +new Date(now.getFullYear() + 1, 0, 1) };
+  if (d.kind === 'zwoelf') return { from: +new Date(now.getFullYear() - 1, now.getMonth(), now.getDate() + 1), to: +new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) };
   const end = new Date(d.to);
   return { from: d.from, to: +new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1) };
 }
 
+/** Was der Filter von einer Tour oder Planung braucht */
+export type Filterable = Pick<Tour, 'started_at' | 'moving_time' | 'distance' | 'ascent' | 'line'>;
+
 /** Startpunkt [lon, lat] aus der gespeicherten Linie, ohne sie ganz zu lesen */
-export function startOf(t: Tour): [number, number] | null {
+export function startOf(t: Pick<Tour, 'line'>): [number, number] | null {
   const m = /^\[\[(-?[\d.]+),(-?[\d.]+)/.exec(t.line ?? '');
   return m ? [Number(m[1]), Number(m[2])] : null;
 }
 
 const within = (v: number, s: Span | null) => !s || (v >= s.min && (s.max == null || v <= s.max));
 
-/** Prüft Touren gegen den Filter */
-export function tourMatcher(f: TourFilter): (t: Tour) => boolean {
+/** Prüft Touren und Planungen gegen den Filter */
+export function tourMatcher(f: TourFilter): (t: Filterable) => boolean {
   const range = f.date && dateRange(f.date);
   const p = f.place;
   return (t) => {
@@ -61,17 +65,21 @@ const spanText = (s: Span, unit: string) =>
 export const radiusText = (m: number) => (m < 1000 ? `${m} m` : `${de(m / 1000)} km`);
 const day = (ms: number, year = true) => new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', ...(year && { year: '2-digit' }) });
 
-/** Beschriftung der Filterknöpfe, ohne Filter der Name */
-export function filterLabels(f: TourFilter) {
+const first = (t: string) => t[0].toUpperCase() + t.slice(1);
+
+/** Beschriftung der eingeschalteten Filter, null = nicht gefiltert */
+export function filterLabels(f: TourFilter): Record<keyof TourFilter, string | null> {
   const d = f.date;
   return {
-    date: !d ? 'Zeitraum'
+    date: !d ? null
       : d.kind === 'monat' ? 'Dieser Monat'
       : d.kind === 'jahr' ? 'Dieses Jahr'
+      : d.kind === 'zwoelf' ? 'Letzte 12 Monate'
       : d.from === d.to ? day(d.from)
       : `${day(d.from, new Date(d.from).getFullYear() !== new Date(d.to).getFullYear())}–${day(d.to)}`,
-    length: [f.time && spanText(f.time, 'h'), f.distance && spanText(f.distance, 'km')].filter(Boolean).join(' · ') || 'Dauer',
-    ascent: f.ascent ? spanText(f.ascent, 'Hm') : 'Höhenmeter',
-    place: f.place ? `${f.place.name} · ${radiusText(f.place.radius)}` : 'Ort',
+    time: f.time && first(spanText(f.time, 'h')),
+    distance: f.distance && first(spanText(f.distance, 'km')),
+    ascent: f.ascent && first(spanText(f.ascent, 'hm')),
+    place: f.place && `${f.place.name} · ${radiusText(f.place.radius)}`,
   };
 }

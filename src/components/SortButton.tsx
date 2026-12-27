@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, ChevronDown } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { CHIP_HEIGHT } from '@/components/Chip';
 import { OptionSheet } from '@/components/OptionSheet';
 import type { SortField, Sorting } from '@/lib/sort';
 import { radius, useColors } from '@/theme/colors';
@@ -50,11 +51,11 @@ export function SortButton({ fields, value, onChange, fit }: {
 }
 
 const styles = StyleSheet.create({
-  box: { flexDirection: 'row', alignItems: 'stretch', borderRadius: radius.pill },
+  box: { flexDirection: 'row', alignItems: 'stretch', height: CHIP_HEIGHT, borderRadius: radius.pill },
   // etwas breiter als ein einfacher Chip, weil der Pfeil dazukommt
   grow: { flex: 1.5 },
   fit: { alignSelf: 'flex-start', width: 142 },
-  field: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 9, paddingLeft: 8, paddingRight: 3 },
+  field: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, paddingLeft: 8, paddingRight: 3 },
   line: { width: StyleSheet.hairlineWidth, marginVertical: 8, opacity: 0.6 },
   arrow: { width: 31, alignItems: 'center', justifyContent: 'center', paddingRight: 3 },
   pressed: { opacity: 0.6 },

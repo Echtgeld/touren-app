@@ -380,11 +380,12 @@ export default function StatsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: barSpace + 24 }, PAGE]}>
-      <ChipScroll>
-        <Chip fit label={sportLabel} active={activeSel.length > 0} onPress={() => setSheet('sport')} />
-        <Chip fit label={PERIOD_LABEL[period]} onPress={() => setSheet('period')} />
-        {collections.length > 0 && <Chip fit label={collectionLabel(colSel, collections)} active={!!collectionName} onPress={() => setSheet('collection')} />}
-      </ChipScroll>
+      {/* genau so breit wie die Kacheln darunter */}
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        <Chip fill label={sportLabel} active={activeSel.length > 0} onPress={() => setSheet('sport')} />
+        <Chip fill label={PERIOD_LABEL[period]} onPress={() => setSheet('period')} />
+        {collections.length > 0 && <Chip fill label={collectionLabel(colSel, collections)} active={!!collectionName} onPress={() => setSheet('collection')} />}
+      </View>
 
       <View ref={shotRef} collapsable={false} style={{ gap: 14, backgroundColor: c.bg, paddingVertical: shooting ? 12 : 0, paddingHorizontal: shooting ? 4 : 0 }}>
       {shooting && (

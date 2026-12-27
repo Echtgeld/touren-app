@@ -46,6 +46,9 @@ function addressText(street?: string | null, nr?: string | null, zip?: string | 
   return [[street, nr], [zip, city]].map((x) => x.filter(Boolean).join(' ')).filter(Boolean).join(', ') || null;
 }
 
+/** Für Listen: Das Land steht nur im Ausland dabei */
+export const shortPlace = (place: string | null) => place && place.replace(/, (Deutschland|Germany)$/, '');
+
 /** Auf etwa 100 m gerundet, damit Planungen vom selben Parkplatz nur einmal gefragt werden */
 const startKey = ([lon, lat]: readonly number[]) => `${lat.toFixed(3)},${lon.toFixed(3)}`;
 const startOf = (line: string): number[] | undefined => (JSON.parse(line) as number[][])[0];

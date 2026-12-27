@@ -31,8 +31,9 @@ export function speedDiff(ms: number) {
   return `${v > 0 ? '+' : v < 0 ? '−' : '±'}${kmh(Math.abs(v) / 36)}`;
 }
 
+/** „Mi. 23.12.2026“ */
 export const dateLong = (ms: number) =>
-  new Date(ms).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+  new Date(ms).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }).replace(',', '');
 
 export const time = (ms: number) => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 

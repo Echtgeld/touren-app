@@ -7,9 +7,9 @@ import type { Collection } from '@/lib/db';
 import { SWITCH } from '@/lib/platform';
 import { useColors } from '@/theme/colors';
 
-/** Beschriftung des Knopfs: „Alle Sammlungen“, der Name oder „2 Sammlungen“ */
+/** Beschriftung des Knopfs: „Sammlungen“, der Name oder „2 Sammlungen“ */
 export function collectionLabel(ids: number[], collections: Collection[]) {
-  if (ids.length === 0) return 'Alle Sammlungen';
+  if (ids.length === 0) return 'Sammlungen';
   return ids.length === 1 ? (collections.find((x) => x.id === ids[0])?.name ?? 'Sammlung') : `${ids.length} Sammlungen`;
 }
 

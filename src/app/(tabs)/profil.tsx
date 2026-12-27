@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { ShieldAlert } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, AVATARS } from '@/components/Avatar';
@@ -25,24 +25,16 @@ export default function ProfileScreen() {
   }, []);
   useFocusEffect(refresh);
 
-  // „Unterwegs seit“ – die Summen stehen in der Statistik
-  const since = useMemo(() => {
-    const first = tours.reduce((a, t) => Math.min(a, t.started_at), Infinity);
-    return Number.isFinite(first) ? new Date(first).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) : null;
-  }, [tours]);
-
   // Am PC liegen die Touren durch den Abgleich ohnehin auch auf dem iPhone
   const needBackup = !IS_WEB && tours.length >= 3 && (backupDays == null || backupDays > 30);
 
   const header = (count: { text: string; filtered: boolean }) => (
-    <View style={{ gap: 16, marginBottom: 8 }}>
+    <View style={{ gap: 16, marginBottom: 4 }}>
       <View style={styles.top}>
-        <Avatar emoji={avatar} size={64} />
+        <Avatar emoji={avatar} size={52} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }} numberOfLines={1}>{name || 'Mein Profil'}</Text>
-          {since && <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>Unterwegs seit {since}</Text>}
-          {/* steht neben dem Bild und braucht keine eigene Zeile */}
-          <Text style={{ fontSize: 15, fontWeight: '600', color: count.filtered ? c.accentText : c.text }} numberOfLines={1}>{count.text}</Text>
+          <Text style={{ fontSize: 15, color: count.filtered ? c.accentText : c.muted }} numberOfLines={1}>{count.text}</Text>
         </View>
       </View>
       {needBackup && (

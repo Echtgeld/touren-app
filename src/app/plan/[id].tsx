@@ -16,7 +16,7 @@ import { type PeakArea, peakArea, PeakLayer, PeakPin } from '@/components/PeakLa
 import { type RoundStart, RoundTripSheet } from '@/components/RoundTripSheet';
 import { DoneMark } from '@/components/TourRow';
 import { SportPicker } from '@/components/SportPicker';
-import { Button, RoundButton, Segmented, ValueGrid } from '@/components/ui';
+import { Button, RoundButton, ValueGrid } from '@/components/ui';
 import { ZOOM_COLOR, ZoomFoot } from '@/components/ZoomFoot';
 import { deletePlan, getLastSport, getPlan, getSetting, getSport, listTours, renamePlan, sportWord, savePlan, setPlanDone, setPlanRating, setSetting, speedKindOf, tourSports } from '@/lib/db';
 import { dateLong, duration, km, kmh, meters, kmExact } from '@/lib/format';
@@ -51,8 +51,7 @@ const FALLBACK: LngLat = [10.3, 47.55];
 const NO_WAY = 'Kein Weg gefunden. Gerade Linien werden gezeigt.';
 type PinMode = 'start' | 'ende' | 'zwischen';
 /** Höhe des Fensters beim Start und für einen neuen Punkt, bis sie gemessen ist */
-const PANEL_HEIGHT = 285;
-const WAY_MODES = ['Wegen folgen', 'Gerade Linie'] as const;
+const PANEL_HEIGHT = 295;
 /** So weit (m) darf der Weg vor der getippten Stelle enden, ohne dass das Fenster darauf hinweist */
 const MISSED = 40;
 
@@ -316,13 +315,10 @@ export default function PlanEditor() {
     }
   }
 
-  /**
-   * Vorauswahl für einen neuen Punkt: Zwischenstopp, solange die Tour noch kein Ziel hat, danach „Ans Ende“.
-   * Ohne Standort ist der erste Punkt der Start.
-   */
-  function presetMode(p: LngLat, at: number | null, me: LngLat | null | undefined): PinMode {
+  /** Vorauswahl für einen neuen Punkt: Der erste ist immer der Start, danach Zwischenstopp, solange die Tour noch kein Ziel hat */
+  function presetMode(p: LngLat, at: number | null): PinMode {
     if (goal?.p === p) return 'ende';
-    if (points.length === 0) return me && flatDist(me, p) > 30 ? 'zwischen' : 'start';
+    if (points.length === 0) return 'start';
     return at != null || points.length === 1 || noGoal ? 'zwischen' : 'ende';
   }
 
@@ -330,7 +326,7 @@ export default function PlanEditor() {
   useEffect(() => {
     if (!pin) return;
     if (pin.at != null) setPin({ ...pin, at: null });
-    if (!modeChosen.current || (pinMode === 'start' && points.length > 0)) setPinMode(presetMode(pin.p, null, pin.me));
+    if (!modeChosen.current || (pinMode === 'start') === points.length > 0) setPinMode(presetMode(pin.p, null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [points]);
 
@@ -340,13 +336,12 @@ export default function PlanEditor() {
     redoPin.current = null;
     const me = lastMe.current;
     modeChosen.current = false;
-    setPinMode(presetMode(p, at, me));
+    setPinMode(presetMode(p, at));
     setPin({ p, at, title, follow, me, show });
-    // Entfernung vom Standort, wie bei Komoot; der Standort dient beim ersten Punkt als Start
+    // Entfernung vom Standort, wie bei Komoot
     locateMe().then((now) => {
       if (!now) return;
       setPin((x) => (x && x.p === p ? { ...x, me: now } : x));
-      if (!modeChosen.current && pointsRef.current.length === 0 && flatDist(now, p) > 30) setPinMode((m) => (m === 'start' ? 'zwischen' : m));
     });
   }
 
@@ -1112,7 +1107,7 @@ export default function PlanEditor() {
   // Liegt an der Stelle kein Weg (z. B. mitten im Feld), hört der gefundene Weg davor auf
   const missed = pin && preview && pin.follow && !preview.failed ? Math.min(...preview.line.map((q) => flatDist(q, pin.p))) : 0;
   const pinInfo = pinIsStart
-    ? 'Dieser Punkt wird der Start'
+    ? pin?.me ? `${shortKm(flatDist(pin.me, pin.p))} von dir` : pin?.me === null ? 'Kein Standort' : 'Standort wird bestimmt …'
     : pinWaits
       ? ''
       : !preview
@@ -1125,14 +1120,13 @@ export default function PlanEditor() {
               ? `Weg endet ${shortKm(missed)} davor, sonst „Gerade Linie“`
               : `Weg bis hier: ${shortKm(preview.distance)}`;
   const pinModes: { id: PinMode; label: string; off?: boolean }[] = [
-    // Ohne Standort gibt es noch keinen Start, dann geht nur „Start“
-    ...(points.length === 0 && !goal ? [{ id: 'start' as const, label: 'Start' }] : []),
-    { id: 'ende', label: points.length === 0 ? 'Ziel' : points.length < 2 || noGoal ? 'Als Ziel' : 'Ans Ende', off: points.length === 0 && !pin?.me },
+    // Gibt es schon ein Ziel, geht die Tour danach weiter: Es wird zum Zwischenstopp
+    { id: 'ende', label: points.length < 2 || noGoal ? 'Ziel' : loop ? 'Ans Ende' : 'Neues Ziel', off: points.length === 0 && !pin?.me },
     { id: 'zwischen', label: 'Zwischenstopp', off: points.length === 0 && !pin?.me },
   ];
 
   const modeChoice = ({ id, label, off }: (typeof pinModes)[number]) => (
-    <Choice key={id} label={label} fit={pinModes.length > 2} on={pinMode === id} disabled={off} onPress={() => { modeChosen.current = true; setPinMode(id); }} />
+    <Choice key={id} label={label} on={pinMode === id} disabled={off} onPress={() => { modeChosen.current = true; setPinMode(id); }} />
   );
 
   function openRounds() {
@@ -1160,20 +1154,26 @@ export default function PlanEditor() {
       {needStart
         ? `Wo beginnt die Tour zu „${goal.title}“? Tippe auf die Karte oder suche einen Ort.`
         : points.length === 0
-        ? 'Tippe auf die Karte oder suche nach einem Ort, um mit der Planung zu beginnen.'
-        : 'Tippe auf die Karte oder suche nach einem Ort, um das Ziel zu setzen.'}
+        ? 'Wo beginnt deine Tour? Tippe auf die Karte oder wähle hier den Start.'
+        : 'Der Start steht. Tippe jetzt auf die Karte oder suche den nächsten Punkt.'}
     </Text>
   );
   const search = (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: 10 }}>
       <Pressable accessibilityRole="search" onPress={() => setSearchOpen(true)} style={[styles.searchBox, { backgroundColor: c.surface2 }]}>
         <Search size={18} color={c.muted} />
         <Text style={{ flex: 1, fontSize: 17, color: c.muted }} numberOfLines={1} allowFontScaling={false}>Ort oder Gipfel suchen</Text>
       </Pressable>
-      {points.length === 0 && (
+      {points.length === 0 ? (
         <Pressable onPress={startHere} style={[styles.searchBox, { backgroundColor: c.surface2 }]}>
           <LocateFixed size={18} color={c.accent} />
           <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1} allowFontScaling={false}>Mein Standort als Start</Text>
+        </Pressable>
+      ) : points.length === 1 && (
+        // Statt der Startauswahl, so bleibt das Fenster gleich hoch
+        <Pressable onPress={openRounds} style={[styles.searchBox, { backgroundColor: c.surface2 }]}>
+          <Repeat size={18} color={c.accent} />
+          <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1} allowFontScaling={false}>Rundtour ab hier vorschlagen</Text>
         </Pressable>
       )}
     </View>
@@ -1247,11 +1247,11 @@ export default function PlanEditor() {
       )}
     </>
   );
-  // Zwei Reihen, damit die Schrift so groß ist wie überall. Die zweite gehört beim Setzen eines Punkts diesem Punkt.
+  // Vier gleich breite Knöpfe, in jedem Zustand an derselben Stelle
   const tools = (
     <View style={styles.tools}>
-      <Tool icon={Undo2} label="Zurück" iconOnly disabled={!pin && undoStack.current.length === 0} onPress={undo} />
-      <Tool icon={Redo2} label="Vorwärts" iconOnly disabled={redoStack.current.length === 0 && !redoPin.current} onPress={redo} />
+      <Tool icon={Undo2} label="Zurück" disabled={!pin && undoStack.current.length === 0} onPress={undo} />
+      <Tool icon={Redo2} label="Vor" disabled={redoStack.current.length === 0 && !redoPin.current} onPress={redo} />
       <Tool icon={Repeat} label="Rundtour" active={loop} disabled={!canLoop} onPress={roundTrip} />
       <Tool icon={ArrowLeftRight} label="Umkehren" disabled={points.length < 2} onPress={reverse} />
     </View>
@@ -1460,8 +1460,8 @@ export default function PlanEditor() {
           <View onLayout={(e) => setPinH(Math.round(e.nativeEvent.layout.height))} style={[styles.panel, { backgroundColor: c.surface }, shadow, pc && { right: undefined, width: 420, borderRadius: radius.l }]}>
             <View style={{ height: 48, paddingLeft: 4, justifyContent: 'center' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 34 }}>
-                <Text style={{ flexShrink: 1, fontSize: 17, lineHeight: 24, fontWeight: '700', color: c.text }} numberOfLines={1} allowFontScaling={false}>{pin.title}</Text>
-                {(points.length === 0 || pin.me) && (
+                <Text style={{ flexShrink: 1, fontSize: 17, lineHeight: 24, fontWeight: '700', color: c.text }} numberOfLines={1} allowFontScaling={false}>{pinIsStart && pin.title === 'Wegpunkt' ? 'Startpunkt' : pin.title}</Text>
+                {!pinIsStart && (points.length === 0 || pin.me) && (
                   <Text style={{ flexShrink: 0, fontSize: 17, color: c.muted }} numberOfLines={1} allowFontScaling={false}>
                     {pin.me ? `${shortKm(flatDist(pin.me, pin.p))} von dir` : pin.me === null ? 'Kein Standort' : 'Standort wird bestimmt …'}
                   </Text>
@@ -1472,15 +1472,16 @@ export default function PlanEditor() {
                 <X size={24} color={c.text} />
               </Pressable>
             </View>
-            <View style={{ flexDirection: 'row', gap: 8 }}>{pinModes.map(modeChoice)}</View>
-            {goal && points.length === 0 ? (
+            {/* Der erste Punkt ist immer der Start, dort gibt es nichts auszuwählen */}
+            {pinIsStart ? search : <View style={styles.tools}>{pinModes.map(modeChoice)}</View>}
+            {pinIsStart ? null : goal && points.length === 0 ? (
               <View style={styles.tools}>
                 <Button fixed big variant="secondary" title="Anderer Start" style={styles.half} onPress={() => { setPin(null); setPreview(null); }} />
               </View>
             ) : (
-              // Beim Start gibt es noch keinen Weg
-              <View style={[styles.way, pinIsStart && { opacity: 0.4 }]} pointerEvents={pinIsStart ? 'none' : 'auto'}>
-                <Segmented big options={WAY_MODES} value={pin.follow ? WAY_MODES[0] : WAY_MODES[1]} onChange={(v) => setPin((x) => (x ? { ...x, follow: v === WAY_MODES[0] } : x))} />
+              <View style={styles.tools}>
+                <Choice label="Wegen folgen" on={pin.follow} onPress={() => setPin((x) => x && { ...x, follow: true })} />
+                <Choice label="Gerade Linie" on={!pin.follow} onPress={() => setPin((x) => x && { ...x, follow: false })} />
               </View>
             )}
             {!pc && tools}
@@ -1653,7 +1654,7 @@ export default function PlanEditor() {
 }
 
 /** Auswahl im Fenster eines neuen Punkts: eine von mehreren */
-function Choice({ label, on, onPress, disabled, fit }: { label: string; /** Breite nach der Beschriftung, wenn drei nebeneinander stehen */ fit?: boolean; on: boolean; onPress: () => void; disabled?: boolean }) {
+function Choice({ label, on, onPress, disabled }: { label: string; on: boolean; onPress: () => void; disabled?: boolean }) {
   const c = useColors();
   return (
     <Pressable
@@ -1661,18 +1662,15 @@ function Choice({ label, on, onPress, disabled, fit }: { label: string; /** Brei
       accessibilityRole="radio"
       accessibilityState={{ checked: on, disabled }}
       onPress={onPress}
-      style={[styles.half, styles.choice, fit && styles.fitChoice, { backgroundColor: on ? c.accentSoft : c.surface2, opacity: disabled ? 0.4 : 1 }]}
+      style={[styles.half, styles.choice, { backgroundColor: on ? c.accentSoft : c.surface2, opacity: disabled ? 0.4 : 1 }]}
     >
-      <View style={[styles.radioDot, { borderColor: on ? c.accent : c.muted }]}>
-        {on && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.accent }} />}
-      </View>
       <Text style={{ flexShrink: 1, fontSize: 17, fontWeight: '600', color: on ? c.accentText : c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>{label}</Text>
     </Pressable>
   );
 }
 
-/** Knopf in der Leiste unter der Karte: Symbol mit Beschriftung daneben, `iconOnly` schmal und nur das Symbol */
-function Tool({ icon: Icon, label, onPress, disabled, active, iconOnly }: { icon: typeof Undo2; label: string; iconOnly?: boolean; onPress: () => void; disabled?: boolean; /** eingeschaltet, nochmal tippen schaltet aus */ active?: boolean }) {
+/** Knopf in der Leiste unter der Karte: Symbol, darunter die Beschriftung */
+function Tool({ icon: Icon, label, onPress, disabled, active }: { icon: typeof Undo2; label: string; onPress: () => void; disabled?: boolean; /** eingeschaltet, nochmal tippen schaltet aus */ active?: boolean }) {
   const c = useColors();
   const fg = active ? c.accentText : c.text;
   return (
@@ -1682,14 +1680,10 @@ function Tool({ icon: Icon, label, onPress, disabled, active, iconOnly }: { icon
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled, selected: active }}
-      style={({ pressed }) => [styles.tool, iconOnly ? styles.toolIcon : { flex: 1 }, { backgroundColor: active ? c.accentSoft : c.surface2, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.tool, { backgroundColor: active ? c.accentSoft : c.surface2, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
     >
       <Icon size={20} color={fg} />
-      {!iconOnly && (
-        <Text style={{ flexShrink: 1, fontSize: 17, fontWeight: '600', color: fg }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} allowFontScaling={false}>
-          {label}
-        </Text>
-      )}
+      <Text style={{ fontSize: 13, lineHeight: 17, fontWeight: '600', color: fg }} numberOfLines={1} allowFontScaling={false}>{label}</Text>
     </Pressable>
   );
 }
@@ -1781,12 +1775,8 @@ const styles = StyleSheet.create({
   // Alle Knöpfe im Fenster eines neuen Punkts: gleich hoch, zwei je Zeile gleich breit
   half: { flexGrow: 1, flexShrink: 1, flexBasis: 0, height: 44, minHeight: 44, paddingVertical: 0, paddingHorizontal: 6 },
   tools: { flexDirection: 'row', gap: 8 },
-  way: { height: 44, justifyContent: 'center' },
-  fitChoice: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', paddingHorizontal: 4 },
-  choice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: radius.pill },
-  radioDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  toolIcon: { width: 46 },
-  tool: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: radius.pill, paddingHorizontal: 6 },
+  choice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
+  tool: { flexGrow: 1, flexShrink: 1, flexBasis: 0, alignItems: 'center', justifyContent: 'center', gap: 2, height: 52, borderRadius: radius.m },
   hintRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.m },
   roundRow: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 34 },
   stop: { height: 30, justifyContent: 'center', paddingHorizontal: 12, borderRadius: radius.pill },
@@ -1797,7 +1787,7 @@ const styles = StyleSheet.create({
   wpText: { color: POINT.text, fontWeight: '800', fontSize: 13 },
   notes: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, gap: 8 },
   note: { fontSize: 15, fontWeight: '600', paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.m, overflow: 'hidden' },
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 42, borderRadius: 21, paddingHorizontal: 14 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 44, borderRadius: 22, paddingHorizontal: 14 },
   side: { width: SIDE_WIDTH, padding: 16, gap: 14 },
   busy: { position: 'absolute', alignSelf: 'center', padding: 10, borderRadius: 20 },
 });

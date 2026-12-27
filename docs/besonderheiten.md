@@ -226,8 +226,16 @@ Code: `src/app/gipfelkarte.tsx`, `src/lib/peakMap.ts`.
 Code: `findPeaks` in `src/lib/peaks.ts`, `onLocations` in `src/lib/recordingExtras.ts`, `src/components/PeakLayer.tsx`.
 
 - **Gleiche Erkennung** wie bei der gespeicherten Tour (näher als 50 m, nur Punkte mit Genauigkeit bis 35 m), offline aus der eingebauten Liste.
-- **Mitteilung** kommt aus dem Standort-Task, also auch bei gesperrtem iPhone, je Gipfel und Aufzeichnung nur einmal. Abschaltbar unter „Gipfel melden“; Karte und Liste zeigen ihn trotzdem.
+- **Mitteilung** kommt aus dem Standort-Task, also auch bei gesperrtem iPhone, je Gipfel und Aufzeichnung nur einmal. Dazu eine Ansage mit Name und Höhe. Beides einzeln abschaltbar unter „Ansagen und Hinweise“; Karte und Liste zeigen ihn trotzdem.
 - **Nach dem Anpassen an die Wege** kann die Spur weiter vom Gipfel weg liegen. Deshalb zählen beim Speichern auch die Original-Punkte, damit kein gemeldeter Gipfel wieder verschwindet.
+
+## Ansagen und Hinweise
+
+Code: `src/lib/announce.ts`, `src/lib/recordingExtras.ts`, `src/lib/guideNav.ts`, `src/components/RecordingSettings.tsx`.
+
+- **Je Ereignis zwei Schalter** (Ansage, Display), gleicher Wortlaut. Die Mitteilung hat nur einen Ton, wenn nichts gesprochen wird.
+- **Stillstand:** Die Mitteilung ist im Voraus geplant und kommt pünktlich. Eine Ansage lässt sich in iOS nicht planen, sie kommt erst mit dem nächsten Standort, also bei gesperrtem iPhone manchmal später. Deshalb zuerst aus.
+- **Route, Abzweigung, Distanz:** Eine neue Mitteilung ersetzt die vorige, damit sie sich nicht sammeln.
 
 ## Ziel-Fenster und Standort beim Aufzeichnen
 
@@ -279,6 +287,7 @@ Code: `src/lib/roundTrip.ts`.
 
 Code: `src/lib/startGroups.ts`, `src/components/ToursOverview.tsx`, `src/lib/peakSwitch.ts`.
 
-- **Zahlen und Symbole:** Startpunkte werden je Zoomstufe selbst zusammengefasst, damit bekannt ist, ab wann sich eine Zahl teilt. Ein Tipp zoomt genau dorthin. Teilt sie sich bis Zoomstufe 16 nicht, gilt es als derselbe Startplatz, und das Fenster zeigt eine Liste.
+- **Zahlen und Symbole:** Startpunkte werden je Zoomstufe selbst zusammengefasst, damit bekannt ist, ab wann sich eine Zahl teilt. Ein Tipp zoomt genau dorthin. Starts im Umkreis von 100 m gelten als derselbe Startplatz: Die Zahl bekommt ein kleines Karten-Symbol, und das Fenster zeigt die Touren zum Durchwischen, neueste zuerst.
+- **Heatmap:** Ausschnitt und Zoom bleiben beim Umschalten. Neu eingepasst wird nur beim ersten Öffnen, bei geänderten Filtern und über „Ganze Tour“.
 - **Gipfel-Knopf:** drei Stufen (aus, ein, mit Name und Höhe), je Karte in den Einstellungen der Datenbank gemerkt. „Aus“ blendet auch erreichte Gipfel aus. Nur auf der Gipfelkarte fehlt „aus“.
 - **Wegpunkt auf einem Gipfel:** höchstens 35 m daneben. Er bekommt das Berg-Symbol, die übrigen Punkte werden ohne Lücke gezählt.

@@ -1,9 +1,10 @@
 import { Search } from 'lucide-react-native';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { CHIP_HEIGHT } from '@/components/Chip';
 import { radius, useColors } from '@/theme/colors';
 
-/** Suchfeld über einer Liste (Touren, Planungen) */
+/** Suchfeld über einer Liste (Touren, Planungen), so hoch wie die Knöpfe darunter */
 export function SearchField({ value, onChange }: { value: string; onChange: (text: string) => void }) {
   const c = useColors();
   return (
@@ -14,7 +15,7 @@ export function SearchField({ value, onChange }: { value: string; onChange: (tex
         onChangeText={onChange}
         placeholder="Nach Namen oder Ort suchen"
         placeholderTextColor={c.muted}
-        style={{ flex: 1, fontSize: 17, color: c.text, paddingVertical: 10 }}
+        style={{ flex: 1, fontSize: 17, color: c.text, paddingVertical: 0 }}
         clearButtonMode="while-editing"
       />
     </View>
@@ -22,5 +23,5 @@ export function SearchField({ value, onChange }: { value: string; onChange: (tex
 }
 
 const styles = StyleSheet.create({
-  box: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.m, paddingHorizontal: 14 },
+  box: { flexDirection: 'row', alignItems: 'center', gap: 10, height: CHIP_HEIGHT, borderRadius: radius.pill, paddingHorizontal: 14 },
 });
