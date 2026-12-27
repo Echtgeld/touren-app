@@ -23,7 +23,7 @@ export default function DuplicatesScreen() {
     const n = group.length - 1;
     Alert.alert(
       `„${t.name}“ behalten?`,
-      `${n === 1 ? 'Die andere Tour wird' : `Die ${n} anderen Touren werden`} gelöscht. Das kann nicht rückgängig gemacht werden. Sammlungen, Sterne und Notiz werden übernommen, wo sie fehlen.`,
+      `${n === 1 ? 'Die andere Tour kommt' : `Die ${n} anderen Touren kommen`} für 30 Tage in den Papierkorb. Sammlungen, Sterne und Notiz werden übernommen, wo sie fehlen.`,
       [
         { text: 'Abbrechen', style: 'cancel' },
         { text: 'Andere löschen', style: 'destructive', onPress: () => { keepOnly(t, group); reload(); } },

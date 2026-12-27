@@ -168,7 +168,7 @@ Sollte expo-location künftig auch im Hintergrund die Höhe über dem Meer liefe
 
 Code: `src/lib/sameRoute.ts` (Einteilung), `src/lib/routeCompare.ts` (Abweichungen und Zeitabstand), `src/lib/path.ts`.
 
-- **Gleich** heißt: gleiche Sportart, Start und Ziel je höchstens 300 m entfernt, Distanz ± 10 %, 95 % der Punkte (Einstellung „Gleiche Strecke“: 90, 95 oder 98 %) höchstens 50 m neben der anderen Linie, in beide Richtungen geprüft.
+- **Gleich** heißt: gleiche Sportart, Start und Ziel je höchstens 300 m entfernt, Distanz ± 10 %, 95 % der Punkte höchstens 50 m neben der anderen Linie, in beide Richtungen geprüft. Alle vier Werte sind unter „Gleiche Strecke“ einstellbar.
 - **Richtung:** Hin und zurück sind getrennte Strecken. Bei Rundtouren entscheidet der Vergleich an neun Stellen. Geht es auf demselben Weg hin und zurück, gibt es keine Gegenrichtung.
 - **Einteilung:** Jede Tour wird nur mit einem Vorbild je Strecke verglichen. Das verhindert Ketten (5 km passt zu 5,4 km, das zu 5,9 km …) und ist schnell: 600 Touren in etwa 0,4 s ohne JIT, vorher 31 s mit jedem Paar.
 - **Vorbild** ist die Fahrt, deren Weg die anderen am ehesten folgen, nicht die neueste. Sonst wäre nach einem Umweg der übliche Weg die Abweichung.
@@ -249,3 +249,27 @@ Code: `src/film/engine.ts` (Zeichnen und Video), `src/film/filmData.ts` (Inhalt)
 - **Fotos** erscheinen dort, wo man zur Aufnahmezeit war. Am PC wählt man die Dateien selbst, die Zeit kommt aus den EXIF-Daten. Ohne passende Zeit kommt das Foto am Ziel.
 - **Teilen und Speichern** (`src/film/deliver.ts`): Am iPhone öffnet „Teilen“ das Teilen-Menü (z. B. WhatsApp), „Speichern“ legt den Film in die Fotos-App. Am PC öffnet „Teilen“ den Dialog von Windows, dort steht WhatsApp nur, wenn die WhatsApp-App installiert ist. Kann der Browser nicht teilen, wird der Film heruntergeladen. „Speichern“ lädt ihn herunter.
 - **Während einer Aufzeichnung** lässt sich kein Film erstellen, weil iOS die App bei zu viel Speicherverbrauch beenden könnte.
+
+## Papierkorb
+
+Code: `src/lib/trash.ts`, `src/app/papierkorb.tsx`.
+
+- **30 Tage, je Gerät.** Gelöschte Touren und Planungen liegen als fertiger Datensatz (Punkte, Markierungen, Sammlungen) in einer eigenen Tabelle. Der Papierkorb selbst wird nicht abgeglichen.
+- **Abgleich:** Löscht ein Gerät, landet die Tour auch auf dem anderen im Papierkorb. Wiederherstellen gilt als neue Änderung und holt sie auf beiden zurück.
+- **Nicht dabei:** abgebrochene Aufzeichnungen, das Ziel beim Aufzeichnen und Zuschneiden.
+
+## Planung und Tour verknüpfen
+
+Code: `src/lib/planLink.ts`.
+
+- **Passt** heißt: Tour nach dem Anlegen der Planung, gleiche Bewegungsart (zu Fuß oder Rad), 85 % der geplanten Linie höchstens 60 m neben der Tour und die Tour höchstens 1,5-mal so lang plus 1 km. Die Richtung ist egal.
+- **Von Hand:** Spalte `plans.done`: leer = automatisch, 0 = offen, Zeitpunkt = gemacht. Wird abgeglichen.
+
+## Rundtour vorschlagen
+
+Code: `src/lib/roundTrip.ts`.
+
+- **Runden:** drei Punkte auf einem Kreis durch den Start, in sechs Richtungen, höchstens drei Anfragen gleichzeitig. Passt die Länge nicht auf 10 %, wird der Kreis bis zu zweimal angepasst.
+- **Stichwege:** Liegt ein Punkt abseits, geht der Weg hin und auf demselben Weg zurück. Dann rückt der Punkt an die Abzweigung, und die Route wird neu geholt.
+- **Viele Gipfel:** Statt des Kreises geht es über Gipfel in einer Richtung, immer der nächste mit dem kleinsten Umweg, bis die Länge erreicht ist (höchstens acht).
+- **Auswahl:** bis zu vier Runden, bewertet nach Länge, doppelt gegangenem Weg und Gipfeln. Test mit BRouter: 10 km gewünscht ergab 9,8 bis 11 km, 15 km mit Gipfeln 14,9 bis 16,9 km. Dauer je nach Auslastung des Dienstes 20 Sekunden bis gut eineinhalb Minuten, die erste gute Runde erscheint sofort.

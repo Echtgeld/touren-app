@@ -1,6 +1,6 @@
 import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
-import { ArrowLeft, List, LocateFixed, Mountain, Navigation, Signpost, X } from 'lucide-react-native';
+import { ArrowLeft, List, LocateFixed, Navigation, Signpost, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { MapCamera } from '@/components/MapCamera';
 import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { peakLabel, peakNameStyle } from '@/components/PeakLayer';
+import { PeakPin } from '@/components/PeakLayer';
 import { SortButton } from '@/components/SortButton';
 import { Button, Segmented } from '@/components/ui';
 import { getSetting, listPeakVisits, setSetting } from '@/lib/db';
@@ -22,7 +23,7 @@ import { NO_LOCATION, SCROLLBAR, usePcLayout } from '@/lib/platform';
 import { currentPosition, startCenter } from '@/lib/position';
 import type { LngLat } from '@/lib/routing';
 import { useAppActive } from '@/lib/useAppActive';
-import { FLOAT_GAP, floatPanel, MAP_BUTTON, mapTop, radius, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, floatPanel, MAP_BUTTON, mapTop, radius, shadow, SIDE_WIDTH, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
 const SHOW = ['Fehlende', 'Erreichte', 'Alle'] as const;
@@ -30,7 +31,6 @@ type Show = (typeof SHOW)[number];
 type View_ = { center: LngLat; zoom: number; bounds: [number, number, number, number] };
 
 const LIST_MAX = 60;
-const PEAK_BROWN = '#8A5A2B';
 
 /** Karte der Gipfel: welche noch fehlen, welche erreicht sind. Antippen und gleich eine Tour dorthin planen. */
 export default function PeakMap() {
@@ -195,7 +195,7 @@ export default function PeakMap() {
         const r = reached.get(p.id);
         return (
           <Pressable key={p.id} onPress={() => pickFromList(p)} style={[styles.row, { borderBottomColor: c.line }]}>
-            <PeakPin done={!!r} />
+            <PeakPin open={!r} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1}>{p.name}</Text>
               <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
@@ -255,12 +255,12 @@ export default function PeakMap() {
                   setPicked(p);
                 }}
               >
-                <PeakPin done />
+                <PeakPin />
               </MapMarker>
             ))}
             {picked && (
               <MapMarker id="gewaehlt" lngLat={[picked.lon, picked.lat]}>
-                <View pointerEvents="none" style={styles.ring}><PeakPin done={!!been} /></View>
+                <View pointerEvents="none" style={styles.ring}><PeakPin open={!been} /></View>
               </MapMarker>
             )}
           </AppMap>
@@ -304,28 +304,14 @@ export default function PeakMap() {
   );
 }
 
-/** Erreicht: ausgefüllt mit Berg (wie bei „Gesammelte Gipfel“). Fehlt noch: weiß mit Rand. */
-function PeakPin({ done }: { done: boolean }) {
-  return done ? (
-    <View style={[styles.pin, { backgroundColor: PEAK_BROWN, borderColor: '#fff' }]}>
-      <Mountain size={13} color="#fff" />
-    </View>
-  ) : (
-    <View style={[styles.pin, { backgroundColor: '#fff', borderColor: '#D9480F' }]}>
-      <Mountain size={13} color="#D9480F" />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   top: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, flexDirection: 'row', alignItems: 'center', gap: 10 },
   panel: { ...floatPanel, padding: 16, gap: 14 },
-  pcPanel: { right: undefined, width: 420, borderRadius: radius.l },
+  pcPanel: { right: undefined, width: SIDE_WIDTH, borderRadius: radius.l },
   title: { fontSize: 17, lineHeight: 24, fontWeight: '800' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth },
-  pin: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  ring: { padding: 4, borderRadius: 21, borderWidth: 3, borderColor: '#E03131', backgroundColor: 'rgba(255,255,255,0.7)' },
-  side: { width: 420, padding: 16, gap: 14 },
+  ring: { padding: 4, borderRadius: 22, borderWidth: 3, borderColor: '#E03131', backgroundColor: 'rgba(255,255,255,0.7)' },
+  side: { width: SIDE_WIDTH, padding: 16, gap: 14 },
   // Scrollbalken am Rand neben den Höhenangaben
   sideList: { flex: 1, marginRight: -16, ...({ scrollbarGutter: 'stable' } as object) },
 });

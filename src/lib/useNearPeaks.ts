@@ -1,27 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
-import { getSetting, setSetting } from './db';
 import { getDefault } from './defaults';
 import { type Peak, peaksNearLine } from './peaks';
+import { type PeakScope, usePeakSwitch } from './peakSwitch';
 
 const NONE: Peak[] = [];
 
 /**
- * Gipfel neben einer Tour (Einstellung „Gipfel neben der Tour bis“), ein- und ausschaltbar mit dem Berg-Knopf
- * auf der Karte. Die Wahl bleibt gespeichert und gilt für Tourseite und große Ansicht.
+ * Gipfel neben einer Tour oder Strecke ([lon, lat]), so weit wie in der Einstellung „Gipfel neben der Tour bis“.
+ * Ein- und ausschaltbar mit dem Berg-Knopf auf der Karte (`PeakButton`).
  */
-export function useNearPeaks(points: readonly { lon: number; lat: number }[]) {
-  const [on, setOn] = useState(() => getSetting('tourPeaks') === '1');
+export function useNearPeaks(line: readonly (readonly number[])[], scope: PeakScope) {
+  const { on, toggle } = usePeakSwitch(scope);
   const range = Number(getDefault('peakRange')) || 3;
-  const peaks = useMemo(() => (on ? peaksNearLine(points.map((p) => [p.lon, p.lat]), range) : NONE), [on, points, range]);
-  return {
-    on,
-    peaks,
-    toggle: () => {
-      setSetting('tourPeaks', on ? '0' : '1');
-      setOn(!on);
-    },
-    /** Beschriftung des Knopfs */
-    label: on ? 'Gipfel neben der Tour ausblenden' : `Gipfel bis ${range} km neben der Tour zeigen`,
-  };
+  const peaks = useMemo(() => (on ? peaksNearLine(line, range) : NONE), [on, line, range]);
+  return { on, toggle, peaks };
 }

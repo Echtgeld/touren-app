@@ -269,7 +269,7 @@ export function resetNav() {
 }
 
 /** Wird mit jedem Paket neuer GPS-Punkte aufgerufen (während der Aufzeichnung) */
-export async function navOnLocation(lat: number, lon: number, opts: { offRouteWarn: boolean; turnHints: boolean }) {
+export async function navOnLocation(lat: number, lon: number, opts: { offRouteVoice: boolean; offRouteAlert: boolean; turnHints: boolean; arriveVoice: boolean }) {
   const g = loadNavGuide();
   if (!g) return;
   const old = getNavState();
@@ -294,13 +294,11 @@ export async function navOnLocation(lat: number, lon: number, opts: { offRouteWa
   else st.offCount = 0;
   if (!st.off && st.offCount >= 2) {
     st.off = true;
-    if (opts.offRouteWarn) {
-      say('Achtung, du hast die Route verlassen.');
-      await alert('Route verlassen', `Du bist ${Math.round(pos.dist)} m von der Route entfernt.`);
-    }
+    if (opts.offRouteVoice) say('Achtung, du hast die Route verlassen.');
+    if (opts.offRouteAlert) await alert('Route verlassen', `Du bist ${Math.round(pos.dist)} m von der Route entfernt.`);
   } else if (st.off && pos.dist < BACK_ON) {
     st.off = false;
-    if (opts.offRouteWarn) say('Wieder auf der Route.');
+    if (opts.offRouteVoice) say('Wieder auf der Route.');
   }
 
   // Abbiegehinweise etwa 60 m vorher
@@ -316,7 +314,7 @@ export async function navOnLocation(lat: number, lon: number, opts: { offRouteWa
   }
   if (!st.arrived && st.remaining < 30 && g.total > 200) {
     st.arrived = true;
-    if (opts.turnHints || opts.offRouteWarn) say(g.back ? 'Du bist zurück am Start.' : 'Ziel erreicht.');
+    if (opts.arriveVoice) say(g.back ? 'Du bist zurück am Start.' : 'Ziel erreicht.');
   }
   setSetting('navState', JSON.stringify(st));
 }

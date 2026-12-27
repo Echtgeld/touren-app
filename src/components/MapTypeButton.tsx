@@ -1,10 +1,11 @@
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
-import { Layers, LocateFixed } from 'lucide-react-native';
+import { Layers, LocateFixed, Mountain } from 'lucide-react-native';
 import { type RefObject, useState } from 'react';
 import { Pressable } from 'react-native';
 
 import { OptionSheet } from '@/components/OptionSheet';
+import type { PeakSwitch } from '@/lib/peakSwitch';
 import { MAP_BUTTON_SLOP, MAP_ICON, mapButtonBox, useColors } from '@/theme/colors';
 import { MAP_TYPES, type MapScope, useMapType } from '@/theme/map';
 
@@ -32,13 +33,18 @@ export function MapTypeButton({ style, scope }: { style?: object; scope: MapScop
 }
 
 /** Runder Knopf in gleicher Größe wie der Kartentyp-Knopf, z. B. „alles zeigen“ */
-export function MapRoundButton({ icon: Icon, onPress, style, label, active }: { icon: typeof Layers; onPress: () => void; style?: object; label: string; active?: boolean }) {
+export function MapRoundButton({ icon: Icon, onPress, style, label, active, disabled }: { icon: typeof Layers; onPress: () => void; style?: object; label: string; active?: boolean; /** bleibt sichtbar, damit die anderen Knöpfe nicht verrutschen */ disabled?: boolean }) {
   const c = useColors();
   return (
-    <Pressable accessibilityLabel={label} hitSlop={MAP_BUTTON_SLOP} style={[mapButtonBox, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, style]} onPress={onPress}>
-      <Icon size={MAP_ICON} color={active ? c.mapButtonActive : c.text} strokeWidth={active ? 2.2 : 1.8} />
+    <Pressable accessibilityLabel={label} accessibilityState={{ selected: !!active, disabled: !!disabled }} disabled={disabled} hitSlop={MAP_BUTTON_SLOP} style={[mapButtonBox, { backgroundColor: c.mapButton, borderColor: c.mapButtonBorder }, style]} onPress={onPress}>
+      <Icon size={MAP_ICON} color={active ? c.mapButtonActive : c.text} strokeWidth={active ? 2.2 : 1.8} opacity={disabled ? 0.35 : 1} />
     </Pressable>
   );
+}
+
+/** Berg-Knopf: Gipfel auf dieser Karte ein- und ausblenden, blau = eingeblendet. Steht auf jeder Karte über „Ganze Tour“. */
+export function PeakButton({ peaks }: { peaks: PeakSwitch }) {
+  return <MapRoundButton icon={Mountain} label={peaks.on ? 'Gipfel ausblenden' : 'Gipfel einblenden'} active={peaks.on} onPress={peaks.toggle} />;
 }
 
 /**

@@ -14,7 +14,7 @@ import { dateLong, durationExact, km, kmExact, kmh, meters, time, timeDiff } fro
 import { buildProfile } from '@/lib/geo';
 import { usePcLayout } from '@/lib/platform';
 import { align, bestAndWorst, loadTrack, type Sample, type Stretch } from '@/lib/routeCompare';
-import { trendColor, useColors } from '@/theme/colors';
+import { SIDE_WIDTH, trendColor, useColors } from '@/theme/colors';
 
 /** Breite der Linien auf der Karte */
 const WIDTH_A = 8;
@@ -107,7 +107,7 @@ export default function CompareScreen() {
       <Stack.Screen options={{ gestureEnabled: false }} />
       <View style={{ flex: 1, flexDirection: pc ? 'row' : 'column', backgroundColor: c.bg }}>
         <RoutesMap lines={lines} dots={dots} focus={focus} onShowAll={() => setRange(null)} />
-        <ScrollView scrollEnabled={!holding} style={pc ? { width: 480, flexGrow: 0 } : { flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 24 }}>
+        <ScrollView scrollEnabled={!holding} style={pc ? { width: SIDE_WIDTH, flexGrow: 0 } : { flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 24 }}>
           <View style={{ gap: 6 }}>
             <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }}>
               {!timed ? 'Vergleich' : Math.abs(lead) < 1 ? 'Gleich schnell' : (

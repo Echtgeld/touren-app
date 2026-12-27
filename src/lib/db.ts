@@ -6,6 +6,7 @@ import { findPeaks, mergePeaks, type PeakVisit } from './peaks';
 import { type RestoreResult, restoreFrom } from './restoreDb';
 import { brouterProfile, speedKind } from './routing';
 import { applyDelta, getStand, setupSync, type Stand, touchTour, writeDelta } from './syncDb';
+import { emptyTrash, listTrash, restoreTrash, setupTrash, toTrash } from './trash';
 
 // Alle Daten liegen nur in dieser Datei auf dem iPhone.
 const db = SQLite.openDatabaseSync('touren.db');
@@ -115,7 +116,8 @@ db.execSync('CREATE TABLE IF NOT EXISTS tour_dem (tour_id INTEGER PRIMARY KEY, d
 db.execSync('CREATE TABLE IF NOT EXISTS tour_pace (tour_id INTEGER PRIMARY KEY, stamp TEXT NOT NULL, data TEXT NOT NULL)');
 
 // Spalten, die später dazugekommen sind
-for (const col of ['rating INTEGER', 'source TEXT', 'ways TEXT']) {
+// done: von Hand gesetzt, wann die Planung gemacht wurde. 0 = offen, leer = aus den Touren ermittelt (siehe planLink.ts)
+for (const col of ['rating INTEGER', 'source TEXT', 'ways TEXT', 'done INTEGER']) {
   try {
     db.execSync(`ALTER TABLE plans ADD COLUMN ${col}`);
   } catch {
@@ -132,6 +134,10 @@ for (const col of ['place TEXT', 'line TEXT', 'source TEXT', 'notes TEXT', 'rati
 }
 
 setupSync(db);
+setupTrash(db);
+
+// Startort je Planung als Zwischenspeicher (siehe places.ts), key = gerundeter Startpunkt
+db.execSync('CREATE TABLE IF NOT EXISTS start_places (key TEXT PRIMARY KEY, place TEXT NOT NULL)');
 
 /* ---------- Sportarten ---------- */
 
@@ -488,8 +494,10 @@ export function markAsRide(id: number) {
   updateTourInfo(id, name, t.notes ?? '', t.rating, RIDE);
 }
 
-export function deleteTour(id: number) {
+/** Tour löschen. Sie liegt danach 30 Tage im Papierkorb, außer mit `forever`. */
+export function deleteTour(id: number, forever = false) {
   db.withTransactionSync(() => {
+    if (!forever) toTrash(db, 'tours', id);
     db.runSync('DELETE FROM points WHERE tour_id = ?', id);
     db.runSync('DELETE FROM matched_points WHERE tour_id = ?', id);
     db.runSync('DELETE FROM tour_dem WHERE tour_id = ?', id);
@@ -593,8 +601,10 @@ export function setTourCollections(tourId: number, ids: number[]) {
   });
 }
 
-export function toursInCollection(id: number): Set<number> {
-  return new Set(db.getAllSync<{ tour_id: number }>('SELECT tour_id FROM tour_collections WHERE collection_id = ?', id).map((r) => r.tour_id));
+/** Touren, die in mindestens einer dieser Sammlungen sind */
+export function toursInCollections(ids: number[]): Set<number> {
+  const marks = ids.map(() => '?').join(', ');
+  return new Set(db.getAllSync<{ tour_id: number }>(`SELECT tour_id FROM tour_collections WHERE collection_id IN (${marks})`, ...ids).map((r) => r.tour_id));
 }
 
 /* ---------- Markierungen ---------- */
@@ -689,8 +699,10 @@ export type Plan = {
   source: string | null;
   /** Wegarten als JSON {asphalt, schotter, pfad, unbekannt} in Metern */
   ways: string | null;
+  /** Von Hand gesetzt: gemacht am, 0 = offen, null = aus den Touren ermittelt (planLink.ts) */
+  done: number | null;
 };
-export type PlanInput = Omit<Plan, 'id' | 'created_at' | 'rating' | 'source' | 'ways'> & { source?: string | null; ways?: string | null };
+export type PlanInput = Omit<Plan, 'id' | 'created_at' | 'rating' | 'source' | 'ways' | 'done'> & { source?: string | null; ways?: string | null };
 
 export function listPlans(): Plan[] {
   // Ziele, die beim Aufzeichnen eingegeben wurden, sind nur vorübergehend und erscheinen nicht in der Liste
@@ -726,11 +738,31 @@ export function setTourWays(id: number, ways: string | null) {
   db.runSync('UPDATE tours SET ways = ? WHERE id = ?', ways, id);
 }
 
+export function setPlanDone(id: number, done: number | null) {
+  db.runSync('UPDATE plans SET done = ? WHERE id = ?', done, id);
+}
+
 export function setPlanRating(id: number, rating: number | null) {
   db.runSync('UPDATE plans SET rating = ? WHERE id = ?', rating, id);
 }
 
+/** Planung löschen. Sie liegt danach 30 Tage im Papierkorb, ein vorübergehendes Ziel ist gleich weg. */
 export function deletePlan(id: number) {
-  db.runSync('DELETE FROM plans WHERE id = ?', id);
+  db.withTransactionSync(() => {
+    if (getPlan(id)?.source !== 'ziel') toTrash(db, 'plans', id);
+    db.runSync('DELETE FROM plans WHERE id = ?', id);
+  });
   if (getSetting('guideTour') === `p:${id}`) setSetting('guideTour', '');
 }
+
+/* ---------- Papierkorb (siehe trash.ts) ---------- */
+
+export const trashItems = () => listTrash(db);
+export const clearTrash = (uid?: string) => emptyTrash(db, uid);
+/** Tour oder Planung zurückholen, liefert die neue Nummer */
+export const restoreFromTrash = (uid: string) => restoreTrash(db, uid);
+
+/* ---------- Startorte der Planungen ---------- */
+
+export const getStartPlace = (key: string) => db.getFirstSync<{ place: string }>('SELECT place FROM start_places WHERE key = ?', key)?.place ?? null;
+export const setStartPlace = (key: string, place: string) => db.runSync('INSERT OR REPLACE INTO start_places (key, place) VALUES (?, ?)', key, place);

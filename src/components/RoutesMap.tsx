@@ -7,11 +7,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
 import { MapCamera } from '@/components/MapCamera';
-import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
+import { LocateButton, MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
+import { PeakLayer } from '@/components/PeakLayer';
 import { ZOOM_COLOR } from '@/components/ZoomFoot';
 import { boxOf, fitBox } from '@/lib/mapFit';
+import type { PeakVisit } from '@/lib/peaks';
 import { usePcLayout } from '@/lib/platform';
 import { useAppActive } from '@/lib/useAppActive';
+import { useNearPeaks } from '@/lib/useNearPeaks';
 import { useZoomFit } from '@/lib/useZoomFit';
 import { FLOAT_GAP, mapTop, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
@@ -19,6 +22,7 @@ import { useMapType } from '@/theme/map';
 export type MapLine = { lines: number[][][]; color: string; width: number; opacity?: number };
 export type MapDot = { at: [number, number]; color: string };
 
+const NONE: PeakVisit[] = [];
 /** Höchstens dieser Anteil des Bildschirms, damit auf kleinen iPhones genug für den Inhalt bleibt */
 const MAX_SHARE = 0.42;
 
@@ -47,7 +51,9 @@ export function RoutesMap({ lines, dots = [], focus, onShowAll, height: wanted =
   const top = mapTop(insets.top);
   const height = insets.top + Math.min(wanted, screen * MAX_SHARE);
   const padding = { top: insets.top + 24, bottom: 30, left: 60, right: 70 };
-  const box = useMemo(() => boxOf(lines.flatMap((l) => l.lines.flat())), [lines]);
+  const all = useMemo(() => lines.flatMap((l) => l.lines.flat()), [lines]);
+  const box = useMemo(() => boxOf(all), [all]);
+  const near = useNearPeaks(all, 'strecke');
   const view = box && fitBox(box, { width, height }, padding);
   const faded = !!focus?.length;
   const shape = useMemo(() => toShape(lines, faded ? 0.3 : 1), [lines, faded]);
@@ -80,7 +86,8 @@ export function RoutesMap({ lines, dots = [], focus, onShowAll, height: wanted =
           cameraRef={cameraRef}
           controlsTop={top}
           controls={[
-            view && <MapRoundButton key="alles" icon={Expand} label="Ganze Strecke zeigen" onPress={() => { onShowAll?.(); showAll(); }} />,
+            <PeakButton key="gipfel" peaks={near} />,
+            <MapRoundButton key="alles" disabled={!view} icon={Expand} label="Ganze Strecke zeigen" onPress={() => { onShowAll?.(); showAll(); }} />,
             <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
             <MapTypeButton key="typ" scope="strecke" />,
           ]}
@@ -101,6 +108,7 @@ export function RoutesMap({ lines, dots = [], focus, onShowAll, height: wanted =
           <GeoJSONSource id="stellen" data={dotShape}>
             <Layer id="stellen-punkt" type="circle" paint={{ 'circle-radius': 8, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 }} />
           </GeoJSONSource>
+          <PeakLayer more={near.peaks} reached={NONE} />
           {showMe && <UserLocation />}
         </AppMap>
       )}

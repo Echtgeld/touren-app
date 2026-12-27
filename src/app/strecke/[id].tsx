@@ -13,8 +13,8 @@ import { getSport, listTours, type Tour } from '@/lib/db';
 import { dateLong, durationExact, km, kmh, speedDiff, time, timeDiff } from '@/lib/format';
 import { usePcLayout } from '@/lib/platform';
 import { deviations, loadTrack, sameWay } from '@/lib/routeCompare';
-import { fastest, routeName, routeOf, sameShare } from '@/lib/sameRoute';
-import { FLOAT_GAP, radius, shadow, trendColor, useColors } from '@/theme/colors';
+import { fastest, routeName, routeOf, sameText } from '@/lib/sameRoute';
+import { FLOAT_GAP, radius, shadow, SIDE_WIDTH, trendColor, useColors } from '@/theme/colors';
 
 const METRICS = ['Zeit', 'Ø-Tempo'] as const;
 /** Farben abweichender Wege, auch bei Farbsehschwäche untereinander und vom Blau der Strecke zu unterscheiden */
@@ -132,7 +132,7 @@ export default function RouteScreen() {
       <Stack.Screen options={{ gestureEnabled: false }} />
       <View style={{ flex: 1, flexDirection: pc ? 'row' : 'column', backgroundColor: c.bg }}>
         <RoutesMap lines={mapLines} height={360} />
-        <View style={pc ? { width: 480 } : { flex: 1 }}>
+        <View style={pc ? { width: SIDE_WIDTH } : { flex: 1 }}>
           <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 110 }}>
             <View style={{ gap: 4 }}>
               <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }}>{routeName(group)}</Text>
@@ -246,7 +246,7 @@ export default function RouteScreen() {
             )}
 
             <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted }}>
-              Gleiche Strecke heißt: gleiche Sportart und Richtung, Start und Ziel je unter 300 m entfernt, Distanz ± 10 % und mindestens {sameShare()} % des Wegs höchstens 50 m daneben. Zeit = Bewegungszeit.
+              Als dieselbe Strecke gilt: {sameText()} Hin- und Gegenrichtung zählen getrennt. Zeit = Bewegungszeit.
             </Text>
           </ScrollView>
           {picked.length > 0 && (

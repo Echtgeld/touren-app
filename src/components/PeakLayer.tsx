@@ -87,11 +87,11 @@ export function PeakLayer({ area, more = NONE, reached, onPress }: { /** alle Gi
   );
 }
 
-/** Erreichter Gipfel: Berg auf braunem Kreis, wie bei der gespeicherten Tour */
-export function PeakPin({ size = 28 }: { size?: number }) {
+/** Gipfel überall gleich: erreicht = Berg auf braunem Kreis, fehlt noch (`open`) = weiß mit orangem Rand */
+export function PeakPin({ size = 28, open }: { size?: number; open?: boolean }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: PEAK_BROWN, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-      <Mountain size={Math.round(size / 2)} color="#fff" />
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: open ? '#fff' : PEAK_BROWN, borderWidth: 2, borderColor: open ? '#D9480F' : '#fff', alignItems: 'center', justifyContent: 'center' }}>
+      <Mountain size={Math.round(size / 2)} color={open ? '#D9480F' : '#fff'} />
     </View>
   );
 }

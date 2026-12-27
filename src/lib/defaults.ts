@@ -24,6 +24,12 @@ export const DEFAULTS = {
   planTime: 'persoenlich',
   /** Gleiche Strecke: so viel Prozent des Wegs müssen übereinstimmen (siehe sameRoute.ts) */
   sameRoute: '95',
+  /** So viele Meter neben dem Weg zählt noch als derselbe */
+  sameWay: '50',
+  /** So viele Meter dürfen Start und Ziel jeweils auseinanderliegen */
+  sameEnds: '300',
+  /** So viel Prozent darf die Distanz abweichen */
+  sameLength: '10',
   /** Gipfelnamen auf Karten: 'auto' = nur wo Platz ist, 'immer' oder 'aus' */
   peakNames: 'auto',
   /** Gipfel neben einer Tour: so viele Kilometer weit */
@@ -57,11 +63,10 @@ export const STATS_PERIODS = [
 ];
 export const STATS_METRICS = (['Touren', 'Zeit', 'Distanz', 'Aufstieg', 'Gipfel'] as const).map((x) => ({ id: x, label: x }));
 export const STATS_MODES = ['Wochen', 'Monate', 'Jahre'].map((x) => ({ id: x, label: x }));
-export const SAME_ROUTE = [
-  { id: '90', label: 'Locker (90 %)' },
-  { id: '95', label: 'Normal (95 %)' },
-  { id: '98', label: 'Streng (98 %)' },
-];
+export const SAME_ROUTE = ['70', '80', '85', '90', '95', '98'].map((x) => ({ id: x, label: `mindestens ${x} %` }));
+export const SAME_WAY = ['20', '30', '50', '75', '100', '150'].map((x) => ({ id: x, label: `bis ${x} m` }));
+export const SAME_ENDS = ['100', '200', '300', '500', '1000'].map((x) => ({ id: x, label: `bis ${Number(x).toLocaleString('de-DE')} m` }));
+export const SAME_LENGTH = ['5', '10', '15', '20', '30'].map((x) => ({ id: x, label: `± ${x} %` }));
 export const PEAK_NAMES = [
   { id: 'auto', label: 'Automatisch' },
   { id: 'immer', label: 'Immer' },

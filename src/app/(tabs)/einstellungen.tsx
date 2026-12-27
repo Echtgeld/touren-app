@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ArchiveRestore, BookOpen, ChevronDown, ChevronUp, Boxes, Check, Download, Dumbbell, FolderHeart, ImagePlus, Repeat, Route, Send, SunMoon, Target, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Trash } from 'lucide-react-native';
+import { ArchiveRestore, BookOpen, ChevronDown, ChevronUp, Boxes, Check, Download, Dumbbell, FolderHeart, ImagePlus, Route, Send, SunMoon, Target, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Trash } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
@@ -14,17 +14,19 @@ import { FolderSection } from '@/components/FolderSection';
 import { GuideText } from '@/components/GuideText';
 import { VoiceSection } from '@/components/VoiceSection';
 import { RecordingSettings } from '@/components/RecordingSettings';
+import { SameRouteSection } from '@/components/SameRouteSection';
 import { Section } from '@/components/Section';
 import { Button, Segmented } from '@/components/ui';
 import { daysSinceBackup, exportBackup, importBackup, restartApp } from '@/lib/backup';
 import { pickAvatarPhoto } from '@/lib/avatarPhoto';
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/theme/appearance';
-import { addSport, type Collection, deleteCollection, getRecordingState, getSetting, hideSport, listCollections, renameCollection, reorderSports, setSetting, type Sport, tourSports, updateSport } from '@/lib/db';
-import { getDefault, PEAK_NAMES, PEAK_RANGES, SAME_ROUTE } from '@/lib/defaults';
+import { addSport, type Collection, deleteCollection, getRecordingState, getSetting, hideSport, listCollections, renameCollection, reorderSports, setSetting, type Sport, tourSports, trashItems, updateSport } from '@/lib/db';
+import { PEAK_NAMES, PEAK_RANGES } from '@/lib/defaults';
 import { GUIDE, SERVICES } from '@/lib/guide';
 import { VERSION_TEXT } from '@/lib/version';
 import { placeNamesEnabled, setPlaceNamesEnabled } from '@/lib/places';
-import { IS_WEB, PAGE } from '@/lib/platform';
+import { IS_WEB, PAGE, SWITCH } from '@/lib/platform';
+import { NameDialog } from '@/components/NameDialog';
 import { BottomSheet } from '@/components/BottomSheet';
 import { SportSymbol } from '@/components/SportSymbol';
 import { SPORT_ICONS } from '@/lib/sports';
@@ -55,7 +57,6 @@ export default function SettingsScreen() {
   const [goalYear, setGoalYear] = useState(getSetting('goalYear') ?? '');
   const [goalWeek, setGoalWeek] = useState(getSetting('goalWeek') ?? '');
   const goalHint = goalYear || goalWeek ? [goalYear && `${goalYear} km im Jahr`, goalWeek && `${goalWeek} km pro Woche`].filter(Boolean).join(', ') : 'Noch kein Ziel gesetzt.';
-  const [same, setSame] = useState(getDefault('sameRoute'));
   const [theme, setTheme] = useState<ThemeMode>(getThemeMode());
   const [backupDays, setBackupDays] = useState(daysSinceBackup());
 
@@ -96,10 +97,13 @@ export default function SettingsScreen() {
     }
   }
 
+  const [trash, setTrash] = useState(0);
   const [cols, setCols] = useState<Collection[]>([]);
+  const [colName, setColName] = useState<Collection | null>(null);
   const reload = useCallback(() => {
     setSports(tourSports());
     setCols(listCollections());
+    setTrash(trashItems().length);
   }, []);
   useFocusEffect(reload);
 
@@ -204,7 +208,7 @@ export default function SettingsScreen() {
         <View style={[styles.row, { borderBottomColor: c.line }]}>
           <SportSymbol icon="car" />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontSize: 15, color: c.text }}>Fahrt</Text>
+            <Text style={{ fontSize: 17, color: c.text }}>Fahrt</Text>
             <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>Für Bus und Auto, zählt nirgends mit. Bei den Touren zeigt der Knopf „Fahrten“ sie.</Text>
           </View>
         </View>
@@ -225,14 +229,7 @@ export default function SettingsScreen() {
             <Pressable
               hitSlop={8}
               style={styles.iconBtn}
-              onPress={() =>
-                Alert.prompt('Sammlung umbenennen', undefined, (v) => {
-                  if (v?.trim()) {
-                    renameCollection(x.id, v.trim());
-                    reload();
-                  }
-                }, 'plain-text', x.name)
-              }
+              onPress={() => setColName(x)}
             >
               <Pencil size={20} color={c.muted} />
             </Pressable>
@@ -273,12 +270,7 @@ export default function SettingsScreen() {
 
       <DefaultsSection sports={sports} />
 
-      <Section icon={Repeat} title="Gleiche Strecke" hint={`Ab ${same} % gleichem Weg.`}>
-        <DefaultRow name="sameRoute" label="Übereinstimmung" options={SAME_ROUTE} onChange={setSame} />
-        <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
-          Gilt für „Meine Strecken“ und „Diese Strecke“: So viel des Wegs muss höchstens 50 m daneben liegen. Je strenger, desto weniger Touren gelten als gleich.
-        </Text>
-      </Section>
+      <SameRouteSection />
 
       <HomeSection />
 
@@ -287,7 +279,7 @@ export default function SettingsScreen() {
       {!IS_WEB && <VoiceSection />}
 
       {!IS_WEB && (
-      <Section icon={Route} title="Aufzeichnung" hint="Sprachansage, Spur an Wege anpassen, Akku-Sparmodus, Hinweise.">
+      <Section icon={Route} title="Aufzeichnung" hint="Sprachansagen, Hinweise im Display, Akku-Sparmodus, Spur an Wege anpassen.">
         <RecordingSettings />
       </Section>
       )}
@@ -316,17 +308,17 @@ export default function SettingsScreen() {
         />
       </Section>
 
-      <Section icon={MapPin} title="Ortsnamen" hint={places ? 'An: Ort am Start jeder Tour.' : 'Aus.'}>
+      <Section icon={MapPin} title="Ortsnamen" hint={places ? 'An: Ort am Start jeder Tour und Planung.' : 'Aus.'}>
         <View style={styles.settingRow}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>Ortsnamen anzeigen</Text>
             <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
               {IS_WEB
-                ? 'Ermittelt den Ort am Start jeder Tour über Photon (OpenStreetMap). Dafür wird nur der Startpunkt an photon.komoot.io gesendet.'
-                : 'Ermittelt den Ort am Start jeder Tour über Apples Kartendienst. Dafür wird nur der Startpunkt an Apple gesendet.'}
+                ? 'Ermittelt den Ort am Start jeder Tour und Planung über Photon (OpenStreetMap). Dafür wird nur der Startpunkt an photon.komoot.io gesendet.'
+                : 'Ermittelt den Ort am Start jeder Tour und Planung über Apples Kartendienst. Dafür wird nur der Startpunkt an Apple gesendet.'}
             </Text>
           </View>
-          <Switch
+          <Switch {...SWITCH}
             value={places}
             trackColor={{ true: c.accent }}
             onValueChange={(v) => {
@@ -335,6 +327,13 @@ export default function SettingsScreen() {
             }}
           />
         </View>
+      </Section>
+
+      <Section icon={Trash} title="Papierkorb" count={trash || undefined} hint={trash ? 'Gelöschte Touren und Planungen wiederherstellen.' : 'Leer.'}>
+        <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
+          Gelöschte Touren und Planungen bleiben hier 30 Tage. Der Papierkorb gilt nur für dieses Gerät, auch nach einem Abgleich.
+        </Text>
+        <Button variant="secondary" icon={Trash} title="Papierkorb öffnen" onPress={() => router.push('/papierkorb')} />
       </Section>
 
       <Section icon={RefreshCw} title={IS_WEB ? 'Mit Handy abgleichen' : 'Mit PC abgleichen'} hint="Touren und Planungen über WLAN auf beiden Geräten gleich halten.">
@@ -396,6 +395,18 @@ export default function SettingsScreen() {
         <Info size={14} color={c.muted} />
         <Text style={{ fontSize: 13, color: c.muted }}>{VERSION_TEXT}</Text>
       </View>
+
+      <NameDialog
+        visible={colName != null}
+        title="Sammlung umbenennen"
+        initial={colName?.name ?? ''}
+        onCancel={() => setColName(null)}
+        onDone={(name) => {
+          if (colName && name.trim()) renameCollection(colName.id, name.trim());
+          setColName(null);
+          reload();
+        }}
+      />
 
       <BottomSheet visible={draft != null} title={draft?.id ? 'Sportart bearbeiten' : 'Neue Sportart'} onClose={() => setDraft(null)}>
         <Text style={[styles.label, { color: c.text }]}>Name</Text>

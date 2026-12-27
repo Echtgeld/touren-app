@@ -4,6 +4,8 @@ import { searchPeaks } from './peaks';
 export type Place = {
   key: string;
   name: string;
+  /** Vollständige Adresse, z. B. „Musterweg 5, 87435 Kempten“ */
+  address?: string;
   detail: string;
   lon: number;
   lat: number;
@@ -63,11 +65,13 @@ export async function searchPlaces(q: string, near: [number, number] | null, sig
     const name = (p.name as string) || [p.street, p.housenumber].filter(Boolean).join(' ');
     if (!name) continue;
     const kind = KIND[p.osm_value as string] ?? KIND[p.type as string] ?? null;
+    const address = [name, p.street && !name.startsWith(p.street as string) && [p.street, p.housenumber].filter(Boolean).join(' '), [p.postcode, p.city !== name && p.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
     const where = [p.city, p.county, p.state, p.country].filter((x) => x && x !== name) as string[];
     const ext = p.extent as [number, number, number, number] | undefined;
     out.push({
       key: `p${p.osm_type}${p.osm_id}`,
       name,
+      address,
       detail: [kind, where.slice(0, 2).join(', ')].filter(Boolean).join(' · '),
       lon: f.geometry.coordinates[0],
       lat: f.geometry.coordinates[1],

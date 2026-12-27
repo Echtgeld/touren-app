@@ -11,3 +11,6 @@ export const PAGE = {};
 export const SCROLLBAR = 0;
 
 export const NO_LOCATION = 'Erlaube Summit den Standort in den iPhone-Einstellungen.';
+
+/** Zusatz für jeden `Switch`: Im Browser wäre der Knopf eingeschaltet sonst türkis */
+export const SWITCH: object = {};

@@ -65,6 +65,8 @@ export const useDark = () => useColorScheme() === 'dark';
 export const radius = { s: 9, m: 12, card: 16, l: 22, pill: 999 };
 
 /** Abstand aller schwebenden Fenster und Knöpfe zum Bildschirmrand, seitlich und unten gleich */
+/** Breite der Spalte neben der Karte in der PC-Ansicht, auf allen Seiten gleich */
+export const SIDE_WIDTH = 460;
 export const FLOAT_GAP = 12;
 /** Durchmesser der runden Knöpfe auf Karten, für den Finger größer als für die Maus */
 export const MAP_BUTTON = IS_WEB ? 32 : 40;

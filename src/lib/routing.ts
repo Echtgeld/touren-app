@@ -158,6 +158,12 @@ function remember<T>(map: Map<string, T>, key: string, value: T, max: number) {
 const routeKey = (points: LngLat[], profile: string, kind: string, alternative = 0) =>
   `${kind} ${profile} ${alternative} ${points.map((p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`).join('|')}`;
 
+/** Antwort auch unter Punkten merken, die genau auf dem gefundenen Weg liegen. Das spart eine zweite Anfrage. */
+export const knowRoute = (points: LngLat[], route: RouteResult, profile: string, kind: MoveKind) => {
+  remember(knownRoutes, routeKey(points, profile, kind), route, 200);
+  rememberShapes(points, route.line, profile, kind);
+};
+
 /** alternative: 0 = beste Route, 1 bis 3 = andere Wege zum selben Ziel */
 export async function brouterRoute(points: LngLat[], profile: string, kind: MoveKind, signal?: AbortSignal, alternative = 0): Promise<RouteResult> {
   const key = routeKey(points, profile, kind, alternative);

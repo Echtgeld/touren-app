@@ -1,16 +1,25 @@
 // Gleiche Strecken finden: Touren in Gruppen einteilen („Meine Strecken“, „Diese Strecke“).
-// Gleich gilt: gleiche Sportart, Start und Ziel je höchstens 300 m auseinander,
-// Distanz ± 10 % und mindestens 95 % der Punkte höchstens 50 m von der anderen Linie entfernt (Einstellung „Gleiche Strecke“).
+// Gleich gilt: gleiche Sportart, Start und Ziel je höchstens 300 m auseinander, Distanz ± 10 % und mindestens 95 %
+// der Punkte höchstens 50 m von der anderen Linie entfernt. Alle vier Werte sind einstellbar („Gleiche Strecke“).
 // Hin- und Rückrichtung sind getrennte Strecken, weil bergauf und bergab nicht vergleichbar sind.
 import type { Tour } from './db';
 import { getDefault } from './defaults';
 import { gap, indexAt, near, type Path, toPath } from './path';
 
-const END_LIMIT = 300;
-const LINE_LIMIT = 50;
-/** Anteil des Wegs in Prozent, der übereinstimmen muss (Einstellung) */
-export const sameShare = () => Number(getDefault('sameRoute'));
-let minShare = 0.95;
+/** Die eingestellten Werte: Meter zwischen Start und Ziel, Meter neben dem Weg, Anteil des Wegs, Abweichung der Distanz */
+const readLimits = () => ({
+  ends: Number(getDefault('sameEnds')),
+  way: Number(getDefault('sameWay')),
+  share: Number(getDefault('sameRoute')) / 100,
+  length: Number(getDefault('sameLength')) / 100,
+});
+let limits = { ends: 300, way: 50, share: 0.95, length: 0.1 };
+
+/** Erklärung unter der Liste, mit den eingestellten Werten */
+export function sameText() {
+  const l = readLimits();
+  return `Gleiche Sportart, Start und Ziel je höchstens ${l.ends.toLocaleString('de-DE')} m auseinander, Distanz ± ${Math.round(l.length * 100)} % und mindestens ${Math.round(l.share * 100)} % des Wegs höchstens ${l.way} m daneben. Ändern kannst du das in den Einstellungen unter „Gleiche Strecke“.`;
+}
 const MIN_DISTANCE = 300;
 
 export type RouteGroup = {
@@ -38,15 +47,15 @@ function share(a: Path, b: Path, limit: number, min = 0) {
 }
 
 /** Genug Punkte von a liegen an b */
-const covered = (a: Path, b: Path) => share(a, b, LINE_LIMIT, minShare - 1e-9) > 0;
+const covered = (a: Path, b: Path) => share(a, b, limits.way, limits.share - 1e-9) > 0;
 
 type Relation = 0 | 1 | -1;
 
 /** 1 = gleiche Strecke, -1 = gleiche Strecke in Gegenrichtung, 0 = andere Strecke */
 function relate(a: Path, b: Path): Relation {
   const [aE, bE] = [a.n - 1, b.n - 1];
-  const same = gap(a, 0, b, 0) <= END_LIMIT && gap(a, aE, b, bE) <= END_LIMIT;
-  const rev = gap(a, 0, b, bE) <= END_LIMIT && gap(a, aE, b, 0) <= END_LIMIT;
+  const same = gap(a, 0, b, 0) <= limits.ends && gap(a, aE, b, bE) <= limits.ends;
+  const rev = gap(a, 0, b, bE) <= limits.ends && gap(a, aE, b, 0) <= limits.ends;
   if ((!same && !rev) || !covered(a, b) || !covered(b, a)) return 0;
   if (!same) return -1;
   if (!rev) return 1;
@@ -85,7 +94,7 @@ function shapeOf(t: Tour): Shape {
 }
 
 function relation(a: Tour, b: Tour): Relation {
-  if (a.sport !== b.sport || Math.abs(a.distance - b.distance) > 0.1 * Math.max(a.distance, b.distance)) return 0;
+  if (a.sport !== b.sport || Math.abs(a.distance - b.distance) > limits.length * Math.max(a.distance, b.distance)) return 0;
   const [sa, sb] = [shapeOf(a), shapeOf(b)];
   if (!sa.path || !sb.path) return 0;
   const key = sa.key < sb.key ? `${sa.key}-${sb.key}` : `${sb.key}-${sa.key}`;
@@ -98,9 +107,9 @@ let last: { sig: string; groups: { base: number; runs: number[]; opposite: numbe
 
 /** Alle Strecken, auch die nur einmal gefahrenen. Jede Tour gehört zu genau einer Strecke. */
 export function groupRoutes(all: Tour[]): RouteGroup[] {
-  const wanted = sameShare() / 100;
-  if (wanted !== minShare) {
-    minShare = wanted;
+  const wanted = readLimits();
+  if (JSON.stringify(wanted) !== JSON.stringify(limits)) {
+    limits = wanted;
     relations.clear();
     last = null;
   }

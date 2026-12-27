@@ -11,7 +11,7 @@ import { PlaceSheet } from '@/components/PlaceSheet';
 import { MapCamera } from '@/components/MapCamera';
 import { HomeSheet } from '@/components/HomeSheet';
 import { LocationSheet } from '@/components/LocationSheet';
-import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
+import { MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { type PeakArea, PeakLayer, peakArea, PeakPin } from '@/components/PeakLayer';
 import { BottomSheet, SheetRow } from '@/components/BottomSheet';
@@ -29,6 +29,7 @@ import { avgSpeedReady, buildProfile, computeStats, haversine, type ProfilePoint
 import { MARKER_KINDS } from '@/lib/markers';
 import { autoDem } from '@/lib/dem';
 import { autoMatchTour } from '@/lib/mapMatch';
+import { usePeakSwitch } from '@/lib/peakSwitch';
 import { findPeaks, mergePeaks, PEAK_RADIUS, type PeakVisit } from '@/lib/peaks';
 import { getHome } from '@/lib/home';
 import type { Place } from '@/lib/placeSearch';
@@ -136,6 +137,7 @@ export default function RecordScreen() {
   };
   // Gipfel: Bereich der Karte, für den sie geladen sind, und die auf dieser Aufzeichnung erreichten
   const [area, setArea] = useState<PeakArea | null>(null);
+  const peakSwitch = usePeakSwitch('aufzeichnen');
   const [peaks, setPeaks] = useState<PeakVisit[]>([]);
   const [peakSheet, setPeakSheet] = useState(false);
   const peakScan = useRef<{ tourId: number; count: number; found: PeakVisit[] }>({ tourId: 0, count: 0, found: [] });
@@ -598,8 +600,9 @@ export default function RecordScreen() {
         controlsBottom={sheetTop + 8}
         onNorth={turnNorth}
         controls={[
-          (guide || recording) && <MapRoundButton key="alles" icon={Expand} label="Ganze Tour anzeigen" onPress={showWholeRoute} />,
-          hasPermission && <MapRoundButton key="ort" icon={LocateFixed} label="Mein Standort" active={follow} onPress={() => setFollow(true)} />,
+          <PeakButton key="gipfel" peaks={peakSwitch} />,
+          <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" disabled={!guide && !recording} onPress={showWholeRoute} />,
+          <MapRoundButton key="ort" icon={LocateFixed} label="Mein Standort" disabled={!hasPermission} active={hasPermission && follow} onPress={() => setFollow(true)} />,
           <MapTypeButton key="typ" scope="aufzeichnen" />,
         ]}
         onLongPress={(e) => {
@@ -637,7 +640,7 @@ export default function RecordScreen() {
           </GeoJSONSource>
         )}
         {shape && <RouteLayer shape={shape} />}
-        <PeakLayer area={area} reached={reached} />
+        <PeakLayer area={peakSwitch.on ? area : null} reached={reached} />
         {recording && <MarkerLayer markers={markers} />}
         {hasPermission && <UserLocation heading />}
       </AppMap>
@@ -699,11 +702,11 @@ export default function RecordScreen() {
 
       <PlaceSheet
         visible={goalSheet}
-        title={guide ? 'Weiteres Ziel' : 'Ziel eingeben'}
+        title={guide ? 'Weiteres Ziel hinzufügen' : 'Ziel hinzufügen'}
         near={near}
         hint="Tipp: Lange auf die Karte drücken, um einen beliebigen Punkt als Ziel zu wählen."
         quick={[
-          ...(recording || guide ? [{ key: 'start', icon: Undo2, name: 'Zurück zum Startpunkt', detail: startInfo, onPress: () => { closeGoalSheet(); goBackToStart(); } }] : []),
+          ...(recording || guide ? [{ key: 'start', icon: Undo2, name: 'Zurück zum Start', detail: startInfo, onPress: () => { closeGoalSheet(); goBackToStart(); } }] : []),
           home
             ? {
                 key: 'zuhause', icon: House, name: 'Zuhause',
@@ -812,7 +815,7 @@ export default function RecordScreen() {
             <MenuRow icon={MapPin} label="Mein Standort" onPress={() => setLocationSheet(true)} />
             {recording && <MenuRow icon={MapPinPlus} label="Markierung setzen" onPress={() => setMarkerSheet(true)} />}
             {recording && <MenuRow icon={Mountain} label={`Erreichte Gipfel (${reached.length})`} onPress={() => setPeakSheet(true)} />}
-            <MenuRow icon={Settings} label="Weitere Einstellungen" onPress={() => setMoreSettings(true)} />
+            <MenuRow icon={Settings} label="Ansagen und Hinweise" onPress={() => setMoreSettings(true)} />
           </View>
         )}
       >
@@ -859,7 +862,6 @@ export default function RecordScreen() {
         options={[
           { id: 'plan', label: 'Tour planen', icon: <Signpost size={22} color={c.text} /> },
           { id: 'open', label: 'Gespeicherte Tour öffnen', icon: <RouteIcon size={22} color={c.text} /> },
-          ...(guide || recording ? [{ id: 'start', label: 'Zum Start zurück navigieren', icon: <Undo2 size={22} color={c.text} /> }] : []),
           ...(guide ? [
             { id: 'adjust', label: 'Route anpassen', icon: <Navigation size={22} color={c.text} /> },
             { id: 'recalc', label: 'Ab hier neu berechnen', icon: <Navigation size={22} color={c.text} /> },
@@ -869,7 +871,6 @@ export default function RecordScreen() {
         onSelect={(id) => {
           if (id === 'plan') router.navigate('/planen');
           else if (id === 'open') router.navigate('/profil');
-          else if (id === 'start') goBackToStart();
           else if (id === 'adjust') adjustRoute();
           else if (id === 'recalc') recalcFromHere();
           else if (id === 'remove') removeGuide();
@@ -877,8 +878,18 @@ export default function RecordScreen() {
         onClose={() => setTourMenu(false)}
       />
 
-      <BottomSheet visible={moreSettings} title="Weitere Einstellungen" onClose={() => setMoreSettings(false)}>
-        <RecordingSettings />
+      <BottomSheet visible={moreSettings} title="Ansagen und Hinweise" onClose={() => setMoreSettings(false)}>
+        <RecordingSettings short />
+        <Button
+          style={{ marginTop: 14 }}
+          variant="secondary"
+          icon={Settings}
+          title="Alle Einstellungen"
+          onPress={() => {
+            setMoreSettings(false);
+            router.navigate('/einstellungen');
+          }}
+        />
       </BottomSheet>
 
       <BottomSheet visible={peakSheet && recording} title="Erreichte Gipfel" onClose={() => setPeakSheet(false)}>

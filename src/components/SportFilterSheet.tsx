@@ -4,6 +4,7 @@ import { Switch } from 'react-native';
 import { BottomSheet, CheckBox, SheetButton, SheetFooter, SheetRow } from '@/components/BottomSheet';
 import { ALL_SPORTS, sportOptions } from '@/components/SportSymbol';
 import type { Sport } from '@/lib/db';
+import { SWITCH } from '@/lib/platform';
 import { useColors } from '@/theme/colors';
 
 /**
@@ -60,7 +61,7 @@ export function SportFilterSheet({ visible, sports, value, count, onApply, onClo
         icon={ALL_SPORTS.icon}
         label={ALL_SPORTS.label}
         right={
-          <Switch
+          <Switch {...SWITCH}
             value={all}
             onValueChange={(v) => setSel(v ? [] : sports.slice(0, 1).map((s) => s.id))}
             trackColor={{ true: c.accent, false: c.line }}

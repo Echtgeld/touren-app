@@ -32,27 +32,47 @@ const STILL_MINUTES = 15;
 /* ---------- Einstellungen ---------- */
 
 export type Settings = {
-  autoPause: boolean;
+  /** Hauptschalter für alles, was gesprochen wird */
+  voice: boolean;
+  /** Hauptschalter für alles, was als Mitteilung im Display erscheint */
+  hints: boolean;
   announceKm: 0 | 1 | 5;
   powerSave: boolean;
   stillReminder: boolean;
   batteryWarn: boolean;
   /** Mitteilung, wenn ein Gipfel erreicht ist */
   peakAlert: boolean;
-  /** Nachfahren: Warnung beim Verlassen der Route */
-  offRouteWarn: boolean;
+  /** Nachfahren, Route verlassen: Ansage */
+  offRouteVoice: boolean;
+  /** Nachfahren, Route verlassen: Vibration und Mitteilung */
+  offRouteAlert: boolean;
+  /** Nachfahren: Ansage am Ziel */
+  arriveVoice: boolean;
   /** Nachfahren: Abbiegehinweise per Sprache */
   turnHints: boolean;
 };
 
-const DEFAULTS: Settings = { autoPause: true, announceKm: 0, powerSave: false, stillReminder: true, batteryWarn: true, peakAlert: true, offRouteWarn: true, turnHints: false };
+const DEFAULTS: Settings = { voice: true, hints: true, announceKm: 0, powerSave: false, stillReminder: true, batteryWarn: true, peakAlert: true, offRouteVoice: true, offRouteAlert: true, arriveVoice: true, turnHints: false };
 
 export function getRecSettings(): Settings {
   try {
-    return { ...DEFAULTS, ...JSON.parse(getSetting('recSettings') ?? '{}') };
+    const s = JSON.parse(getSetting('recSettings') ?? '{}') as Partial<Settings> & { offRouteWarn?: boolean };
+    // Bis 00.00.130 gab es für „Route verlassen“ nur einen Schalter für Ansage und Mitteilung zusammen
+    const old = s.offRouteWarn == null ? {} : { offRouteVoice: s.offRouteWarn, offRouteAlert: s.offRouteWarn };
+    return { ...DEFAULTS, ...old, ...s };
   } catch {
     return DEFAULTS;
   }
+}
+
+/** Was gerade gilt: Ist ein Hauptschalter aus, sind auch die einzelnen Ansagen bzw. Hinweise aus */
+function active(): Settings {
+  const s = getRecSettings();
+  return {
+    ...s,
+    ...(!s.voice && { announceKm: 0 as const, turnHints: false, offRouteVoice: false, arriveVoice: false }),
+    ...(!s.hints && { peakAlert: false, stillReminder: false, batteryWarn: false, offRouteAlert: false }),
+  };
 }
 
 export function setRecSettings(s: Partial<Settings>) {
@@ -75,8 +95,8 @@ function save(e: Extra) {
 }
 
 export async function prepareExtras() {
-  const s = getRecSettings();
-  if (s.stillReminder || s.batteryWarn || s.peakAlert || s.offRouteWarn) {
+  const s = active();
+  if (s.stillReminder || s.batteryWarn || s.peakAlert || s.offRouteAlert) {
     try {
       await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } });
     } catch {
@@ -117,7 +137,7 @@ export async function stopExtras(keep = false) {
 export async function onLocations(locs: Loc[], startedAt: number, ride = false) {
   const e = load();
   if (!e) return;
-  const s = getRecSettings();
+  const s = active();
   let moved = false;
   for (const l of locs) {
     if (l.acc != null && l.acc > 35) continue;
@@ -136,7 +156,7 @@ export async function onLocations(locs: Loc[], startedAt: number, ride = false) 
   const good = [...locs].reverse().find((l) => l.acc == null || l.acc <= 35);
   if (good && getSetting('guideTour')) {
     try {
-      await navOnLocation(good.lat, good.lon, { offRouteWarn: s.offRouteWarn, turnHints: s.turnHints });
+      await navOnLocation(good.lat, good.lon, s);
     } catch {
       // Nachfahren ist eine Zugabe
     }

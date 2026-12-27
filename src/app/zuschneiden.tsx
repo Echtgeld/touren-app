@@ -1,4 +1,4 @@
-import { type CameraRef, GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
+import { type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ArrowDownRight, ArrowUpRight, Expand, MoveHorizontal, Scissors, Timer, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
 import { MapCamera } from '@/components/MapCamera';
-import { MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
+import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
 import { ProfileChart } from '@/components/ProfileChart';
 import { TrimFlag } from '@/components/TrimFlag';
 import { getPoints, getTour, speedKindOf, trimTour } from '@/lib/db';
@@ -39,6 +39,7 @@ export default function TrimScreen() {
   const bbox = useMemo(() => bounds(points), [points]);
   const profile = useMemo(() => buildProfile(points, speedKindOf(tour?.sport)), [points, tour?.sport]);
   const cameraRef = useRef<CameraRef>(null);
+  const [showMe, setShowMe] = useState(false);
   const [from, setFrom] = useState(0);
   const [to, setTo] = useState(Math.max(0, profile.length - 1));
   const [w, setW] = useState(0);
@@ -127,6 +128,7 @@ export default function TrimScreen() {
           controlsBottom={FLOAT_GAP + panelH + 8}
           controls={[
             <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={showAll} />,
+            <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
             <MapTypeButton key="typ" scope="tour" />,
           ]}
         >
@@ -147,6 +149,7 @@ export default function TrimScreen() {
           {/* Die Fahnen zeigen voneinander weg, damit sie sich nicht verdecken */}
           <TrimFlag id="fahne-anfang" lngLat={[a.lon, a.lat]} side={a.lon <= b.lon ? 'links' : 'rechts'} />
           <TrimFlag id="fahne-ende" lngLat={[b.lon, b.lat]} side={a.lon <= b.lon ? 'rechts' : 'links'} />
+          {showMe && <UserLocation />}
         </AppMap>
       )}
 

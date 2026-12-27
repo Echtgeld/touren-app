@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, StyleSheet, Switch, Text, View } from 'react-
 
 import { BottomSheet, CheckBox, SheetButton, SheetFooter, SheetRow } from '@/components/BottomSheet';
 import { type GpxFile, importGpxAsPlans, importGpxAsTours, moveImported, pickGpxFiles, pickGpxFolder, sharedFolderGpx } from '@/lib/importExport';
+import { SWITCH } from '@/lib/platform';
 import { useColors } from '@/theme/colors';
 
 const KINDS = {
@@ -132,7 +133,7 @@ export function GpxImportSheet({ visible, kind, fallbackSport, onClose, onDone }
           label="Alle auswählen"
           selected
           onPress={() => setAll(!all)}
-          right={<Switch value={all} onValueChange={setAll} trackColor={{ true: c.accent, false: c.line }} />}
+          right={<Switch {...SWITCH} value={all} onValueChange={setAll} trackColor={{ true: c.accent, false: c.line }} />}
         />
         {list.files.map((f) => <FileRow key={f.uri} file={f} on={sel.has(f.uri)} onToggle={toggle} />)}
       </BottomSheet>

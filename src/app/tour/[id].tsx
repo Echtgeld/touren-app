@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
 import { MapCamera } from '@/components/MapCamera';
-import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
+import { Chip } from '@/components/Chip';
+import { LocateButton, MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { OptionSheet } from '@/components/OptionSheet';
 import { SpeedLegend } from '@/components/ChartLegend';
@@ -15,7 +16,8 @@ import { GradeLegend } from '@/components/GradeLegend';
 import { NameDialog } from '@/components/NameDialog';
 import { WayBar } from '@/components/WayBar';
 import { fetchTourWays } from '@/lib/tourWays';
-import { fastest, routeOf, sameShare } from '@/lib/sameRoute';
+import { tourMatchesPlan } from '@/lib/planLink';
+import { fastest, routeOf, sameText } from '@/lib/sameRoute';
 import type { WayMix } from '@/lib/routing';
 import { ShareCard, shareTourImage } from '@/components/ShareCard';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
@@ -23,8 +25,8 @@ import { RouteLayer } from '@/components/RouteLayer';
 import { PeakLayer, PeakPin } from '@/components/PeakLayer';
 import { PhotoViewer } from '@/components/PhotoViewer';
 import { SportPicker } from '@/components/SportPicker';
-import { Button, Card, KEYBOARD_DONE_ID, KeyboardDoneBar, RoundButton, ValueGrid } from '@/components/ui';
-import { addCollection, RIDE, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, hasMatchedPoints, listCollections, listTours, listMarkers, listSports, listTourPeaks, setMatchedPoints, setSetting, setTourCollections, speedKindOf, updateTourInfo } from '@/lib/db';
+import { Button, Card, KEYBOARD_DONE_ID, KeyboardDoneBar, RoundButton, ValueGrid, SectionTitle } from '@/components/ui';
+import { addCollection, RIDE, collectionsOfTour, deleteMarker, deleteTour, getPoints, getSport, getTour, hasMatchedPoints, listCollections, listPlans, listTours, listMarkers, listSports, listTourPeaks, setMatchedPoints, setSetting, setTourCollections, speedKindOf, updateTourInfo } from '@/lib/db';
 import { autoDem } from '@/lib/dem';
 import { matchTour } from '@/lib/mapMatch';
 import { markerEmoji, markerLabel } from '@/lib/markers';
@@ -37,7 +39,7 @@ import { SportSymbol } from '@/components/SportSymbol';
 import { Tiles } from '@/components/Tiles';
 import { IS_WEB, SCROLLBAR, usePcLayout } from '@/lib/platform';
 import { fitBox } from '@/lib/mapFit';
-import { FLOAT_GAP, MAP_BUTTON, mapTop, radius, useColors } from '@/theme/colors';
+import { FLOAT_GAP, MAP_BUTTON, mapTop, radius, SIDE_WIDTH, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
 import { useNearPeaks } from '@/lib/useNearPeaks';
@@ -83,7 +85,8 @@ export default function TourDetail() {
   const [photo, setPhoto] = useState<number | null>(null);
   // Beim Ziehen im Diagramm steht die Seite still
   const [holding, setHolding] = useState(false);
-  const near = useNearPeaks(points);
+  const coords = useMemo(() => points.map((p) => [p.lon, p.lat]), [points]);
+  const near = useNearPeaks(coords, 'tour');
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const [showMe, setShowMe] = useState(false);
@@ -109,6 +112,9 @@ export default function TourDetail() {
   const sameRuns = route ? [...route.runs.map((t) => ({ tour: t, reversed: false })), ...route.opposite.map((t) => ({ tour: t, reversed: true }))] : [];
   const fastestId = route && route.runs.length > 1 ? fastest(route.runs)?.id : null;
 
+  // Planung, der diese Tour gefolgt ist
+  const plans = useMemo(() => (tour?.ended_at ? listPlans().filter((p) => tourMatchesPlan(tour, p, speedKindOf)) : []), [tour]);
+
   if (!tour) {
     return (
       <View style={[styles.center, { backgroundColor: c.bg }]}>
@@ -121,7 +127,7 @@ export default function TourDetail() {
   const ride = tour.sport === RIDE;
 
   function onDelete() {
-    Alert.alert('Tour löschen?', 'Das kann nicht rückgängig gemacht werden.', [
+    Alert.alert('Tour löschen?', 'Sie bleibt 30 Tage im Papierkorb (Einstellungen) und lässt sich dort wiederherstellen.', [
       { text: 'Abbrechen', style: 'cancel' },
       { text: 'Löschen', style: 'destructive', onPress: () => { deleteTour(tourId); router.back(); } },
     ]);
@@ -154,11 +160,11 @@ export default function TourDetail() {
     return (
       <Pressable
         onPress={() => openProfile(art, cur?.art === art ? cur.i : undefined)}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.6 : 1, marginBottom: 10 })}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1, marginBottom: 10 })}
       >
         <Icon size={20} color={c.accent} />
         <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }}>{title}</Text>
-        <ChevronRight size={22} color={c.muted} />
+        <ChevronRight size={20} color={c.muted} />
       </Pressable>
     );
   }
@@ -203,7 +209,7 @@ export default function TourDetail() {
         cameraRef={cameraRef}
         controlsTop={top + MAP_BUTTON + 8}
         controls={[
-          <MapRoundButton key="gipfel" icon={Mountain} label={near.label} active={near.on} onPress={near.toggle} />,
+          <PeakButton key="gipfel" peaks={near} />,
           box && <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={() => cameraRef.current?.fitBounds(box, { padding: mapPadding, duration: 500 })} />,
           <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
           <MapTypeButton key="typ" scope="tour" />,
@@ -244,7 +250,7 @@ export default function TourDetail() {
           {mapButtons}
         </View>
       )}
-      <ScrollView style={[{ backgroundColor: c.bg }, pc ? { width: 480, flexGrow: 0 } : { flex: 1 }]}
+      <ScrollView style={[{ backgroundColor: c.bg }, pc ? { width: SIDE_WIDTH, flexGrow: 0 } : { flex: 1 }]}
         contentContainerStyle={{ paddingBottom: 40 }}
         scrollEnabled={!holding}
         scrollEventThrottle={32}
@@ -266,6 +272,13 @@ export default function TourDetail() {
               </Text>
             </View>
             {tour.place && <Text style={[styles.meta, { color: c.muted }]}>{tour.place}</Text>}
+            {plans.map((p) => (
+              <Pressable key={p.id} hitSlop={4} onPress={() => router.push(`/plan/${p.id}`)} style={[styles.metaRow, { marginTop: 2 }]}>
+                <Signpost size={18} color={c.accent} />
+                <Text style={[styles.meta, { color: c.text }]} numberOfLines={1}>Planung: {p.name}</Text>
+                <ChevronRight size={16} color={c.muted} />
+              </Pressable>
+            ))}
             {cols.length > 0 && (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
                 {cols.map((x) => (
@@ -295,20 +308,14 @@ export default function TourDetail() {
 
           {tour.notes ? (
             <Card style={{ gap: 6 }}>
-              <View style={styles.cardHead}>
-                <NotebookPen size={20} color={c.accent} />
-                <Text style={[styles.cardTitle, { color: c.text }]}>Notiz</Text>
-              </View>
+              <SectionTitle icon={NotebookPen}>Notiz</SectionTitle>
               <Text style={{ fontSize: 15, color: c.text, lineHeight: 21 }}>{tour.notes}</Text>
             </Card>
           ) : null}
 
           {peaks.length > 0 && (
             <Card style={{ gap: 4 }}>
-              <View style={styles.cardHead}>
-                <Mountain size={20} color={c.accent} />
-                <Text style={[styles.cardTitle, { color: c.text }]}>{peaks.length === 1 ? '1 Gipfel' : `${peaks.length} Gipfel`}</Text>
-              </View>
+              <SectionTitle icon={Mountain}>{peaks.length === 1 ? '1 Gipfel' : `${peaks.length} Gipfel`}</SectionTitle>
               {peaks.map((p) => (
                 <View key={p.id} style={[styles.markerRow, { borderBottomColor: c.line }]}>
                   <PeakPin />
@@ -372,10 +379,7 @@ export default function TourDetail() {
           </Card>
 
           {!ride && <Card style={{ gap: 10 }}>
-            <View style={styles.cardHead}>
-              <RouteIcon size={20} color={c.accent} />
-              <Text style={[styles.cardTitle, { color: c.text }]}>Wegarten</Text>
-            </View>
+            <SectionTitle icon={RouteIcon}>Wegarten</SectionTitle>
             {tourWays ? (
               <WayBar ways={tourWays} />
             ) : (
@@ -410,7 +414,7 @@ export default function TourDetail() {
                 <Repeat size={20} color={c.accent} />
                 <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }}>Diese Strecke</Text>
                 <Text style={{ fontSize: 13, color: c.muted }}>Vergleichen</Text>
-                <ChevronRight size={22} color={c.muted} />
+                <ChevronRight size={20} color={c.muted} />
               </Pressable>
               {sameRuns.map((r) => {
                 const self = r.tour.id === tour.id;
@@ -436,12 +440,12 @@ export default function TourDetail() {
                       <Text style={{ fontSize: 15, color: c.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{durationExact(r.tour.moving_time)}</Text>
                       <Text style={{ color: c.muted, fontSize: 13 }}>{kmh(r.tour.avg_speed)}</Text>
                     </View>
-                    {!self && <ChevronRight size={18} color={c.muted} />}
+                    {!self && <ChevronRight size={20} color={c.muted} />}
                   </Pressable>
                 );
               })}
               <Text style={{ color: c.muted, fontSize: 13, lineHeight: 18, marginTop: 4 }}>
-                Gleiche Sportart, Start und Ziel je unter 300 m entfernt, Distanz ± 10 % und mindestens {sameShare()} % der Strecke höchstens 50 m daneben. Zeit = Bewegungszeit. Die schnellste gilt nur für die gleiche Richtung.
+                {sameText()} Zeit = Bewegungszeit. Die schnellste gilt nur für die gleiche Richtung.
               </Text>
             </Card>
           )}
@@ -454,7 +458,7 @@ export default function TourDetail() {
               {photos.length > 0 && <Text style={{ fontSize: 13, color: c.muted }}>{photos.length}</Text>}
             </View>
             {photos.length > 0 ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
                 {photos.map((p) => (
                   <Pressable key={p.id} onPress={() => setPhoto(photos.indexOf(p))}>
                     <Image source={{ uri: p.uri }} style={styles.thumb} />
@@ -478,10 +482,7 @@ export default function TourDetail() {
 
           {markers.length > 0 && (
             <Card style={{ gap: 4 }}>
-              <View style={styles.cardHead}>
-                <MapPin size={20} color={c.accent} />
-                <Text style={[styles.cardTitle, { color: c.text }]}>Markierungen</Text>
-              </View>
+              <SectionTitle icon={MapPin}>Markierungen</SectionTitle>
               {markers.map((m) => (
                 <View key={m.id} style={[styles.markerRow, { borderBottomColor: c.line }]}>
                   <Text style={{ fontSize: 20 }}>{markerEmoji(m.kind)}</Text>
@@ -489,12 +490,22 @@ export default function TourDetail() {
                   <Text style={{ fontSize: 13, color: c.muted }}>{time(m.t)}</Text>
                   <Pressable
                     hitSlop={8}
-                    onPress={() => {
-                      deleteMarker(m.id);
-                      setVersion((v) => v + 1);
-                    }}
+                    accessibilityLabel="Markierung löschen"
+                    onPress={() =>
+                      Alert.alert(`Markierung „${markerLabel(m.kind)}“ löschen?`, undefined, [
+                        { text: 'Abbrechen', style: 'cancel' },
+                        {
+                          text: 'Löschen',
+                          style: 'destructive',
+                          onPress: () => {
+                            deleteMarker(m.id);
+                            setVersion((v) => v + 1);
+                          },
+                        },
+                      ])
+                    }
                   >
-                    <Trash size={18} color={c.muted} />
+                    <Trash size={20} color={c.danger} />
                   </Pressable>
                 </View>
               ))}
@@ -542,13 +553,7 @@ export default function TourDetail() {
           {listCollections().map((x) => {
             const on = edit?.cols.includes(x.id);
             return (
-              <Pressable
-                key={x.id}
-                onPress={() => setEdit((e) => (e ? { ...e, cols: on ? e.cols.filter((v) => v !== x.id) : [...e.cols, x.id] } : e))}
-                style={[styles.colChip, { backgroundColor: on ? c.accent : c.surface2 }]}
-              >
-                <Text style={{ fontSize: 15, fontWeight: '600', color: on ? c.onAccent : c.text }}>{x.name}</Text>
-              </Pressable>
+              <Chip key={x.id} fit plain label={x.name} active={on} onPress={() => setEdit((e) => (e ? { ...e, cols: on ? e.cols.filter((v) => v !== x.id) : [...e.cols, x.id] } : e))} />
             );
           })}
           <TextInput
@@ -565,7 +570,7 @@ export default function TourDetail() {
               setNewCol('');
               setEdit((e) => (e ? { ...e, cols: [...e.cols, nid] } : e));
             }}
-            style={[styles.colChip, { backgroundColor: c.surface2, color: c.text, minWidth: 140 }]}
+            style={[styles.newCol, { backgroundColor: c.surface2, color: c.text }]}
           />
         </View>
         <Text style={[styles.label, { color: c.text }]}>Bewertung</Text>
@@ -638,17 +643,16 @@ export default function TourDetail() {
 }
 
 const styles = StyleSheet.create({
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-  cardTitle: { flex: 1, fontSize: 17, fontWeight: '700' },
   runRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 8, borderTopWidth: StyleSheet.hairlineWidth, borderRadius: 8 },
   badge: { fontSize: 12, fontWeight: '700', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 76, alignItems: 'center', justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   photoPin: { width: 40, height: 40, borderRadius: 8, borderWidth: 2, borderColor: '#fff' },
   thumb: { width: 96, height: 96, borderRadius: 10 },
+  newCol: { fontSize: 15, minWidth: 140, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill },
   colChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill },
   markerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-  body: { padding: 16, gap: 16 },
+  body: { padding: 16, gap: 14 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   meta: { fontSize: 13, flexShrink: 1 },
   label: { fontSize: 15, fontWeight: '600', marginTop: 14, marginBottom: 6 },

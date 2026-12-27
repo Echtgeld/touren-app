@@ -1,6 +1,6 @@
 import { type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, ChevronLeft, ChevronRight, Expand, Mountain } from 'lucide-react-native';
+import { ArrowLeft, ChevronLeft, ChevronRight, Expand } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chip } from '@/components/Chip';
 import { AppMap } from '@/components/AppMap';
 import { MapCamera } from '@/components/MapCamera';
-import { LocateButton, MapRoundButton, MapTypeButton } from '@/components/MapTypeButton';
+import { LocateButton, MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { SpeedLegend } from '@/components/ChartLegend';
 import { GradeLegend } from '@/components/GradeLegend';
@@ -40,7 +40,8 @@ export default function ProfileView() {
   const points = useMemo(() => getPoints(tourId), [tourId]);
   const shape = useMemo(() => toLineString(points), [points]);
   const reached = useMemo(() => listTourPeaks(tourId), [tourId]);
-  const near = useNearPeaks(points);
+  const coords = useMemo(() => points.map((p) => [p.lon, p.lat]), [points]);
+  const near = useNearPeaks(coords, 'tour');
   const bbox = useMemo(() => bounds(points), [points]);
   const profile = useMemo(() => buildProfile(points, speedKindOf(tour?.sport)), [points, tour?.sport]);
   const elevations = useMemo(() => profile.map((q) => q.ele), [profile]);
@@ -109,8 +110,8 @@ export default function ProfileView() {
       ? [
           { label: 'Aufstieg', value: meters(tour.ascent) },
           { label: 'Abstieg', value: meters(tour.descent) },
-          { label: 'Max. Höhe', value: meters(tour.max_ele) },
-          { label: 'Min. Höhe', value: meters(tour.min_ele) },
+          { label: 'Höchster Punkt', value: meters(tour.max_ele) },
+          { label: 'Tiefster Punkt', value: meters(tour.min_ele) },
         ]
       : [
           { label: 'Zeit', value: duration(tour.moving_time) },
@@ -129,7 +130,7 @@ export default function ProfileView() {
         controlsTop={mapTop(insets.top)}
         controlsBottom={FLOAT_GAP + PANEL_HEIGHT + 8}
         controls={[
-          <MapRoundButton key="gipfel" icon={Mountain} label={near.label} active={near.on} onPress={near.toggle} />,
+          <PeakButton key="gipfel" peaks={near} />,
           <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={showAll} />,
           <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
           <MapTypeButton key="typ" scope="verlauf" />,

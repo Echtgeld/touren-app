@@ -7,7 +7,7 @@ import { FLOAT_GAP, radius, shadow, useColors } from '@/theme/colors';
 
 /**
  * Untere Leiste wie bei Komoot: abgerundete Leiste mit Symbol und Beschriftung,
- * der gewählte Tab steht in einer dunkleren Pille und ist farbig.
+ * der gewählte Tab ist grün hinterlegt wie jede Auswahl in der App.
  * Sie schwebt über der Seite, die Seite geht bis zum unteren Rand (wie der Knopf „Kartenansicht“).
  * Seiten lassen unten mit useTabBarSpace() Platz, damit ihre Knöpfe nicht verdeckt werden.
  */
@@ -24,7 +24,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
           if (IS_WEB && route.name === 'index') return null;
           const { options } = descriptors[route.key];
           const focused = state.index === index;
-          const color = focused ? c.accent : c.text;
+          const color = focused ? c.accentText : c.text;
           const label = typeof options.title === 'string' ? options.title : route.name;
           return (
             <Pressable
@@ -37,7 +37,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
                 if (!focused && !e.defaultPrevented) navigation.navigate(route.name, route.params);
               }}
               onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
-              style={[styles.tab, focused && { backgroundColor: c.bg }]}
+              style={[styles.tab, focused && { backgroundColor: c.accentSoft }]}
             >
               {options.tabBarIcon?.({ focused, color, size: 24 })}
               <Text

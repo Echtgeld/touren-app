@@ -9,7 +9,7 @@ import { radius, useColors } from '@/theme/colors';
 export function Chip({ label, name, active, icon, wide, fit, small, plain, onPress }: { label: string; /** für die Sprachausgabe, wenn die Beschriftung allein nicht reicht */ name?: string; active?: boolean; /** nur so breit wie der Text, außerhalb von `ChipRow` */ fit?: boolean; /** so hoch wie `RoundButton`, z. B. im Fenster unter der Karte */ small?: boolean; /** ohne Pfeil: schaltet direkt um, statt ein Fenster zu öffnen */ plain?: boolean; /** etwas breiter, damit „Alle Sportarten“ ganz zu lesen ist */ wide?: boolean; icon?: ReactNode; onPress: () => void }) {
   const c = useColors();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: !!active }} style={[styles.chip, fit ? styles.fit : { flex: wide ? 1.5 : 1 }, small && styles.small, { backgroundColor: active ? c.accentSoft : c.surface2 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: !!active }} style={[styles.chip, fit ? styles.fit : { flex: wide ? 1.9 : 1 }, small && styles.small, { backgroundColor: active ? c.accentSoft : c.surface2 }]}>
       {icon}
       <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: '600', color: active ? c.accentText : c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
         {label}
@@ -21,7 +21,7 @@ export function Chip({ label, name, active, icon, wide, fit, small, plain, onPre
 
 /** Freier Platz in einer Reihe, so breit wie ein Knopf (`wide` wie ein breiter Knopf) */
 export function ChipGap({ wide }: { wide?: boolean }) {
-  return <View style={[styles.gap, wide && { flex: 1.5 }]} />;
+  return <View style={[styles.gap, wide && { flex: 1.9 }]} />;
 }
 
 /** Drei Plätze je Reihe, damit die Knöpfe auf allen Seiten gleich groß sind */

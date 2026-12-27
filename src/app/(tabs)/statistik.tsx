@@ -1,6 +1,6 @@
 import * as Sharing from 'expo-sharing';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
-import { CalendarDays, ChevronLeft, ChevronRight, Mountain, Repeat, Share2, Target, Trophy } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Mountain, Repeat, Share2, Target, Trophy } from 'lucide-react-native';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
@@ -8,6 +8,8 @@ import { captureRef } from 'react-native-view-shot';
 import { Card, RoundButton, SectionTitle } from '@/components/ui';
 import { Chip, ChipRow, ChipScroll } from '@/components/Chip';
 import { OptionSheet } from '@/components/OptionSheet';
+import { CollectionFilterSheet, collectionLabel } from '@/components/CollectionFilterSheet';
+import { PeakPin } from '@/components/PeakLayer';
 import { SportFilterSheet } from '@/components/SportFilterSheet';
 import { SportSymbol } from '@/components/SportSymbol';
 import { defaultsVersion, getDefault, STATS_METRICS } from '@/lib/defaults';
@@ -139,8 +141,8 @@ export default function StatsScreen() {
     setSportSelState(ids);
     setSetting('lastStatsSport', ids.join(','));
   }, []);
-  // Sammlung, leer = alle
-  const [collection, setCollection] = useState('');
+  // Gewählte Sammlungen, leer = alle
+  const [colSel, setColSel] = useState<number[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   // Gipfel einer Sportart (Knöpfe im Bereich „Gipfel“)
   const [peakSport, setPeakSport] = useState<string | null>(null);
@@ -170,7 +172,7 @@ export default function StatsScreen() {
       const cols = listCollections();
       setCollections(cols);
       // Sammlung inzwischen gelöscht
-      setCollection((id) => (cols.some((x) => String(x.id) === id) ? id : ''));
+      setColSel((ids) => (ids.every((id) => cols.some((x) => x.id === id)) ? ids : ids.filter((id) => cols.some((x) => x.id === id))));
       setAllVisits(listPeakVisits());
       setGoals({ year: Number(getSetting('goalYear')) || 0, week: Number(getSetting('goalWeek')) || 0 });
       if (defVer.current !== defaultsVersion()) {
@@ -184,7 +186,7 @@ export default function StatsScreen() {
     }, []),
   );
   // Auswahl im Diagramm aufheben, wenn sich Zeitraum, Sportart oder Einteilung ändern
-  useEffect(() => setSel(null), [period, offset, sportSel, collection, chartMode]);
+  useEffect(() => setSel(null), [period, offset, sportSel, colSel, chartMode]);
 
   // Nur Sportarten, zu denen es Touren gibt; eine gespeicherte Auswahl ohne Touren zählt nicht
   const usedSports = useMemo(() => sports.filter((sp) => allTours.some((t) => t.sport === sp.id)), [sports, allTours]);
@@ -194,7 +196,7 @@ export default function StatsScreen() {
   }, [sportSel, usedSports]);
 
   // Sportarten, Sammlung und Zeitraum (oben oder angetippter Balken) wirken auf alles auf dieser Seite
-  const fits = useMemo(() => scopeFilter({ sports: activeSel, collection }), [activeSel, collection, allTours]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fits = useMemo(() => scopeFilter({ sports: activeSel, collections: colSel }), [activeSel, colSel, allTours]); // eslint-disable-line react-hooks/exhaustive-deps
   const tours = useMemo(() => allTours.filter((t) => fits(t.sport, t.id)), [allTours, fits]);
   const visits = useMemo(() => allVisits.filter((v) => fits(v.sport, v.tour_id)), [allVisits, fits]);
   const range = useMemo(() => periodRange(period, offset), [period, offset]);
@@ -251,7 +253,7 @@ export default function StatsScreen() {
   const shown: Range = sel != null && buckets[sel] ? buckets[sel] : range;
   const prevShown: Range | null =
     sel != null && buckets[sel] ? bucketRange(chartMode, buckets[sel].from, -1) : period === 'Alle' ? null : periodRange(period, offset - 1);
-  const scope = { sports: activeSel, collection, from: shown.from, to: shown.to, title: shown.to - shown.from > 4e14 ? '' : shown.label };
+  const scope = { sports: activeSel, collections: colSel, from: shown.from, to: shown.to, title: shown.to - shown.from > 4e14 ? '' : shown.label };
   const shownTours = useMemo(() => tours.filter((t) => inRange(t.started_at, shown)), [tours, shown]);
   const prevTours = useMemo(() => (prevShown ? tours.filter((t) => inRange(t.started_at, prevShown)) : []), [tours, prevShown]);
   const sum = (list: Tour[], f: (t: Tour) => number) => list.reduce((a, t) => a + f(t), 0);
@@ -343,10 +345,10 @@ export default function StatsScreen() {
   const weekKm = tours.filter((t) => t.started_at >= periodStart('Woche')).reduce((a, t) => a + t.distance, 0) / 1000;
   const yearShare = (Date.now() - periodStart('Jahr')) / (365 * DAY);
   const sportLabel = activeSel.length === 0 ? 'Alle Sportarten' : activeSel.length === 1 ? sportName(activeSel[0]) : `${activeSel.length} Sportarten`;
-  const collectionName = collections.find((x) => String(x.id) === collection)?.name;
+  const collectionName = colSel.length > 0 ? collectionLabel(colSel, collections) : null;
   const filterLabel = [activeSel.length > 0 || !collectionName ? sportLabel : null, collectionName].filter(Boolean).join(' · ');
-  const countWith = (ids: string[]) => {
-    const f = scopeFilter({ sports: ids, collection });
+  const countWith = (ids: string[], cols = colSel) => {
+    const f = scopeFilter({ sports: ids, collections: cols });
     return allTours.filter((t) => f(t.sport, t.id) && inRange(t.started_at, shown)).length;
   };
   // Monate, Wochen und Jahre sind immer wählbar
@@ -379,9 +381,9 @@ export default function StatsScreen() {
   return (
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: barSpace + 24 }, PAGE]}>
       <ChipScroll>
-        <Chip fit label={PERIOD_LABEL[period]} onPress={() => setSheet('period')} />
         <Chip fit label={sportLabel} active={activeSel.length > 0} onPress={() => setSheet('sport')} />
-        {collections.length > 0 && <Chip fit label={collectionName ?? 'Alle Sammlungen'} active={!!collectionName} onPress={() => setSheet('collection')} />}
+        <Chip fit label={PERIOD_LABEL[period]} onPress={() => setSheet('period')} />
+        {collections.length > 0 && <Chip fit label={collectionLabel(colSel, collections)} active={!!collectionName} onPress={() => setSheet('collection')} />}
       </ChipScroll>
 
       <View ref={shotRef} collapsable={false} style={{ gap: 14, backgroundColor: c.bg, paddingVertical: shooting ? 12 : 0, paddingHorizontal: shooting ? 4 : 0 }}>
@@ -429,7 +431,7 @@ export default function StatsScreen() {
 
       {bySport.list.length > 0 && (
         <Card style={{ gap: 12 }}>
-          <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>Nach Sportart</Text>
+          <SectionTitle icon={Dumbbell}>Nach Sportart</SectionTitle>
           {bySport.list.map((x) => (
             <View key={x.id} style={{ gap: 6 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
@@ -490,9 +492,7 @@ export default function StatsScreen() {
             <View style={{ gap: 6 }}>
               {peaks.list.slice(0, 3).map((x, i) => (
                 <Pressable key={x.id} onPress={() => router.push(`/tour/${x.lastTour}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={styles.peakPin}>
-                    <Mountain size={14} color="#fff" />
-                  </View>
+                  <PeakPin />
                   <Text style={{ flex: 1, fontSize: 15, color: c.text }} numberOfLines={1}>{i + 1}. {x.name}</Text>
                   <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }}>{meters(x.ele)}</Text>
                 </Pressable>
@@ -596,14 +596,7 @@ export default function StatsScreen() {
       </Section>
 
       <SportFilterSheet visible={sheet === 'sport'} sports={usedSports} value={activeSel} count={countWith} onApply={setSportSel} onClose={() => setSheet(null)} />
-      <OptionSheet
-        visible={sheet === 'collection'}
-        title="Sammlung"
-        value={collection}
-        options={[{ id: '', label: 'Alle Sammlungen' }, ...collections.map((x) => ({ id: String(x.id), label: x.name }))]}
-        onSelect={setCollection}
-        onClose={() => setSheet(null)}
-      />
+      <CollectionFilterSheet visible={sheet === 'collection'} collections={collections} value={colSel} count={(ids) => countWith(activeSel, ids)} onApply={setColSel} onClose={() => setSheet(null)} />
       <OptionSheet
         visible={sheet === 'period'}
         title="Zeitraum"
@@ -651,7 +644,6 @@ export default function StatsScreen() {
 
 const styles = StyleSheet.create({
   mini: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 4 },
-  peakPin: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#8A5A2B', alignItems: 'center', justifyContent: 'center' },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
   calRow: { flexDirection: 'row' },
   calHead: { width: `${100 / 7}%`, textAlign: 'center', fontSize: 12 },

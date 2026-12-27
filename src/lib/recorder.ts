@@ -103,7 +103,7 @@ export async function stopRecording(): Promise<number | null> {
   setRecordingState(null);
   if (!s) return null;
   if (getPoints(s.tourId).length < 2) {
-    deleteTour(s.tourId);
+    deleteTour(s.tourId, true);
     return null;
   }
   finishTour(s.tourId, Date.now());

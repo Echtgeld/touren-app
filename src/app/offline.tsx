@@ -1,11 +1,12 @@
 import { type CameraRef, type MapRef, OfflineManager, type OfflinePack, UserLocation } from '@maplibre/maplibre-react-native';
 import { Stack, useFocusEffect } from 'expo-router';
-import { Download, Trash } from 'lucide-react-native';
+import { Download, HardDriveDownload, Trash } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { MapCamera } from '@/components/MapCamera';
 import { AppMap } from '@/components/AppMap';
+import { LocateButton } from '@/components/MapTypeButton';
 import { Button, Card, SectionTitle } from '@/components/ui';
 import { radius, useColors } from '@/theme/colors';
 import { MAP_TYPES, useMapType } from '@/theme/map';
@@ -82,7 +83,7 @@ export default function OfflineMaps() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }}>
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
       <Stack.Screen options={{ headerShown: true, title: 'Offline-Karten' }} />
       <Text style={{ color: c.muted, fontSize: 15, lineHeight: 21 }}>
         Schieb die Karte auf die Region, die du ohne Internet brauchst, und lade sie herunter. Gespeichert wird die Karte
@@ -90,7 +91,7 @@ export default function OfflineMaps() {
       </Text>
       <View style={[styles.mapBox, { borderColor: c.line }]}>
         {appActive && (
-        <AppMap ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} cameraRef={cameraRef}>
+        <AppMap ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} cameraRef={cameraRef} controls={<LocateButton cameraRef={cameraRef} onShow={() => {}} />}>
           <MapCamera ref={cameraRef} initialViewState={{ center: [10.45, 51.16], zoom: 5 }} trackUserLocation="default" />
           <UserLocation />
         </AppMap>
@@ -106,7 +107,7 @@ export default function OfflineMaps() {
       <Button icon={Download} title="Diesen Ausschnitt herunterladen" onPress={download} />
 
       <Card style={{ gap: 4 }}>
-        <SectionTitle>Gespeicherte Regionen</SectionTitle>
+        <SectionTitle icon={HardDriveDownload}>Gespeicherte Regionen</SectionTitle>
         {packs.length === 0 && <Text style={{ fontSize: 15, color: c.muted, paddingVertical: 8 }}>Noch keine Regionen gespeichert.</Text>}
         {packs.map((p) => (
           <View key={p.id} style={[styles.row, { borderBottomColor: c.line }]}>

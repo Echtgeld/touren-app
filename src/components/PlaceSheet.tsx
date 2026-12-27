@@ -16,9 +16,11 @@ type SearchProps = {
   /** Zuletzt gesuchte Orte, stehen da, bevor man tippt */
   recent?: Place[];
   onClearRecent?: () => void;
-  /** Zeile „Aktueller Standort“ über den zuletzt gesuchten Orten */
+  /** Zeile „Mein Standort“ über den zuletzt gesuchten Orten */
   onHere?: () => void;
   onPick: (p: Place) => void;
+  /** Steht schon im Suchfeld, z. B. die Adresse, die geändert wird */
+  initial?: string;
   /** Suchfeld nicht gleich mit Tastatur öffnen */
   quiet?: boolean;
 };
@@ -33,9 +35,9 @@ export function PlaceSheet({ visible, title, onClose, ...search }: SearchProps &
 }
 
 /** Suchfeld mit Treffern, für ein Fenster (BottomSheet) */
-export function PlaceSearch({ near, hint, quick = [], recent = [], onClearRecent, onHere, onPick, quiet }: SearchProps) {
+export function PlaceSearch({ near, hint, quick = [], recent = [], onClearRecent, onHere, onPick, initial = '', quiet }: SearchProps) {
   const c = useColors();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initial);
   const [results, setResults] = useState<Place[]>([]);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -108,7 +110,7 @@ export function PlaceSearch({ near, hint, quick = [], recent = [], onClearRecent
         </View>
         <View>
           {!typing && quick.map((q) => row(q.key, <q.icon size={18} color={c.accent} />, q.name, q.detail, q.onPress))}
-          {!typing && onHere && row('hier', <LocateFixed size={18} color={c.accent} />, 'Aktueller Standort', '', onHere)}
+          {(!typing || query === initial) && onHere && row('hier', <LocateFixed size={18} color={c.accent} />, 'Mein Standort', '', onHere)}
           {!typing && recent.length > 0 && (
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingTop: 12, paddingBottom: 4 }}>
               <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: c.muted }}>Zuletzt gesucht</Text>

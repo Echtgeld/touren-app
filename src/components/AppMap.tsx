@@ -11,7 +11,10 @@ import { FLOAT_GAP, MAP_BUTTON, MAP_BUTTON_SLOP, MAP_ICON, mapButtonBox, useColo
 type Props = Omit<MapProps, 'ref' | 'logo' | 'compass' | 'compassPosition' | 'compassHiddenFacingNorth' | 'scaleBar' | 'scaleBarPosition' | 'attribution' | 'attributionPosition' | 'onRegionIsChanging'> & {
   ref?: Ref<MapRef>;
   cameraRef: RefObject<CameraRef | null>;
-  /** Runde Knöpfe dieser Karte von oben nach unten, sie stehen unten rechts zwischen Kompass und Maßstab */
+  /**
+   * Runde Knöpfe dieser Karte von oben nach unten, sie stehen unten rechts zwischen Kompass und Maßstab.
+   * Auf jeder Karte gleich, von unten: Kartentyp, Mein Standort, Ganze Tour, Gipfel, darüber Zusätze nur dieser Karte.
+   */
   controls?: ReactNode;
   /** Abstand der Knöpfe zum unteren Rand, z. B. über einem schwebenden Fenster */
   controlsBottom?: number;

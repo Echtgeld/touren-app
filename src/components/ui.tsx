@@ -9,7 +9,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[{ backgroundColor: c.surface, borderRadius: radius.card, padding: 16 }, shadow, style]}>{children}</View>;
 }
 
-/** Umschalter zwischen wenigen Möglichkeiten. `small` steht neben einer Überschrift und füllt nicht die ganze Breite. */
+/** Umschalter zwischen wenigen Möglichkeiten, die gewählte ist wie überall grün hinterlegt. `small` steht neben einer Überschrift und füllt nicht die ganze Breite. */
 export function Segmented<T extends string>({ options, value, onChange, small }: { options: readonly T[]; value: T; onChange: (v: T) => void; small?: boolean }) {
   const c = useColors();
   return (
@@ -26,10 +26,10 @@ export function Segmented<T extends string>({ options, value, onChange, small }:
             style={[
               { borderRadius: radius.pill, alignItems: 'center' },
               small ? { minWidth: 78, paddingVertical: 6, paddingHorizontal: 12 } : { flex: 1, paddingVertical: 7, paddingHorizontal: 4 },
-              on && { backgroundColor: c.surface, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
+              on && { backgroundColor: c.accentSoft },
             ]}
           >
-            <Text style={{ fontSize: 15, fontWeight: '600', color: on ? c.text : c.muted }} numberOfLines={1} maxFontSizeMultiplier={1.2}>{o}</Text>
+            <Text style={{ fontSize: 15, fontWeight: '600', color: on ? c.accentText : c.muted }} numberOfLines={1} maxFontSizeMultiplier={1.2}>{o}</Text>
           </Pressable>
         );
       })}
@@ -54,8 +54,9 @@ export const BUTTON_HEIGHT = 44;
 
 export function Button({ title, icon: Icon, onPress, variant = 'primary', disabled, style, fixed }: ButtonProps) {
   const c = useColors();
-  const bg = { primary: c.accent, secondary: c.surface2, danger: c.danger, dark: c.text, surface: c.surface }[variant];
-  const fg = variant === 'secondary' || variant === 'surface' ? c.text : variant === 'dark' ? c.bg : c.onAccent;
+  // Gesperrt sind alle Knöpfe gleich grau, sonst sieht ein grüner Knopf nur blass aus
+  const bg = disabled ? c.surface2 : { primary: c.accent, secondary: c.surface2, danger: c.danger, dark: c.text, surface: c.surface }[variant];
+  const fg = disabled || variant === 'secondary' || variant === 'surface' ? c.text : variant === 'dark' ? c.bg : c.onAccent;
   return (
     <Pressable
       onPress={onPress}
@@ -94,7 +95,7 @@ export function SectionTitle({ children, icon: Icon }: { children: ReactNode; ic
   return (
     <View style={styles.sectionRow}>
       {Icon && <Icon size={20} color={c.accent} />}
-      <Text style={{ fontSize: 17, fontWeight: '650' as never, color: c.text }}>{children}</Text>
+      <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>{children}</Text>
     </View>
   );
 }

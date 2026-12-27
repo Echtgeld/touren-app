@@ -1,23 +1,31 @@
 import { router, useFocusEffect } from 'expo-router';
-import { CloudUpload, Mountain, Plus, Signpost } from 'lucide-react-native';
+import { CloudUpload, Mountain, Plus, Repeat, Signpost } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 
-import { Chip, ChipGap, ChipRow } from '@/components/Chip';
+import { Chip } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { GpxImportSheet } from '@/components/GpxImportSheet';
-import { Stars } from '@/components/Stars';
-import { RouteThumb } from '@/components/RouteThumb';
+import { OptionSheet } from '@/components/OptionSheet';
 import { SortButton } from '@/components/SortButton';
+import { TourRow } from '@/components/TourRow';
 import { Button } from '@/components/ui';
-import { getLastSport, getSetting, listPlans, type Plan, type Sport, setSetting, tourSports } from '@/lib/db';
-import { duration, km, meters } from '@/lib/format';
+import { getLastSport, getSetting, getSport, listPlans, listTours, type Plan, type Sport, setSetting, speedKindOf, type Tour, tourSports } from '@/lib/db';
+import { dateLong, duration, km, meters } from '@/lib/format';
 import { type OwnPace, ownPace, planAverage, planTime, type PlanTime } from '@/lib/planTime';
 import { IS_WEB, PAGE } from '@/lib/platform';
 import { parseSort, sorter, type Sorting, sortText, TOUR_SORTS } from '@/lib/sort';
-import { SportSymbol } from '@/components/SportSymbol';
+import { fillPlanPlaces, planPlace } from '@/lib/places';
+import { doneAt, linkPlans } from '@/lib/planLink';
+import { planPeaks } from '@/lib/planPeaks';
 import { useColors } from '@/theme/colors';
+
+const SHOW = [
+  { id: 'alle', label: 'Alle Planungen' },
+  { id: 'offen', label: 'Offen' },
+  { id: 'gemacht', label: 'Gemacht' },
+];
 
 /** Geplante Touren: Liste und „Neue Tour planen“ */
 export default function PlansScreen() {
@@ -30,7 +38,12 @@ export default function PlansScreen() {
     setSortState(s);
     setSetting('planSort', sortText(s));
   };
-  const [sheet, setSheet] = useState<'import' | null>(null);
+  const [sheet, setSheet] = useState<'import' | 'show' | null>(null);
+  const [show, setShow] = useState('alle');
+  // Touren, die zu einer Planung passen (planLink.ts)
+  const [tours, setTours] = useState<Tour[]>([]);
+  const runs = useMemo(() => linkPlans(plans, tours, speedKindOf), [plans, tours]);
+  const [, setPlaces] = useState(0);
   // Zeit je Planung nach der Einstellung „Zeit beim Planen“
   const times = useMemo(() => {
     const paces = new Map<string, OwnPace>();
@@ -51,73 +64,76 @@ export default function PlansScreen() {
       aufstieg: (a, b) => a.ascent - b.ascent,
       sterne: (a, b) => (a.rating ?? 0) - (b.rating ?? 0),
     };
-    return [...plans].sort(sorter(sort.dir, by[sort.by], newest));
-  }, [plans, sort, times]);
+    const open = (p: Plan) => !doneAt(p, runs.get(p.id) ?? []);
+    return plans.filter((p) => show === 'alle' || open(p) === (show === 'offen')).sort(sorter(sort.dir, by[sort.by], newest));
+  }, [plans, sort, times, show, runs]);
 
   useFocusEffect(
     useCallback(() => {
-      setPlans(listPlans());
+      const all = listPlans();
+      setPlans(all);
+      setTours(listTours());
       setSports(tourSports());
+      fillPlanPlaces(all, () => setPlaces((n) => n + 1));
     }, []),
   );
 
   return (
     <FlatList
       style={{ backgroundColor: c.bg }}
-      contentContainerStyle={[{ padding: 16, gap: 12, paddingBottom: barSpace + 24 }, PAGE]}
+      contentContainerStyle={[{ padding: 16, gap: 4, paddingBottom: barSpace + 24 }, PAGE]}
       data={sorted}
       keyExtractor={(p) => String(p.id)}
       ListHeaderComponent={
-        <View style={{ gap: 12, marginBottom: 4 }}>
+        <View style={{ gap: 12, marginBottom: 8 }}>
           <Button icon={Plus} title="Neue Tour planen" onPress={() => router.push('/plan/neu?from=planen')} />
           <Button icon={Mountain} title="Gipfel in deiner Nähe" variant="secondary" onPress={() => router.push('/gipfelkarte')} />
-          <ChipRow count={3}>
+          <Button icon={Repeat} title="Rundtour vorschlagen" variant="secondary" onPress={() => router.push('/plan/neu?from=planen&rundtour=1')} />
+          {/* wie bei den Touren über die ganze Breite */}
+          <View style={styles.wide}>
             <SortButton fields={TOUR_SORTS} value={sort} onChange={setSort} />
+            <Chip wide label={SHOW.find((x) => x.id === show)!.label} active={show !== 'alle'} onPress={() => setSheet('show')} />
             <Chip label="Import" icon={<CloudUpload size={15} color={c.text} />} onPress={() => setSheet('import')} />
-            <ChipGap wide />
-          </ChipRow>
+          </View>
+          <OptionSheet visible={sheet === 'show'} title="Planungen zeigen" value={show} options={SHOW} onSelect={setShow} onClose={() => setSheet(null)} />
           <GpxImportSheet
             visible={sheet === 'import'}
             kind="planungen"
             fallbackSport={getLastSport() ?? sports[0]?.id ?? 'wandern'}
             onClose={() => setSheet(null)}
             onDone={(single) => {
-              setPlans(listPlans());
+              const all = listPlans();
+              setPlans(all);
+              fillPlanPlaces(all, () => setPlaces((n) => n + 1));
               if (single) router.push(`/plan/${single}?from=planen`);
             }}
           />
         </View>
       }
-      ListEmptyComponent={<EmptyState icon={Signpost} title="Noch keine Planungen" text={IS_WEB ? 'Plane hier deine nächste Tour. Nach dem Abgleich kannst du sie am iPhone nachfahren.' : 'Plane deine nächste Tour und lass sie dir beim Aufzeichnen als Linie anzeigen.'} />}
+      ListEmptyComponent={plans.length ? <EmptyState icon={Signpost} title={show === 'offen' ? 'Keine offenen Planungen' : 'Noch keine gemacht'} text={show === 'offen' ? 'Alle deine Planungen sind schon gemacht.' : 'Sobald eine aufgezeichnete Tour einer Planung folgt, steht sie hier.'} /> : <EmptyState icon={Signpost} title="Noch keine Planungen" text={IS_WEB ? 'Plane hier deine nächste Tour. Nach dem Abgleich kannst du sie am iPhone nachfahren.' : 'Plane deine nächste Tour und lass sie dir beim Aufzeichnen als Linie anzeigen.'} />}
       renderItem={({ item }) => {
-        const sp = sports.find((s) => s.id === item.sport);
         const time = times.get(item.id)!;
         const both = time.mode === 'beide' && time.own != null;
         const line = JSON.stringify((JSON.parse(item.line) as number[][]).filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 300)) === 0).map((p) => [p[0], p[1]]));
+        const peaks = planPeaks(item).length;
+        const done = doneAt(item, runs.get(item.id) ?? []);
         return (
-          <Pressable onPress={() => router.push(`/plan/${item.id}?from=planen`)} style={styles.row}>
-            <RouteThumb line={line} id={-item.id} />
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1}>{item.name}</Text>
-              {both && (
-                <Text style={{ fontSize: 15, color: c.text }} numberOfLines={1}>
-                  Du {duration(time.own!)} · Durchschnitt {duration(time.average)}
-                </Text>
-              )}
-              <Text style={{ fontSize: 15, color: c.text }}>
-                {both ? '' : `${duration(time.main)} · `}{km(item.distance)} · ↗ {item.routed ? meters(item.ascent) : '–'}
-              </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <SportSymbol icon={sp?.icon} size={14} />
-                <Text style={{ fontSize: 13, color: c.muted }}>
-                  {sp?.name ?? 'Tour'} · {item.source === 'gpx' ? 'GPX' : item.source === 'tour' ? 'aus Tour' : 'geplant'}
-                </Text>
-                <View style={{ marginLeft: 4 }}>
-                  <Stars value={item.rating} size={12} />
-                </View>
-              </View>
-            </View>
-          </Pressable>
+          <TourRow
+            id={-item.id}
+            line={line}
+            icon={getSport(item.sport)?.icon}
+            name={item.name}
+            rating={item.rating}
+            values={[
+              duration(both ? time.own! : time.main),
+              both && `Ø ${duration(time.average)}`,
+              km(item.distance),
+              `↗ ${item.routed ? meters(item.ascent) : '–'}`,
+              peaks > 0 && `▲ ${peaks}`,
+            ]}
+            info={[done ? `Gemacht am ${dateLong(done)}` : `Geplant am ${dateLong(item.created_at)}`, planPlace(item.line)]}
+            onPress={() => router.push(`/plan/${item.id}?from=planen`)}
+          />
         );
       }}
     />
@@ -125,5 +141,5 @@ export default function PlansScreen() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  wide: { flexDirection: 'row', gap: 6 },
 });

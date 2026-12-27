@@ -1,4 +1,4 @@
-import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker } from '@maplibre/maplibre-react-native';
+import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { LocateFixed, Map as MapIcon, MapPin, X } from 'lucide-react-native';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -7,7 +7,7 @@ import { AppMap } from '@/components/AppMap';
 import { BottomSheet, SheetButton, SheetFooter } from '@/components/BottomSheet';
 import { Chip, ChipRow } from '@/components/Chip';
 import { MapCamera } from '@/components/MapCamera';
-import { MapTypeButton } from '@/components/MapTypeButton';
+import { LocateButton, MapTypeButton } from '@/components/MapTypeButton';
 import { MonthCalendar } from '@/components/MonthCalendar';
 import { PlaceSearch } from '@/components/PlaceSheet';
 import { RangeSlider } from '@/components/RangeSlider';
@@ -204,6 +204,7 @@ function PlaceFilterSheet({ visible, ...props }: SheetProps & { visible: boolean
   // Karte statt Suche, auch solange noch kein Ort gewählt ist
   const [onMap, setOnMap] = useState(false);
   const [near, setNear] = useState<LngLat | null>(null);
+  const [showMe, setShowMe] = useState(false);
   const cameraRef = useRef<CameraRef>(null);
   useEffect(() => {
     if (!visible) return;
@@ -215,7 +216,7 @@ function PlaceFilterSheet({ visible, ...props }: SheetProps & { visible: boolean
   async function here() {
     const pos = await currentPosition();
     if (!pos) return Alert.alert('Standort nicht verfügbar', NO_LOCATION);
-    choose('Meine Position', pos);
+    choose('Mein Standort', pos);
   }
 
   const circle = useMemo(() => p && circleOf(p), [p]);
@@ -234,7 +235,7 @@ function PlaceFilterSheet({ visible, ...props }: SheetProps & { visible: boolean
             quiet
             near={near}
             quick={[
-              { key: 'hier', icon: LocateFixed, name: 'Meine Position verwenden', detail: '', onPress: here },
+              { key: 'hier', icon: LocateFixed, name: 'Mein Standort', detail: '', onPress: here },
               { key: 'karte', icon: MapIcon, name: 'Auf der Karte auswählen', detail: '', onPress: () => setOnMap(true) },
             ]}
             onPick={(x) => choose(x.name, [x.lon, x.lat])}
@@ -254,7 +255,10 @@ function PlaceFilterSheet({ visible, ...props }: SheetProps & { visible: boolean
                   style={StyleSheet.absoluteFill}
                   mapStyle={mapStyle}
                   cameraRef={cameraRef}
-                  controls={<MapTypeButton scope="touren" />}
+                  controls={[
+                    <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
+                    <MapTypeButton key="typ" scope="touren" />,
+                  ]}
                   onPress={(e) => choose('Punkt auf der Karte', e.nativeEvent.lngLat as LngLat)}
                 >
                   <MapCamera ref={cameraRef} initialViewState={box ? { bounds: box, padding: MAP_PADDING } : { center: near!, zoom: 11 }} />
@@ -264,6 +268,7 @@ function PlaceFilterSheet({ visible, ...props }: SheetProps & { visible: boolean
                       <Layer id="umkreis-rand" type="line" paint={{ 'line-color': '#7048E8', 'line-width': 2 }} />
                     </GeoJSONSource>
                   )}
+                  {showMe && <UserLocation />}
                   {place && (
                     <MapMarker id="ort" lngLat={[place.lon, place.lat]} anchor="bottom">
                       <MapPin size={34} color="#E03131" fill="#E03131" strokeWidth={1.5} />

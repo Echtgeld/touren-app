@@ -57,8 +57,8 @@ export function SheetRow({ icon, label, color, selected, right, onPress }: {
   return (
     <Pressable style={[styles.row, { borderBottomColor: c.line }]} onPress={onPress} disabled={!onPress}>
       {icon}
-      <Text style={{ flex: 1, fontSize: 17, color: color ?? c.text, fontWeight: selected ? '700' : '400' }}>{label}</Text>
-      {right ?? (selected && <Check size={22} color={color ?? c.accent} />)}
+      <Text style={{ flex: 1, fontSize: 17, color: color ?? (selected && !right ? c.accentText : c.text), fontWeight: selected ? '700' : '400' }}>{label}</Text>
+      {right ?? (selected && <Check size={22} color={color ?? c.accentText} />)}
     </Pressable>
   );
 }
