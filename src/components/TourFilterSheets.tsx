@@ -271,7 +271,7 @@ function PlacePage({ plans, value: place, onChange }: { plans?: boolean; value: 
 
   return (
       // gleiche Höhe mit Suche und mit Karte
-      <View style={{ minHeight: 440, gap: 12, paddingVertical: 8 }}>
+      <View style={{ minHeight: 446, gap: 12, paddingVertical: 8 }}>
         {!place && !onMap ? (
           <PlaceSearch
             quiet
@@ -337,7 +337,10 @@ function PlacePage({ plans, value: place, onChange }: { plans?: boolean; value: 
             </View>
           </>
         )}
-        <Hint>{place ? `${plans ? 'Planungen' : 'Touren'}, die innerhalb des gewählten Radius (Luftlinie) starten.` : 'Wähle zuerst einen Ort, danach stellst du den Radius ein.'}</Hint>
+        {/* Platz für zwei Zeilen, damit das Fenster nach der Ortswahl nicht wächst */}
+        <View style={{ minHeight: 36 }}>
+          <Hint>{place ? `${plans ? 'Planungen' : 'Touren'}, die innerhalb des gewählten Radius (Luftlinie) starten.` : 'Wähle zuerst einen Ort, danach stellst du den Radius ein.'}</Hint>
+        </View>
       </View>
   );
 }
