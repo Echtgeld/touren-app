@@ -5,7 +5,7 @@ import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'rea
 
 import { AppMap } from '@/components/AppMap';
 import { BottomSheet, CheckBox, SheetButton, SheetFooter, SheetRow } from '@/components/BottomSheet';
-import { type ActiveFilter, Chip } from '@/components/Chip';
+import { type ActiveFilter, Chip, CHIP_HEIGHT } from '@/components/Chip';
 import { collectionLabel } from '@/components/CollectionFilterSheet';
 import { MapCamera } from '@/components/MapCamera';
 import { LocateButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
@@ -240,6 +240,7 @@ function circleOf(p: { lon: number; lat: number; radius: number }): GeoJSON.Feat
 }
 
 const START_RADIUS = 500;
+const PLACE_FIRST = 'Wähle zuerst einen Ort, danach stellst du den Radius ein.';
 const MAP_PADDING = { top: 24, bottom: 24, left: 24, right: 60 };
 
 function PlacePage({ plans, value: place, onChange }: { plans?: boolean; value: PlaceFilter | null; onChange: (p: PlaceFilter | null) => void }) {
@@ -271,11 +272,12 @@ function PlacePage({ plans, value: place, onChange }: { plans?: boolean; value: 
 
   return (
       // gleiche Höhe mit Suche und mit Karte
-      <View style={{ minHeight: 446, gap: 12, paddingVertical: 8 }}>
+      <View style={{ minHeight: 440, gap: 12, paddingVertical: 8 }}>
         {!place && !onMap ? (
           <PlaceSearch
             quiet
             near={near}
+            hint={PLACE_FIRST}
             quick={[
               { key: 'hier', icon: LocateFixed, name: 'Mein Standort', detail: '', onPress: here },
               { key: 'karte', icon: MapIcon, name: 'Auf der Karte auswählen', detail: '', onPress: () => setOnMap(true) },
@@ -284,7 +286,7 @@ function PlacePage({ plans, value: place, onChange }: { plans?: boolean; value: 
           />
         ) : (
           <>
-            <View style={[styles.field, { backgroundColor: c.surface2 }]}>
+            <View style={[styles.field, styles.place, { backgroundColor: c.surface2 }]}>
               <MapPin size={18} color={c.accent} />
               <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: place ? c.text : c.muted }} numberOfLines={1}>{place?.name ?? 'Tippe auf die Karte'}</Text>
               <Pressable hitSlop={10} accessibilityLabel="Ort entfernen" onPress={() => { onChange(null); setOnMap(false); }}>
@@ -337,10 +339,7 @@ function PlacePage({ plans, value: place, onChange }: { plans?: boolean; value: 
             </View>
           </>
         )}
-        {/* Platz für zwei Zeilen, damit das Fenster nach der Ortswahl nicht wächst */}
-        <View style={{ minHeight: 36 }}>
-          <Hint>{place ? `${plans ? 'Planungen' : 'Touren'}, die innerhalb des gewählten Radius (Luftlinie) starten.` : 'Wähle zuerst einen Ort, danach stellst du den Radius ein.'}</Hint>
-        </View>
+        {(place || onMap) && <Hint>{place ? `${plans ? 'Planungen' : 'Touren'}, die innerhalb des gewählten Radius starten.` : PLACE_FIRST}</Hint>}
       </View>
   );
 }
@@ -353,5 +352,7 @@ function Hint({ children }: { children: string }) {
 const styles = StyleSheet.create({
   page: { gap: 14, paddingVertical: 8 },
   field: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: radius.m, paddingHorizontal: 14 },
+  // wie das Suchfeld, das vorher an dieser Stelle steht
+  place: { height: CHIP_HEIGHT, borderRadius: CHIP_HEIGHT / 2 },
   map: { height: 250, borderRadius: radius.m, overflow: 'hidden' },
 });
