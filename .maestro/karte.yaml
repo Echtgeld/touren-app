@@ -1,0 +1,19 @@
+appId: app.touren.privat
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Touren"
+    timeout: 60000
+- tapOn: "Touren"
+- tapOn: "Filter"
+- waitForAnimationToEnd
+- takeScreenshot: karte-1-filter
+- tapOn: "Ort.*"
+- waitForAnimationToEnd
+- takeScreenshot: karte-2-ort
+- tapOn: "Auf der Karte auswählen"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: karte-3-karte
+- assertVisible: "Radius"

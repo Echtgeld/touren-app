@@ -337,7 +337,7 @@ function PlacePage({ plans, value: place, onChange }: { plans?: boolean; value: 
             </View>
           </>
         )}
-        <Hint>{`${plans ? 'Planungen' : 'Touren'}, die innerhalb des gewählten Radius (Luftlinie) starten.`}</Hint>
+        <Hint>{place ? `${plans ? 'Planungen' : 'Touren'}, die innerhalb des gewählten Radius (Luftlinie) starten.` : 'Wähle zuerst einen Ort, danach stellst du den Radius ein.'}</Hint>
       </View>
   );
 }
