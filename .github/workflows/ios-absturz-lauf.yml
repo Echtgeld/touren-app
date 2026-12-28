@@ -75,7 +75,7 @@ jobs:
           xcrun simctl install "$UDID" "$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)"
           xcrun simctl privacy "$UDID" grant location-always app.touren.privat
           xcrun simctl location "$UDID" set 47.7267,10.3139
-          for f in karte standort; do
+          for f in karte standort offline; do
             maestro --device "$UDID" test ".maestro/$f.yaml" --test-output-dir "ergebnis/$f" 2>&1 | tee "ergebnis/$f.txt" || true
             xcrun simctl io "$UDID" screenshot "ergebnis/$f-ende.png" || true
           done

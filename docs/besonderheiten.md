@@ -291,3 +291,4 @@ Code: `src/lib/startGroups.ts`, `src/components/ToursOverview.tsx`, `src/lib/pea
 - **Heatmap:** Ausschnitt und Zoom bleiben beim Umschalten. Neu eingepasst wird nur beim ersten Öffnen, bei geänderten Filtern und über „Ganze Tour“.
 - **Gipfel-Knopf:** drei Stufen (aus, ein, mit Name und Höhe), je Karte in den Einstellungen der Datenbank gemerkt. „Aus“ blendet auch erreichte Gipfel aus. Nur auf der Gipfelkarte fehlt „aus“.
 - **Wegpunkt auf einem Gipfel:** höchstens 35 m daneben. Er bekommt das Berg-Symbol, die übrigen Punkte werden ohne Lücke gezählt.
+- **Ereignisse am iPhone:** `e.nativeEvent` ist dort leer, sobald die Ereignis-Funktion fertig ist. Werte zuerst auslesen, nie erst in `setX((prev) => … e.nativeEvent …)`. Sonst schließt sich die App, am PC fällt es nicht auf (Ort-Filter und Offline-Karten in 00.00.137).

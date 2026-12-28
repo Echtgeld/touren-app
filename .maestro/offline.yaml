@@ -1,0 +1,16 @@
+appId: app.touren.privat
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Einstellungen"
+    timeout: 60000
+- tapOn: "Einstellungen"
+- scrollUntilVisible:
+    element: "Offline-Karten verwalten"
+    centerElement: true
+- tapOn: "Offline-Karten verwalten"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: offline-1
+- assertVisible: "Diesen Ausschnitt herunterladen"
