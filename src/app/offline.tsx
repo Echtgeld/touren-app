@@ -97,7 +97,18 @@ export default function OfflineMaps() {
       </Text>
       <View style={[styles.mapBox, { borderColor: c.line }]}>
         {appActive && (
-        <AppMap ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} cameraRef={cameraRef} controls={[<PeakButton key="gipfel" peaks={peaks} />, <LocateButton key="ort" cameraRef={cameraRef} onShow={() => {}} />]} onRegionDidChange={(e) => setArea((prev) => peakArea(prev, e.nativeEvent.bounds as PeakArea['bounds'], e.nativeEvent.zoom))}>
+        <AppMap
+          ref={mapRef}
+          style={StyleSheet.absoluteFill}
+          mapStyle={styleUrl}
+          cameraRef={cameraRef}
+          controls={[<PeakButton key="gipfel" peaks={peaks} />, <LocateButton key="ort" cameraRef={cameraRef} onShow={() => {}} />]}
+          onRegionDidChange={(e) => {
+            // Vorher auslesen: Am iPhone ist e.nativeEvent schon leer, wenn setArea rechnet
+            const { bounds, zoom } = e.nativeEvent;
+            setArea((prev) => peakArea(prev, bounds as PeakArea['bounds'], zoom));
+          }}
+        >
           <PeakLayer mode={peaks.mode} area={area} reached={NONE} />
           <MapCamera ref={cameraRef} initialViewState={{ center: [10.45, 51.16], zoom: 5 }} trackUserLocation="default" />
           <UserLocation />

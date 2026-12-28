@@ -299,7 +299,11 @@ function PlacePage({ plans, value: place, onChange }: { plans?: boolean; value: 
                   style={StyleSheet.absoluteFill}
                   mapStyle={mapStyle}
                   cameraRef={cameraRef}
-                  onRegionDidChange={(e) => setArea((prev) => peakArea(prev, e.nativeEvent.bounds as PeakArea['bounds'], e.nativeEvent.zoom))}
+                  onRegionDidChange={(e) => {
+                    // Vorher auslesen: Am iPhone ist e.nativeEvent schon leer, wenn setArea rechnet
+                    const { bounds, zoom } = e.nativeEvent;
+                    setArea((prev) => peakArea(prev, bounds as PeakArea['bounds'], zoom));
+                  }}
                   controls={[
                     <PeakButton key="gipfel" peaks={peaks} />,
                     <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
