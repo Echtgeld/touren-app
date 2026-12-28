@@ -1,0 +1,94 @@
+name: Absturz-Test, ein Versuch
+
+on:
+  workflow_call:
+    inputs:
+      versuch:
+        type: number
+        required: true
+    outputs:
+      lief:
+        description: ja, wenn ein Mac frei war
+        value: ${{ jobs.test.outputs.lief }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15-intel, macos-26-intel, macos-15, macos-26]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 75
+    outputs:
+      lief: ${{ steps.mac.outputs.lief }}
+    steps:
+      - id: mac
+        run: echo lief=ja >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+      - name: Neuestes Xcode 26 wählen
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+          xcrun simctl list devices available
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+        env:
+          CI: 1
+      - run: cd ios && pod install
+      - name: App für den Simulator bauen
+        run: |
+          WORKSPACE=$(ls -d ios/*.xcworkspace | head -1)
+          xcodebuild -workspace "$WORKSPACE" -scheme "$(basename "$WORKSPACE" .xcworkspace)" \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
+            build > xcodebuild.log 2>&1 || { grep -nE 'error:|fatal|BUILD FAILED' xcodebuild.log | head -60; tail -n 60 xcodebuild.log; exit 1; }
+      - name: Simulator-App sichern, für weitere Versuche ohne neuen Bau
+        run: ditto -c -k --keepParent "$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)" app.zip
+      - uses: actions/upload-artifact@v5
+        with:
+          name: simulator-app-${{ matrix.mac }}-${{ inputs.versuch }}
+          path: app.zip
+          retention-days: 7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Maestro installieren
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Ort-Filter bedienen
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: 1
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000
+        run: |
+          mkdir -p ergebnis
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)"
+          xcrun simctl privacy "$UDID" grant location-always app.touren.privat
+          xcrun simctl location "$UDID" set 47.7267,10.3139
+          for f in karte standort; do
+            maestro --device "$UDID" test ".maestro/$f.yaml" --test-output-dir "ergebnis/$f" 2>&1 | tee "ergebnis/$f.txt" || true
+            xcrun simctl io "$UDID" screenshot "ergebnis/$f-ende.png" || true
+          done
+          sleep 20
+          cp ~/Library/Logs/DiagnosticReports/*.ips ergebnis/ 2>/dev/null || echo "Kein Absturzbericht"
+          xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'process == "Summit" AND (messageType == error OR messageType == fault OR subsystem == "com.facebook.react.log")' > ergebnis/protokoll.txt || true
+          for i in ergebnis/*.ips; do [ -f "$i" ] && head -c 12000 "$i"; done
+          tail -n 60 ergebnis/protokoll.txt
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: ergebnis-${{ matrix.mac }}-${{ inputs.versuch }}
+          path: |
+            ergebnis
+            xcodebuild.log
+          retention-days: 7

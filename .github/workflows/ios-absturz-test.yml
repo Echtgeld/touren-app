@@ -5,7 +5,7 @@ name: Absturz beim Ort-Filter nachstellen
 on:
   push:
     branches: [claude/project-thread-minrba]
-    paths: ['.github/workflows/ios-absturz-test.yml', '.maestro/**']
+    paths: ['.github/workflows/ios-absturz-*.yml', '.maestro/**']
 
 permissions:
   contents: read
@@ -14,70 +14,51 @@ concurrency:
   group: ios-absturz-test
   cancel-in-progress: true
 
+# GitHub bricht nach 15 Minuten ab, wenn kein Mac frei ist. Dann folgt der nächste Versuch, höchstens acht.
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-15-intel, macos-26-intel, macos-15, macos-26]
-    runs-on: ${{ matrix.mac }}
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@v5
-      - name: Neuestes Xcode 26 wählen
-        run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
-          xcodebuild -version
-          xcrun simctl list devices available
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx expo prebuild --platform ios --no-install
-        env:
-          CI: 1
-      - run: cd ios && pod install
-      - name: App für den Simulator bauen
-        run: |
-          WORKSPACE=$(ls -d ios/*.xcworkspace | head -1)
-          xcodebuild -workspace "$WORKSPACE" -scheme "$(basename "$WORKSPACE" .xcworkspace)" \
-            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
-            build > xcodebuild.log 2>&1 || { grep -nE 'error:|fatal|BUILD FAILED' xcodebuild.log | head -60; tail -n 60 xcodebuild.log; exit 1; }
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 17
-      - name: Maestro installieren
-        run: |
-          curl -fsSL https://get.maestro.mobile.dev | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-      - name: Ort-Filter bedienen
-        env:
-          MAESTRO_CLI_NO_ANALYTICS: 1
-          MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000
-        run: |
-          mkdir -p ergebnis
-          UDID=$(xcrun simctl list devices available | grep -E 'iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" "$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)"
-          xcrun simctl privacy "$UDID" grant location-always app.touren.privat
-          xcrun simctl location "$UDID" set 47.7267,10.3139
-          for f in karte standort; do
-            maestro --device "$UDID" test ".maestro/$f.yaml" --test-output-dir "ergebnis/$f" 2>&1 | tee "ergebnis/$f.txt" || true
-            xcrun simctl io "$UDID" screenshot "ergebnis/$f-ende.png" || true
-          done
-          sleep 20
-          cp ~/Library/Logs/DiagnosticReports/*.ips ergebnis/ 2>/dev/null || echo "Kein Absturzbericht"
-          xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'process == "Summit" AND (messageType == error OR messageType == fault OR subsystem == "com.facebook.react.log")' > ergebnis/protokoll.txt || true
-          for i in ergebnis/*.ips; do [ -f "$i" ] && head -c 12000 "$i"; done
-          tail -n 60 ergebnis/protokoll.txt
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with:
-          name: ergebnis-${{ matrix.mac }}
-          path: |
-            ergebnis
-            xcodebuild.log
-          retention-days: 7
+  versuch-1:
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 1
+  versuch-2:
+    needs: versuch-1
+    if: always() && needs.versuch-1.result != 'skipped' && needs.versuch-1.outputs.lief != 'ja'
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 2
+  versuch-3:
+    needs: versuch-2
+    if: always() && needs.versuch-2.result != 'skipped' && needs.versuch-2.outputs.lief != 'ja'
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 3
+  versuch-4:
+    needs: versuch-3
+    if: always() && needs.versuch-3.result != 'skipped' && needs.versuch-3.outputs.lief != 'ja'
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 4
+  versuch-5:
+    needs: versuch-4
+    if: always() && needs.versuch-4.result != 'skipped' && needs.versuch-4.outputs.lief != 'ja'
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 5
+  versuch-6:
+    needs: versuch-5
+    if: always() && needs.versuch-5.result != 'skipped' && needs.versuch-5.outputs.lief != 'ja'
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 6
+  versuch-7:
+    needs: versuch-6
+    if: always() && needs.versuch-6.result != 'skipped' && needs.versuch-6.outputs.lief != 'ja'
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 7
+  versuch-8:
+    needs: versuch-7
+    if: always() && needs.versuch-7.result != 'skipped' && needs.versuch-7.outputs.lief != 'ja'
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 8
