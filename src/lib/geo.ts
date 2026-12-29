@@ -374,6 +374,30 @@ export function gradeColors(profile: ProfilePoint[]): (string | null)[] {
   });
 }
 
+/** Strecke in Stücken gleicher Steigungsfarbe (Eigenschaft „farbe“), flache Stücke in `flat`. An Pausen (gleiche Distanz) bleibt eine Lücke */
+export function gradeLines(points: { d: number; lon: number; lat: number }[], grades: (string | null)[], flat: string): GeoJSON.FeatureCollection {
+  const features: GeoJSON.Feature[] = [];
+  let line: number[][] = [];
+  let color = flat;
+  const close = () => {
+    if (line.length > 1) features.push({ type: 'Feature', properties: { farbe: color }, geometry: { type: 'LineString', coordinates: line } });
+  };
+  points.forEach((q, i) => {
+    const at = [q.lon, q.lat];
+    const next = grades[i] ?? flat;
+    const gap = i > 0 && points[i - 1].d === q.d;
+    if (i === 0 || gap || next !== color) {
+      if (i > 0 && !gap) line.push(at);
+      close();
+      line = [];
+      color = next;
+    }
+    line.push(at);
+  });
+  close();
+  return { type: 'FeatureCollection', features };
+}
+
 /** Auf- und Abstieg eines Abschnitts (grob, ab 3 m Änderung), z. B. für Zoom-Bereich und Zuschneiden */
 export function climbOf(pts: { ele: number | null }[]) {
   let up = 0;

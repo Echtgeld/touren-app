@@ -10,6 +10,7 @@ import { AppMap } from '@/components/AppMap';
 import { MapCamera } from '@/components/MapCamera';
 import { MapHint } from '@/components/MapHint';
 import { MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
+import { GradeLayer } from '@/components/GradeLayer';
 import { GradeLegend } from '@/components/GradeLegend';
 import { Chip } from '@/components/Chip';
 import { WayBar } from '@/components/WayBar';
@@ -747,20 +748,10 @@ export default function PlanEditor() {
 
   const gradePoints = useMemo(() => profile.map((p) => ({ d: p.x, ele: p.y, speed: null, lat: 0, lon: 0, t: 0 }) as ProfilePoint), [profile]);
   const highest = useMemo(() => Math.max(...profile.map((q) => q.y ?? -Infinity)), [profile]);
-  // Route in Stücken gleicher Steigungsfarbe, flache Stücke grün wie im Höhenprofil
-  const steepLine = useMemo<GeoJSON.FeatureCollection | null>(() => {
-    if (!steep || !route || !grades.length) return null;
-    const features: GeoJSON.Feature[] = [];
-    let from = 0;
-    for (let i = 1; i <= grades.length; i++) {
-      if (i < grades.length && grades[i] === grades[from]) continue;
-      const line = route.line.slice(from, i + 1).map((q) => [q[0], q[1]]);
-      if (line.length > 1) features.push({ type: 'Feature', properties: { farbe: grades[from] ?? c.elevation }, geometry: { type: 'LineString', coordinates: line } });
-      from = i;
-    }
-    return { type: 'FeatureCollection', features };
-  }, [steep, route, grades, c.elevation]);
-  const steepView = steep && !pc && !pin && points.length > 1 && !!steepLine;
+  const steepPoints = useMemo(() => (route ? profile.map((q, i) => ({ d: q.x, lon: route.line[i][0], lat: route.line[i][1] })) : []), [route, profile]);
+  // Route in den Steigungsfarben des Höhenprofils
+  const steepLine = steep && profile.filter((q) => q.y != null).length > 1;
+  const steepView = steep && !pc && !pin && points.length > 1 && steepLine;
   const closeSteep = () => { setSteep(false); setCursor(null); };
   // Ganze Route zeigen, sobald das kleinere Fenster steht
   useEffect(() => {
@@ -1478,12 +1469,7 @@ export default function PlanEditor() {
               <Layer id="plan-gerade-line" type="line" layout={{ 'line-cap': 'butt', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 5, 'line-dasharray': [1.5, 1.2] }} />
             </GeoJSONSource>
           )}
-          {steepLine && (
-            <GeoJSONSource id="steigung" data={steepLine}>
-              <Layer id="steigung-rand" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 10 }} />
-              <Layer id="steigung-linie" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ['get', 'farbe'], 'line-width': 5 }} />
-            </GeoJSONSource>
-          )}
+          <GradeLayer active={steepLine} points={steepPoints} grades={grades} range={range} />
           {rangeLine && !steepLine && (
             <GeoJSONSource id="bereich" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: rangeLine.map((q) => [q[0], q[1]]) } }}>
               <Layer id="bereich-rand" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 10 }} />

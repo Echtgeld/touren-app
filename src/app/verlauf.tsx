@@ -11,6 +11,7 @@ import { MapCamera } from '@/components/MapCamera';
 import { LocateButton, MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
 import { SpeedLegend } from '@/components/ChartLegend';
+import { GradeLayer } from '@/components/GradeLayer';
 import { GradeLegend } from '@/components/GradeLegend';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { PeakLayer } from '@/components/PeakLayer';
@@ -46,6 +47,7 @@ export default function ProfileView() {
   const profile = useMemo(() => buildProfile(points, speedKindOf(tour?.sport)), [points, tour?.sport]);
   const elevations = useMemo(() => profile.map((q) => q.ele), [profile]);
   const grades = useMemo(() => gradeColors(profile), [profile]);
+  const hasEle = useMemo(() => profile.some((q) => q.ele != null), [profile]);
   const [kindIdx, setKindIdx] = useState(Math.max(0, PROFILE_KINDS.findIndex((k) => k.id === params.art)));
   // Cursor verschwindet ein paar Sekunden nach dem Loslassen
   const [cursor, setCursor, releaseCursor] = useFadingCursor<number>(params.i != null ? Number(params.i) : null);
@@ -84,6 +86,8 @@ export default function ProfileView() {
   });
   const kind = PROFILE_KINDS[kindIdx];
   const color = kind.id === 'hoehe' ? c.elevation : c.route;
+  // Bei „Höhe“ zeigt die Karte die Steigung in denselben Farben wie das Diagramm, beim Tempo bleibt die Route blau
+  const steep = kind.id === 'hoehe' && hasEle;
 
   const p = cursor != null ? profile[cursor] : null;
   const marker = useMemo<GeoJSON.Feature | null>(
@@ -138,7 +142,8 @@ export default function ProfileView() {
       >
         {bbox && <MapCamera ref={cameraRef} initialViewState={{ bounds: fitBox(bbox, win, PADDING), padding: PADDING }} />}
         <RouteLayer shape={shape} />
-        {rangeShape && (
+        <GradeLayer active={steep} points={profile} grades={grades} range={range} />
+        {rangeShape && !steep && (
           <GeoJSONSource id="bereich" data={rangeShape}>
             <Layer id="bereich-rand" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 10 }} />
             <Layer id="bereich-linie" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ZOOM_COLOR, 'line-width': 6 }} />
