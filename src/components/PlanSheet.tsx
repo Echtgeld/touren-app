@@ -3,7 +3,7 @@ import { Animated, Easing, type LayoutChangeEvent, PanResponder, ScrollView, Sty
 
 import { HANDLE_HEIGHT, isVertical, SheetHandle } from '@/components/SheetHandle';
 import { dragTo } from '@/components/SwipeSheet';
-import { SCROLLBAR } from '@/lib/platform';
+import { IS_WEB, SCROLLBAR } from '@/lib/platform';
 import { FLOAT_GAP, floatPanel, shadow, useColors } from '@/theme/colors';
 
 const PAD = 10;
@@ -107,7 +107,7 @@ function SectionHead({ children }: { children: string }) {
 export function PlanSection({ title, children }: { title: string; children: ReactNode }) {
   const c = useColors();
   return (
-    <View style={{ gap: 8, marginTop: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.muted }}>
+    <View style={{ gap: 8, marginTop: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}>
       <SectionHead>{title}</SectionHead>
       {children}
     </View>
@@ -117,6 +117,6 @@ export function PlanSection({ title, children }: { title: string; children: Reac
 const styles = StyleSheet.create({
   sheet: { ...floatPanel, left: FLOAT_GAP, right: FLOAT_GAP, paddingHorizontal: PAD, paddingBottom: PAD, overflow: 'hidden' },
   // Bis zum Fensterrand, damit der Scrollbalken neben dem Inhalt steht
-  scroll: { flex: 1, marginHorizontal: -PAD },
+  scroll: { flex: 1, marginHorizontal: -PAD, ...(IS_WEB && ({ scrollbarGutter: 'stable' } as object)) },
   fixed: { gap: 10, paddingTop: PAD, marginHorizontal: -PAD, paddingHorizontal: PAD, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'transparent' },
 });
