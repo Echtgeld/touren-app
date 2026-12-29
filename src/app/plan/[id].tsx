@@ -1282,13 +1282,15 @@ export default function PlanEditor() {
         : 'Der Start steht. Tippe jetzt auf die Karte oder suche den nächsten Punkt.'}
     </Text>
   );
+  // Direkt über „Speichern“ und „Nachfahren“, gleich breit
   const search = (
-    <View style={{ gap: 10 }}>
-      <View style={styles.tools}>
-        <Button fixed big variant="secondary" icon={Search} title="Ort suchen" style={styles.half} onPress={() => setSearchOpen(true)} />
-        <Button fixed big variant="secondary" icon={Mountain} title="Gipfel" style={styles.half} onPress={choosePeaks} />
-      </View>
-      {points.length === 0 ? (
+    <View style={styles.tools}>
+      <Button fixed big variant="secondary" icon={Search} title="Ort suchen" style={styles.half} onPress={() => setSearchOpen(true)} />
+      <Button fixed big variant="secondary" icon={Mountain} title="Gipfel" style={styles.half} onPress={choosePeaks} />
+    </View>
+  );
+  // Nur am Anfang: Start oder Rundtour mit einem Tipp
+  const quick = points.length === 0 ? (
         <Pressable onPress={startHere} style={[styles.searchBox, { backgroundColor: c.surface2 }]}>
           <LocateFixed size={18} color={c.accent} />
           <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1} allowFontScaling={false}>Mein Standort als Start</Text>
@@ -1299,8 +1301,6 @@ export default function PlanEditor() {
           <Repeat size={18} color={c.accent} />
           <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1} allowFontScaling={false}>Rundtour ab hier vorschlagen</Text>
         </Pressable>
-      )}
-    </View>
   );
   // Während der Suche passen die alten Werte nicht mehr
   const shown = draft ? null : route;
@@ -1647,7 +1647,7 @@ export default function PlanEditor() {
               </Pressable>
             </View>
             {/* Der erste Punkt ist immer der Start, dort gibt es nichts auszuwählen */}
-            {pinIsStart ? search : <View style={styles.tools}>{pinModes.map(modeChoice)}</View>}
+            {pinIsStart ? quick : <View style={styles.tools}>{pinModes.map(modeChoice)}</View>}
             {pinIsStart ? null : goal && points.length === 0 ? (
               <View style={styles.tools}>
                 <Button fixed big variant="secondary" title="Anderer Start" style={styles.half} onPress={() => { setPin(null); setPreview(null); }} />
@@ -1659,6 +1659,7 @@ export default function PlanEditor() {
               </View>
             )}
             {!pc && tools}
+            {pinIsStart && search}
             <View style={styles.tools}>
               <Button fixed big icon={Plus} title={pinIsStart ? 'Als Start setzen' : 'Zur Tour hinzufügen'} disabled={pinWaits} style={styles.half} onPress={() => addPin()} />
             </View>
@@ -1674,15 +1675,16 @@ export default function PlanEditor() {
             onHeight={setPanelH}
             maxHeight={mapSize.height - top - MAP_BUTTON - 8 - FLOAT_GAP}
           >
-            {search}
             {tools}
+            {search}
             {finish}
           </PlanSheet>
         ) : (
           <View onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))} style={[styles.panel, { backgroundColor: c.surface }, shadow]}>
             {intro}
-            {search}
+            {quick}
             {tools}
+            {search}
             {finish}
           </View>
         ))}
@@ -1698,8 +1700,9 @@ export default function PlanEditor() {
         <View style={[styles.side, { backgroundColor: c.surface }, shadow]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{mapButtons}</View>
           {points.length > 1 ? <ScrollView style={styles.sideList} contentContainerStyle={{ paddingRight: 16 - SCROLLBAR }}>{values}{details}</ScrollView> : intro}
-          {search}
+          {points.length < 2 && quick}
           {tools}
+          {search}
           {finish}
         </View>
       )}
