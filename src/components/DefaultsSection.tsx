@@ -14,7 +14,6 @@ import {
   STATS_MODES,
   STATS_PERIODS,
   TOUR_MAP_MODES,
-  TOUR_SORTS,
   TOUR_VIEWS,
 } from '@/lib/defaults';
 import { IS_WEB } from '@/lib/platform';
@@ -43,7 +42,6 @@ export function DefaultsSection({ sports }: { sports: Sport[] }) {
       title: 'Touren',
       rows: [
         { key: 'toursView', label: 'Ansicht', options: TOUR_VIEWS },
-        { key: 'toursSort', label: 'Sortieren nach', options: TOUR_SORTS },
         { key: 'toursMapMode', label: 'Karte zeigt', options: TOUR_MAP_MODES },
       ],
     },

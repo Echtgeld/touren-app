@@ -8,13 +8,13 @@ import { CheckBox } from '@/components/BottomSheet';
 import { type MapLine, RoutesMap } from '@/components/RoutesMap';
 import { RunsChart } from '@/components/RunsChart';
 import { SportSymbol } from '@/components/SportSymbol';
-import { Button, Card, SectionTitle, Segmented, ValueGrid } from '@/components/ui';
+import { Button, BUTTON_HEIGHT, Card, SectionTitle, Segmented, ValueGrid } from '@/components/ui';
 import { getSport, listTours, type Tour } from '@/lib/db';
 import { dateLong, durationExact, km, kmh, speedDiff, time, timeDiff } from '@/lib/format';
 import { usePcLayout } from '@/lib/platform';
 import { deviations, loadTrack, sameWay } from '@/lib/routeCompare';
 import { fastest, routeName, routeOf } from '@/lib/sameRoute';
-import { FLOAT_GAP, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, radius, shadow, trendColor, useColors } from '@/theme/colors';
 
 const METRICS = ['Zeit', 'Ø-Tempo'] as const;
 /** Farben abweichender Wege, auch bei Farbsehschwäche untereinander und vom Blau der Strecke zu unterscheiden */
@@ -154,13 +154,11 @@ export default function RouteScreen() {
             </View>
 
             {byAge.length > 1 && best && (
-              // Bewusst flach, damit über der Liste mehr Platz für die Karte bleibt
-              <Card style={{ gap: 8, paddingVertical: 12 }}>
+              // Höchstens so hoch, dass der Bereich am Handy zusammen mit der Karte auf den Bildschirm passt (414 × 896)
+              <Card style={{ gap: 6, paddingTop: 12, paddingBottom: 14 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <SectionTitle icon={TrendingUp}>Entwicklung</SectionTitle>
-                  <View style={{ width: 176 }}>
-                    <Segmented options={METRICS} value={metric} onChange={setMetric} />
-                  </View>
+                  <Segmented small options={METRICS} value={metric} onChange={setMetric} />
                 </View>
                 <RunsChart
                   key={metric}
@@ -170,8 +168,9 @@ export default function RouteScreen() {
                   runs={byAge.map((t) => ({ value: valueOf(t), short: shortDate(t.started_at), text: `${dateLong(t.started_at)} · ${durationExact(t.moving_time)} · ${kmh(t.avg_speed)}` }))}
                 />
                 <ValueGrid
-                  columns={4}
-                  small
+                  columns={2}
+                  gap={8}
+                  large
                   fixed
                   items={
                     isTime
@@ -179,13 +178,13 @@ export default function RouteScreen() {
                           { label: 'Bestzeit', value: durationExact(best.moving_time) },
                           { label: 'Durchschnitt', value: durationExact(totalTime / timed.length) },
                           { label: 'Zuletzt', value: durationExact(timed[0].moving_time) },
-                          { label: 'Seit Beginn', value: timeDiff(timed[0].moving_time - byAge[0].moving_time) },
+                          { label: 'Seit Beginn', value: timeDiff(timed[0].moving_time - byAge[0].moving_time), color: trendColor(c, Math.round(timed[0].moving_time - byAge[0].moving_time) < 0) },
                         ]
                       : [
                           { label: 'Bestes', value: kmh(byAge[bestIdx].avg_speed) },
                           { label: 'Durchschnitt', value: kmh(timed.reduce((a, t) => a + t.distance, 0) / totalTime) },
                           { label: 'Zuletzt', value: kmh(timed[0].avg_speed) },
-                          { label: 'Seit Beginn', value: speedDiff(timed[0].avg_speed - byAge[0].avg_speed) },
+                          { label: 'Seit Beginn', value: speedDiff(timed[0].avg_speed - byAge[0].avg_speed), color: trendColor(c, Math.round((timed[0].avg_speed - byAge[0].avg_speed) * 36) > 0) },
                         ]
                   }
                 />
@@ -210,7 +209,10 @@ export default function RouteScreen() {
                       <CheckBox on={on} />
                       <View style={{ width: 6, height: 34, borderRadius: 3, backgroundColor: colors.get(t.id) }} />
                       <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={{ fontSize: 15, fontWeight: on ? '700' : '500', color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{dateLong(t.started_at)}{twice.has(new Date(t.started_at).toDateString()) ? ` · ${time(t.started_at)}` : ''}</Text>
+                        <Text style={{ fontSize: 15, fontWeight: on ? '700' : '500', color: c.text }} numberOfLines={1}>
+                          {/* bei zwei Fahrten am selben Tag Uhrzeit statt Wochentag, damit alle Zeilen gleich groß bleiben */}
+                          {twice.has(new Date(t.started_at).toDateString()) ? `${dateLong(t.started_at).replace(/^\D+/, '')} · ${time(t.started_at)}` : dateLong(t.started_at)}
+                        </Text>
                         <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
                           {kmh(t.avg_speed)} · {off > 0 ? `${km(off)} anders` : km(t.distance)}
                         </Text>
@@ -218,7 +220,7 @@ export default function RouteScreen() {
                       <View style={{ alignItems: 'flex-end', gap: 2 }}>
                         <Text style={{ fontSize: 15, fontWeight: '700', color: c.text, fontVariant: ['tabular-nums'] }}>{t.moving_time > 0 ? durationExact(t.moving_time) : '–'}</Text>
                         {best && t.moving_time > 0 && (
-                          <Text style={{ fontSize: 13, color: t.id === best.id ? c.accentText : c.muted, fontWeight: t.id === best.id ? '700' : '400', fontVariant: ['tabular-nums'] }}>
+                          <Text style={{ fontSize: 13, color: trendColor(c, t.id === best.id), fontWeight: t.id === best.id ? '700' : '400', fontVariant: ['tabular-nums'] }}>
                             {t.id === best.id ? 'Bestzeit' : timeDiff(t.moving_time - best.moving_time)}
                           </Text>
                         )}
@@ -259,7 +261,7 @@ export default function RouteScreen() {
                 />
               ) : (
                 <View style={[styles.hint, shadow, { backgroundColor: c.surface, borderColor: c.line }]}>
-                  <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>Noch eine Fahrt anhaken</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }}>Noch eine Fahrt anhaken</Text>
                 </View>
               )}
             </View>
@@ -275,5 +277,5 @@ const styles = StyleSheet.create({
   pick: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   open: { paddingLeft: 10, paddingVertical: 14 },
   bar: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP },
-  hint: { height: 52, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  hint: { height: BUTTON_HEIGHT, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
 });

@@ -56,7 +56,7 @@
         "expo-media-library",
         {
           "photosPermission": "Summit zeigt die Fotos, die du während einer Tour gemacht hast, und lässt dich ein Profilbild wählen. Die Fotos bleiben auf deinem iPhone.",
-          "savePhotosPermission": false,
+          "savePhotosPermission": "Summit speichert Bilder und Filme deiner Touren in der Fotos-App, wenn du das beim Teilen auswählst.",
           "isAccessMediaLocationEnabled": true
         }
       ],

@@ -93,6 +93,13 @@ export function findPeaks(points: TrackPoint[]): PeakVisit[] {
   return out.sort((a, b) => a.t - b.t);
 }
 
+/** Zwei Listen zusammenführen, jeder Gipfel einmal, nach Zeit sortiert. Bei doppelten gilt der Eintrag aus `a`. */
+export function mergePeaks(a: PeakVisit[], b: PeakVisit[]): PeakVisit[] {
+  const seen = new Set(a.map((p) => p.id));
+  const more = b.filter((p) => !seen.has(p.id));
+  return more.length ? [...a, ...more].sort((x, y) => x.t - y.t) : a;
+}
+
 /** Gipfel im Kartenausschnitt [West, Süd, Ost, Nord], höchste zuerst, höchstens max Stück */
 export function peaksInBounds(b: [number, number, number, number], max = 150): Peak[] {
   let list: RawPeak[];

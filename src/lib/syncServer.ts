@@ -14,6 +14,8 @@ import { SYNC_PORT } from './syncShared';
 
 const MAX_WRONG = 10;
 
+const HELLO = '<!doctype html><meta name="viewport" content="width=device-width"><title>Summit</title><p style="font:18px sans-serif;padding:24px">Summit am iPhone ist erreichbar. Starte den Abgleich jetzt in Summit am PC.</p>';
+
 const cacheFile = (name: string) => {
   const f = new File(Paths.cache, name);
   if (f.exists) f.delete();
@@ -24,8 +26,12 @@ const pathOf = (f: File) => decodeURIComponent(f.uri.replace(/^file:\/\//, ''));
 export function startSyncServer(code: string, on: { ready: () => void; done: (r: SyncResult) => void; error: (e: string) => void; locked: () => void }): () => void {
   let wrong = 0;
   let server: Server | null = null;
+  let stopped = false;
 
   const allow = (r: Omit<Request, 'body'>): Response | null => {
+    // Zum Prüfen der Verbindung direkt im Browser, verrät nichts und braucht keinen Code
+    if (r.method === 'GET' && r.path === '/') return { status: 200, type: 'text/html; charset=utf-8', body: HELLO };
+    if (!('x-summit-code' in r.headers)) return { status: 403 };
     if (wrong >= MAX_WRONG) return { status: 429 };
     if (r.headers['x-summit-code'] === code) return null;
     wrong++;
@@ -82,6 +88,13 @@ export function startSyncServer(code: string, on: { ready: () => void; done: (r:
 
   server = serve(TcpSocket.createServer.bind(TcpSocket) as unknown as CreateServer, allow, handle);
   server.on('error', (e) => on.error(String((e as Error)?.message ?? e)));
-  server.listen({ port: SYNC_PORT, host: '0.0.0.0', reuseAddress: true }, on.ready);
-  return () => server?.close();
+  server.listen({ port: SYNC_PORT, host: '0.0.0.0', reuseAddress: true }, () => {
+    // Vor dem Start schon wieder beendet: Erst jetzt lässt sich der Server schließen
+    if (stopped) server?.close();
+    else on.ready();
+  });
+  return () => {
+    stopped = true;
+    server?.close();
+  };
 }

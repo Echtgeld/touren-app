@@ -22,7 +22,7 @@ export type SyncResult = { added: number; updated: number; removed: number };
 
 const NOW = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
 /** Einstellungen, die auf beiden Geräten gleich sein sollen. Alles andere bleibt je Gerät. */
-const SETTINGS = ['setting:profileName', 'setting:profileAvatar', 'setting:goalYear', 'setting:goalWeek'];
+const SETTINGS = ['setting:profileName', 'setting:profileAvatar', 'setting:goalYear', 'setting:goalWeek', 'setting:homePlace'];
 const SETTING_LIST = SETTINGS.map((s) => `'${s}'`).join(', ');
 const CHILDREN = ['points', 'matched_points', 'markers', 'tour_peaks', 'tour_dem'];
 
@@ -68,6 +68,8 @@ export function setupSync(db: Db) {
     CREATE TRIGGER IF NOT EXISTS sync_state_${event.toLowerCase()} AFTER ${event} ON state WHEN NEW.key IN (${SETTING_LIST}) BEGIN
       INSERT OR REPLACE INTO state_changed (key, at) VALUES (NEW.key, ${NOW});
     END;`;
+  // Die Liste der Einstellungen steht fest im Auslöser: neu anlegen, falls sie sich mit einer neuen Version ändert
+  db.execSync('DROP TRIGGER IF EXISTS sync_state_insert; DROP TRIGGER IF EXISTS sync_state_update;');
   db.execSync(
     created('tours', 't', 'started_at') + created('plans', 'p', 'created_at') + created('collections', 'c', 'name') +
     // Berechnete Werte (Distanz, Ort …) zählen nicht als Änderung. „started_at“ wird nur beim Zuschneiden gesetzt.

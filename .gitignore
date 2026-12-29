@@ -43,3 +43,6 @@ yarn-error.*
 # PC-Seite: erzeugt mit scripts/web-vendor.mjs
 /public/vendor/
 /src/buildInfo.web.ts
+
+# Film im WebView: erzeugt mit scripts/film-page.mjs
+/src/film/page.ts

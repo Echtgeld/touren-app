@@ -1,5 +1,7 @@
 import { useColorScheme } from 'react-native';
 
+import { IS_WEB } from '@/lib/platform';
+
 // Farben an Komoot angelehnt (dunkel aus Screenshots abgelesen): warmes Grau, gelbgrüner Akzent. Hell/dunkel automatisch.
 // Im hellen Modus ist der Akzent dunkler, damit Schrift und Symbole auf Weiß lesbar bleiben.
 const light = {
@@ -18,9 +20,11 @@ const light = {
   track: '#2F6FDE',
   /** Höhenprofil ohne starke Steigung */
   elevation: '#7DA534',
-  /** runde Knöpfe auf Karten: deutlich abgesetzt von der Karte */
-  mapButton: '#FFFFFF',
-  mapButtonBorder: 'rgba(0,0,0,0.12)',
+  /** Knöpfe auf Karten wie bei Komoot: leicht durchscheinend, kaum sichtbarer Rand, kein Schatten */
+  mapButton: 'rgba(255,255,255,0.78)',
+  mapButtonBorder: 'rgba(0,0,0,0.08)',
+  /** Symbol eines eingeschalteten Kartenknopfs (blau wie der Standortpunkt) */
+  mapButtonActive: '#1F62D6',
   onAccent: '#FFFFFF',
 };
 
@@ -38,8 +42,9 @@ const dark: typeof light = {
   route: '#F98F52',
   track: '#2F6FDE',
   elevation: '#88AD3C',
-  mapButton: '#32312F',
-  mapButtonBorder: 'rgba(255,255,255,0.28)',
+  mapButton: 'rgba(40,39,37,0.66)',
+  mapButtonBorder: 'rgba(255,255,255,0.10)',
+  mapButtonActive: '#8AB8FF',
   onAccent: '#1B1A16',
 };
 
@@ -52,14 +57,25 @@ export function useColors(): Colors {
   return useColorScheme() === 'dark' ? dark : light;
 }
 
+/** Farbregel für Vergleiche: grün = besser als vorher oder Bestwert, grau = schlechter oder gleich, nie rot */
+export const trendColor = (c: Colors, better: boolean) => (better ? c.accentText : c.muted);
+
 export const useDark = () => useColorScheme() === 'dark';
 
 export const radius = { s: 9, m: 12, card: 16, l: 22, pill: 999 };
 
 /** Abstand aller schwebenden Fenster und Knöpfe zum Bildschirmrand, seitlich und unten gleich */
 export const FLOAT_GAP = 12;
-/** Durchmesser der runden Knöpfe auf Karten */
-export const MAP_BUTTON = 40;
+/** Durchmesser der runden Knöpfe auf Karten, für den Finger größer als für die Maus */
+export const MAP_BUTTON = IS_WEB ? 32 : 40;
+/** Symbole in den Kartenknöpfen */
+export const MAP_ICON = IS_WEB ? 16 : 20;
+/** Der Finger trifft auch knapp daneben: mindestens 44 Punkte Tippfläche */
+export const MAP_BUTTON_SLOP = IS_WEB ? 6 : 4;
+/** Oberkante der Knöpfe oben auf der Karte. Der sichere Bereich reicht am iPhone tiefer als Uhr und Akku. */
+export const mapTop = (inset: number) => (inset >= 40 ? inset - 6 : inset + 8);
+/** Form aller runden Kartenknöpfe */
+export const mapButtonBox = { width: MAP_BUTTON, height: MAP_BUTTON, borderRadius: MAP_BUTTON / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' } as const;
 /** Schwebendes Fenster am unteren Bildschirmrand, unten runder, passend zu den Ecken des iPhones */
 export const floatPanel = {
   position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, bottom: FLOAT_GAP,
@@ -74,7 +90,7 @@ export const shadow = {
   elevation: 2,
 };
 
-/** Schatten der Kartenknöpfe, kräftiger als bei Karten, damit sie sich von der Karte abheben */
+/** Kräftiger Schatten für farbige Knöpfe über Karten */
 export const mapShadow = {
   shadowColor: '#000000',
   shadowOpacity: 0.3,

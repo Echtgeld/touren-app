@@ -52,6 +52,7 @@ export function RecordingSettings() {
           setSetting('autoMatch', v ? '1' : '0');
         },
       )}
+      {switchRow('Gipfel melden', 'Mitteilung, sobald du einen Gipfel erreicht hast, auch bei gesperrtem iPhone und ohne Netz.', rs.peakAlert, (v) => updateRs({ peakAlert: v }))}
       {switchRow('Hinweis bei Stillstand', 'Mitteilung, wenn die Aufzeichnung läuft, du dich aber 15 Minuten nicht bewegt hast.', rs.stillReminder, (v) => updateRs({ stillReminder: v }))}
       {switchRow('Akku-Warnung', 'Mitteilung bei 20 % und 10 % Akku während der Aufzeichnung.', rs.batteryWarn, (v) => updateRs({ batteryWarn: v }))}
       {switchRow('Nachfahren: Warnung beim Verlassen', 'Vibration und Ansage, wenn du mehr als 50 m von der Vorlage abweichst, und wenn du wieder auf der Route bist.', rs.offRouteWarn, (v) => updateRs({ offRouteWarn: v }))}

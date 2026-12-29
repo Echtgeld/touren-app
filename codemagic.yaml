@@ -1,0 +1,66 @@
+# Baut dieselbe unsignierte Summit.ipa wie .github/workflows/ios-build.yml, aber auf den Mac-Rechnern von Codemagic.
+# Startet nur per Hand ("Start new build"), damit die Freiminuten nicht für jede Zwischenänderung verbraucht werden.
+# Schritte bei einer Änderung bitte in beiden Dateien anpassen.
+workflows:
+  ios-app:
+    name: iPhone-App bauen
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      node: 22
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Abhängigkeiten installieren
+        script: npm ci
+
+      - name: Versionsnummer eintragen
+        # Ab 200, damit sich die Nummern nicht mit denen der GitHub-Bauten überschneiden
+        script: |
+          set -e
+          DATE=$(TZ=Europe/Berlin date +%d.%m.%Y)
+          printf "export const BUILD_NUMBER: number = %s;\nexport const BUILD_DATE: string = '%s';\n" "$((200 + ${PROJECT_BUILD_NUMBER:-0}))" "$DATE" > src/buildInfo.ts
+          cat src/buildInfo.ts
+
+      - name: Natives iOS-Projekt erzeugen
+        script: CI=1 npx expo prebuild --platform ios --no-install
+
+      - name: Push-Berechtigung entfernen (kostenlose Apple-ID kann sie nicht signieren)
+        script: |
+          for f in $(find ios -name "*.entitlements"); do
+            /usr/libexec/PlistBuddy -c "Delete :aps-environment" "$f" 2>/dev/null || true
+            echo "$f:"; cat "$f"
+          done
+
+      - name: CocoaPods installieren
+        script: cd ios && pod install
+
+      - name: App bauen (ohne Signatur)
+        script: |
+          xcodebuild -version
+          WORKSPACE=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          echo "Workspace: $WORKSPACE, Scheme: $SCHEME"
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build > xcodebuild.log 2>&1 || { grep -nE 'error:|error |fatal|BUILD FAILED' xcodebuild.log | head -80; tail -n 80 xcodebuild.log; exit 1; }
+
+      - name: In .ipa verpacken
+        script: |
+          set -e
+          APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -1)
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry Summit.ipa Payload
+          ls -lh Summit.ipa
+    artifacts:
+      - Summit.ipa
+      - xcodebuild.log

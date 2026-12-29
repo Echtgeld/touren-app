@@ -3,9 +3,13 @@ import { ArchiveRestore, BookOpen, ChevronDown, ChevronUp, Boxes, Check, Downloa
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { Chip } from '@/components/Chip';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Avatar, AVATARS } from '@/components/Avatar';
 import { DefaultsSection } from '@/components/DefaultsSection';
+import { PlanTimeSection } from '@/components/PlanTimeSection';
+import { HomeSection } from '@/components/HomeSection';
+import { FolderSection } from '@/components/FolderSection';
 import { GuideText } from '@/components/GuideText';
 import { VoiceSection } from '@/components/VoiceSection';
 import { RecordingSettings } from '@/components/RecordingSettings';
@@ -149,7 +153,7 @@ export default function SettingsScreen() {
                 setAvatar(e);
                 setSetting('profileAvatar', e);
               }}
-              style={[styles.iconPick, { backgroundColor: e === avatar ? c.accent : c.surface2 }]}
+              style={[styles.iconPick, { backgroundColor: e === avatar ? c.accentSoft : c.surface2, borderColor: e === avatar ? c.accent : 'transparent' }]}
             >
               <Text style={{ fontSize: 28 }}>{e}</Text>
             </Pressable>
@@ -246,9 +250,7 @@ export default function SettingsScreen() {
           {MAP_TYPES.map((m) => {
             const on = m.id === mapType.id;
             return (
-              <Pressable key={m.id} onPress={() => setMapType(m.id)} style={[styles.chip, { backgroundColor: on ? c.accent : c.surface2 }]}>
-                <Text style={{ fontSize: 15, fontWeight: '600', color: on ? c.onAccent : c.text }}>{m.label}</Text>
-              </Pressable>
+              <Chip key={m.id} fit plain label={m.label} active={on} onPress={() => setMapType(m.id)} />
             );
           })}
         </View>
@@ -256,6 +258,10 @@ export default function SettingsScreen() {
       </Section>
 
       <DefaultsSection sports={sports} />
+
+      <HomeSection />
+
+      <PlanTimeSection sports={sports} />
 
       {!IS_WEB && <VoiceSection />}
 
@@ -314,6 +320,8 @@ export default function SettingsScreen() {
         <Button variant="secondary" icon={RefreshCw} title="Abgleich öffnen" onPress={() => router.push('/abgleich')} />
       </Section>
 
+      <FolderSection />
+
       <Section
         icon={ShieldCheck}
         title="Sicherung"
@@ -354,10 +362,10 @@ export default function SettingsScreen() {
         <Text style={{ fontSize: 13, color: c.muted }}>Alles kostenlos, kein Konto für die App selbst.</Text>
       </Section>
 
-      <Section icon={Info} title="Deine Daten" hint={IS_WEB ? 'Alles bleibt in diesem Browser.' : 'Alles bleibt auf diesem iPhone.'}>
+      <Section icon={Info} title="Deine Daten" hint={IS_WEB ? 'Alles bleibt auf diesem PC.' : 'Alles bleibt auf diesem iPhone.'}>
         <Text style={{ fontSize: 15, color: c.muted, lineHeight: 21 }}>
           {IS_WEB
-            ? 'Alle Touren liegen nur in diesem Browser am PC. Es gibt kein Konto und keinen Server. Löschst du die Browserdaten, sind die Touren hier weg. Mach deshalb ab und zu einen Abgleich oder eine Sicherung.'
+            ? 'Alle Touren liegen in diesem Browser und, wenn du einen gewählt hast, in deinem Ordner am PC. Es gibt kein Konto und keinen Server. Ohne Ordner sind die Touren hier weg, wenn du die Browserdaten löschst.'
             : 'Alle Touren liegen nur auf diesem iPhone. Es gibt kein Konto und keinen Server. Löschst du die App, sind auch die Touren weg. Mach deshalb ab und zu eine Sicherung.'}
         </Text>
         <Text style={{ fontSize: 13, color: c.muted }}>Kartendaten © OpenStreetMap-Mitwirkende</Text>
@@ -386,9 +394,9 @@ export default function SettingsScreen() {
               <Pressable
                 key={key}
                 onPress={() => setDraft((d) => (d ? { ...d, icon: key } : d))}
-                style={[styles.iconPick, { backgroundColor: on ? c.accent : c.surface2 }]}
+                style={[styles.iconPick, { backgroundColor: on ? c.accentSoft : c.surface2, borderColor: on ? c.accent : 'transparent' }]}
               >
-                <SportSymbol icon={key} size={24} color={on ? c.onAccent : undefined} />
+                <SportSymbol icon={key} size={24} color={on ? c.accentText : undefined} />
               </Pressable>
             );
           })}
@@ -404,9 +412,8 @@ const styles = StyleSheet.create({
   iconBtn: { padding: 6 },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill },
   label: { fontSize: 15, fontWeight: '600', marginTop: 14, marginBottom: 6 },
   input: { borderRadius: radius.m, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
   iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  iconPick: { width: 52, height: 52, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center' },
+  iconPick: { width: 52, height: 52, borderWidth: 2, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center' },
 });

@@ -8,7 +8,7 @@ import { useColors } from '@/theme/colors';
 
 const KINDS = {
   touren: { title: 'Touren importieren', one: 'Tour', many: 'Touren', run: importGpxAsTours },
-  planungen: { title: 'GPX importieren', one: 'Planung', many: 'Planungen', run: importGpxAsPlans },
+  planungen: { title: 'Planungen importieren', one: 'Planung', many: 'Planungen', run: importGpxAsPlans },
 };
 
 /**

@@ -3,7 +3,11 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { IS_WEB, SCROLLBAR } from '@/lib/platform';
+import { Button } from '@/components/ui';
 import { radius, useColors } from '@/theme/colors';
+
+const PAD = 20;
 
 /**
  * Fenster, das von unten hereinfährt. Alle Auswahl- und Eingabefenster der App nutzen es,
@@ -34,7 +38,7 @@ export function BottomSheet({ visible, title, onClose, children, footer, extra }
               <X size={24} color={c.text} />
             </Pressable>
           </View>
-          <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
             {children}
           </ScrollView>
           {footer}
@@ -46,15 +50,15 @@ export function BottomSheet({ visible, title, onClose, children, footer, extra }
 }
 
 /** Zeile in einem Auswahlfenster: Symbol, Text und rechts ein Haken oder ein eigenes Element */
-export function SheetRow({ icon, label, selected, right, onPress }: {
-  icon?: ReactNode; label: string; selected?: boolean; right?: ReactNode; onPress?: () => void;
+export function SheetRow({ icon, label, color, selected, right, onPress }: {
+  icon?: ReactNode; label: string; /** Farbe von Text und Haken */ color?: string; selected?: boolean; right?: ReactNode; onPress?: () => void;
 }) {
   const c = useColors();
   return (
     <Pressable style={[styles.row, { borderBottomColor: c.line }]} onPress={onPress} disabled={!onPress}>
       {icon}
-      <Text style={{ flex: 1, fontSize: 17, color: c.text, fontWeight: selected ? '700' : '400' }}>{label}</Text>
-      {right ?? (selected && <Check size={22} color={c.accent} />)}
+      <Text style={{ flex: 1, fontSize: 17, color: color ?? c.text, fontWeight: selected ? '700' : '400' }}>{label}</Text>
+      {right ?? (selected && <Check size={22} color={color ?? c.accent} />)}
     </Pressable>
   );
 }
@@ -75,25 +79,20 @@ export function SheetFooter({ children }: { children: ReactNode }) {
 }
 
 export function SheetButton({ title, primary, disabled, onPress }: { title: string; primary?: boolean; disabled?: boolean; onPress: () => void }) {
-  const c = useColors();
-  return (
-    <Pressable style={[styles.btn, { backgroundColor: primary ? c.accent : c.surface2, opacity: disabled ? 0.4 : 1 }]} onPress={onPress} disabled={disabled} accessibilityRole="button">
-      <Text style={[styles.btnText, { color: primary ? c.onAccent : c.text }]} numberOfLines={2}>{title}</Text>
-    </Pressable>
-  );
+  return <Button style={{ flex: 1, paddingHorizontal: 12 }} variant={primary ? 'primary' : 'secondary'} title={title} disabled={disabled} onPress={onPress} />;
 }
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   wrap: { maxHeight: '88%' },
-  sheet: { flexShrink: 1, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, paddingHorizontal: 20, paddingTop: 8 },
+  sheet: { flexShrink: 1, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l, paddingHorizontal: PAD, paddingTop: 8 },
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginBottom: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
   title: { flex: 1, fontSize: 22, fontWeight: '800' },
-  scroll: { flexGrow: 0, flexShrink: 1 },
+  // Bis zum Fensterrand, damit der Scrollbalken neben dem Inhalt steht. Der Inhalt bleibt bündig mit der Überschrift.
+  scroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: -PAD, ...(IS_WEB && ({ scrollbarGutter: 'stable' } as object)) },
+  content: { paddingLeft: PAD, paddingRight: PAD - SCROLLBAR },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 50, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   box: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   foot: { flexDirection: 'row', gap: 10, paddingTop: 12 },
-  btn: { flex: 1, minHeight: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  btnText: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
 });

@@ -3,8 +3,8 @@ import { IS_WEB } from './platform';
 export type Box = [number, number, number, number];
 export type MapPadding = { top: number; bottom: number; left: number; right: number };
 
-/** Weiter hinein zoomt „ganze Tour zeigen“ nicht: Der Maßstab (höchstens 72 Punkte breit) steht dann auf 100 m */
-const MIN_METERS_PER_POINT = 1.45;
+/** Weiter hinein zoomt „ganze Tour zeigen“ nicht: Der Maßstab (höchstens 92 Punkte breit) steht dann auf 50 m */
+const MIN_METERS_PER_POINT = 0.6;
 const METERS_PER_DEGREE = 111_320;
 
 /** Rechteck um Punkte [lon, lat], null ohne Punkte */

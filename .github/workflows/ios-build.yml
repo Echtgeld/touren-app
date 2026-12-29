@@ -5,6 +5,11 @@ name: iPhone-App bauen
 # damit nicht jede Zwischenänderung eine neue Version erzeugt.
 on:
   workflow_dispatch:
+    inputs:
+      versuche:
+        description: So oft neu versuchen, wenn GitHub keinen Mac-Rechner frei hat
+        type: number
+        default: 12
 
 concurrency:
   group: ios-build
@@ -28,20 +33,21 @@ jobs:
           CI: 1
 
   build-ios:
-    # GitHub hat oft keinen Mac-Rechner frei. Deshalb auf drei Rechnertypen gleichzeitig anfragen, einer genügt.
+    # GitHub hat oft keinen Mac-Rechner frei. Deshalb mehrere Rechnertypen gleichzeitig anfragen, einer genügt.
+    # Bisher hat nur macos-15-intel geklappt. Höchstens 5 Mac-Jobs dürfen gleichzeitig laufen.
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-15, macos-26, macos-15-intel]
+        mac: [macos-15-intel, macos-26-intel, macos-15, macos-26]
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
-      - name: Neueste Xcode-Version wählen
+      - name: Neuestes Xcode 26 wählen (mit 26.3 geprüft, 27 nicht)
         run: |
           ls -d /Applications/Xcode*.app
-          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
           echo "Verwende $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
@@ -113,3 +119,31 @@ jobs:
           name: xcodebuild-log-${{ matrix.mac }}
           path: xcodebuild.log
           retention-days: 7
+
+  # GitHub bricht Jobs nach etwa 15 Minuten ab, wenn kein Mac frei wird (nicht einstellbar). Dann startet dieser Job
+  # den Bau gleich neu, damit möglichst durchgehend eine Anfrage wartet.
+  # Ein echter Baufehler wird nicht wiederholt.
+  neuer-versuch:
+    needs: build-ios
+    if: always() && inputs.versuche > 0
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      REF: ${{ github.ref_name }}
+      REST: ${{ inputs.versuche }}
+    steps:
+      - name: Bei fehlendem Mac neu starten
+        run: |
+          set -e
+          # Jobs, die ein Mac übernommen hat, haben einen Rechnernamen
+          GEBAUT=$(gh api "repos/$REPO/actions/runs/$GITHUB_RUN_ID/jobs" --jq '[.jobs[] | select((.name | startswith("build-ios")) and (.runner_name // "") != "")] | length')
+          if [ "$GEBAUT" != 0 ]; then echo "Ein Mac hat gebaut, kein neuer Versuch."; exit 0; fi
+          sleep 15
+          NEUER=$(gh api "repos/$REPO/actions/workflows/ios-build.yml/runs?per_page=20" --jq "[.workflow_runs[] | select(.run_number > $GITHUB_RUN_NUMBER)] | length")
+          if [ "$NEUER" != 0 ]; then echo "Es gibt schon einen neueren Lauf."; exit 0; fi
+          gh api -X POST "repos/$REPO/actions/workflows/ios-build.yml/dispatches" -f ref="$REF" -f "inputs[versuche]=$((REST - 1))"
+          echo "Neu gestartet, danach noch $((REST - 1)) Versuche."
