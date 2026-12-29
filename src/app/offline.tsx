@@ -210,7 +210,7 @@ export default function OfflineMaps() {
         {packs.length === 0 && <Text style={{ fontSize: 15, color: c.muted, paddingVertical: 8 }}>Noch keine Regionen gespeichert.</Text>}
         {packs.length > 0 && <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted, paddingVertical: 4 }}>Antippen zeigt die Region oben auf der Karte.</Text>}
         {packs.map((p) => (
-          <Pressable key={p.id} onPress={() => showPack(p)} accessibilityRole="button" accessibilityState={{ selected: selected === p.id }} style={[styles.row, { borderBottomColor: c.line }, selected === p.id && { backgroundColor: c.accentSoft }]}>
+          <Pressable key={p.id} onPress={() => showPack(p)} accessibilityRole="button" accessibilityState={{ selected: selected === p.id }} style={[styles.row, { borderBottomColor: c.line }, selected === p.id && { backgroundColor: c.accentSoft, borderRadius: radius.m }]}>
             <RegionThumb bounds={p.bounds} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={{ fontSize: 17, fontWeight: '600', color: selected === p.id ? c.accentText : c.text }} numberOfLines={2}>{p.name}</Text>
@@ -239,6 +239,6 @@ const styles = StyleSheet.create({
   mapBox: { height: 320, borderRadius: radius.card, overflow: 'hidden', borderWidth: 1 },
   input: { borderRadius: radius.l, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
   // Bis fast an den Rand der Karte, damit die Hervorhebung nicht am Bild klebt
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: radius.m, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
 });

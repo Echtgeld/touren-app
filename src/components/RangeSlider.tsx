@@ -31,6 +31,8 @@ export function RangeSlider({ stops, value, onChange, single, exact, label }: {
   now.current = { width, value, onChange, lo, hi, stops };
   const thumb = useRef<'min' | 'max'>('max');
   const from = useRef(0);
+  // Beide Griffe auf derselben Stelle: Erst die Richtung entscheidet, welcher gemeint ist
+  const open = useRef(false);
 
   const [pan] = useState(() => {
     const move = (x: number) => {
@@ -65,9 +67,17 @@ export function RangeSlider({ stops, value, onChange, single, exact, label }: {
         from.current = x;
         const [a, b] = [n.lo * n.width, n.hi * n.width];
         thumb.current = single || Math.abs(x - b) < Math.abs(x - a) || (a === b && x >= a) ? 'max' : 'min';
-        move(x);
+        open.current = !!exact && a === b && Math.abs(x - a) < THUMB;
+        if (!open.current) move(x);
       },
-      onPanResponderMove: (_, g) => move(from.current + g.dx),
+      onPanResponderMove: (_, g) => {
+        if (open.current) {
+          if (Math.abs(g.dx) < 4) return;
+          thumb.current = g.dx > 0 ? 'max' : 'min';
+          open.current = false;
+        }
+        move(from.current + g.dx);
+      },
     });
   });
 

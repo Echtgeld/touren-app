@@ -200,7 +200,7 @@ export default function PeakMap() {
   }
   const many = `${chosen.length} Gipfel`;
   const planTitle = adding
-    ? !changed ? 'Zur Planung hinzufügen' : planned.chosen.length ? 'Planung aktualisieren' : `${many} zur Planung hinzufügen`
+    ? !changed ? 'Zur Planung hinzufügen' : planned.chosen.length ? 'Planung aktualisieren' : `${many} hinzufügen`
     : chosen.length ? `Tour mit ${many}${chosen.length > 1 ? 'n' : ''} planen` : 'Tour hierher planen';
   // In jedem Zustand an derselben Stelle, ohne Auswahl grau
   const planButton = <Button style={{ flex: 1 }} icon={!adding ? Signpost : changed && planned.chosen.length ? Check : Plus} title={canPlan ? planTitle : adding && planned.chosen.length ? 'Keine Änderung' : 'Gipfel antippen oder anhaken'} disabled={!canPlan} onPress={plan} />;
