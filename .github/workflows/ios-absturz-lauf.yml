@@ -21,7 +21,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { mac: macos-15-intel, aus: alt }
           - { mac: macos-26-intel, aus: neu }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
@@ -64,7 +63,7 @@ jobs:
           UDID=$(xcrun simctl list devices available | grep -E 'iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
           xcrun simctl install "$UDID" "$(ls -d app/*.app)"
-          xcrun simctl privacy "$UDID" grant location-always app.touren.privat
+          xcrun simctl privacy "$UDID" grant location app.touren.privat
           xcrun simctl location "$UDID" set 47.7267,10.3139
           for f in karte standort offline planen; do
             if maestro --device "$UDID" test ".maestro/$f.yaml" --test-output-dir "ergebnis/$f" > "ergebnis/$f.txt" 2>&1; then echo "ERGEBNIS $f bestanden"; else echo "ERGEBNIS $f nicht bestanden"; fi

@@ -7,6 +7,11 @@ appId: app.touren.privat
     timeout: 60000
 - tapOn: "Einstellungen"
 - scrollUntilVisible:
+    element: "Karten.*"
+    centerElement: true
+- tapOn: "Karten.*"
+- waitForAnimationToEnd
+- scrollUntilVisible:
     element: "Offline-Karten verwalten"
     centerElement: true
 - tapOn: "Offline-Karten verwalten"

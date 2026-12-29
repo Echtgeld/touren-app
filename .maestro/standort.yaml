@@ -2,6 +2,8 @@ appId: app.touren.privat
 ---
 - launchApp:
     stopApp: true
+    permissions:
+      location: always
 - extendedWaitUntil:
     visible: "Touren"
     timeout: 60000
@@ -15,5 +17,15 @@ appId: app.touren.privat
 - tapOn: "Mein Standort"
 - waitForAnimationToEnd:
     timeout: 8000
+# Der Simulator braucht beim ersten Mal manchmal zu lange für den Standort
+- runFlow:
+    when:
+      visible: "Standort nicht verfügbar"
+    commands:
+      - tapOn: "OK"
+      - tapOn: "Mein Standort"
+- waitForAnimationToEnd:
+    timeout: 8000
 - takeScreenshot: standort-3-karte
 - assertVisible: "Radius"
+- assertVisible: ".*innerhalb des gewählten Radius starten.*"

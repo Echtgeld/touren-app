@@ -17,3 +17,10 @@ appId: app.touren.privat
     timeout: 8000
 - takeScreenshot: karte-3-karte
 - assertVisible: "Radius"
+- tapOn:
+    point: "40%,58%"
+- extendedWaitUntil:
+    visible: ".*innerhalb des gewählten Radius starten.*"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
