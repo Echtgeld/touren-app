@@ -1331,7 +1331,7 @@ export default function PlanEditor() {
       {profile.filter((p) => p.y != null).length > 1 && (
         <PlanSection title="Höhenprofil">
           {/* Platz über dem Diagramm für die Werte am Cursor */}
-          <View style={{ paddingTop: 16 }}>
+          <View style={{ paddingTop: 8 }}>
             <ProfileChart data={profile} unit="m" color={c.elevation} height={144} bands={grades} cursor={cursor} onCursor={setCursor} onRelease={releaseCursor} xRange={range} onZoom={setRange} label={(i) => `${km(profile[i].x)} · ${profile[i].y != null ? meters(profile[i].y!) : '–'}`} />
           </View>
           <GradeLegend />
