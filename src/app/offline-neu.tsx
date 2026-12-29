@@ -70,13 +70,15 @@ export default function NewRegion() {
 
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [panelH, setPanelH] = useState(0);
+  // Gemessen, weil der Hinweis mit der Systemschrift wächst und sonst die oberen Ecken verdeckt
+  const [hintH, setHintH] = useState(0);
   const [view, setView] = useState<Box | null>(null);
   const [frame, setFrame] = useState<Frame | null>(null);
   const top = mapTop(insets.top);
   const hintTop = top + MAP_BUTTON + 10;
-  const limits: Frame | null = size && panelH ? {
+  const limits: Frame | null = size && panelH && hintH ? {
     l: 14,
-    t: hintTop + 44 + 16,
+    t: hintTop + hintH + 16,
     // rechts stehen die Kartenknöpfe
     r: size.w - FLOAT_GAP - MAP_BUTTON - 16,
     b: size.h - FLOAT_GAP - panelH - BELOW,
@@ -188,8 +190,8 @@ export default function NewRegion() {
 
       <MapRoundButton icon={X} label="Abbrechen" onPress={() => router.back()} style={{ position: 'absolute', top, left: FLOAT_GAP }} />
       {!keyboard && (
-        <View pointerEvents="none" style={{ position: 'absolute', top: hintTop, left: FLOAT_GAP, right: FLOAT_GAP }}>
-          <MapHint ask text="Ecken ziehen oder Karte verschieben" />
+        <View pointerEvents="none" onLayout={(e) => setHintH(Math.round(e.nativeEvent.layout.height))} style={{ position: 'absolute', top: hintTop, left: FLOAT_GAP, right: FLOAT_GAP }}>
+          <MapHint ask text="Ecken oder Karte ziehen" />
         </View>
       )}
 
