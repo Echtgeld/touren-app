@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ios-absturz-test
@@ -16,49 +17,74 @@ concurrency:
 
 # GitHub bricht nach 15 Minuten ab, wenn kein Mac frei ist. Dann folgt der nächste Versuch, höchstens acht.
 jobs:
+  # App-Code der aktuellen Fassung, wird in die fertige Simulator-App eingesetzt
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: claude/project-thread-c8hp9w
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: |
+          git log -1 --oneline
+          mkdir aus
+          npx expo export:embed --entry-file index.js --platform ios --dev false --minify false --bundle-output aus/roh.js --assets-dest aus/bilder
+          node_modules/hermes-compiler/hermesc/linux64-bin/hermesc -emit-binary -O -w -out aus/main.jsbundle aus/roh.js
+          ls -l aus
+      - uses: actions/upload-artifact@v5
+        with:
+          name: app-code
+          path: aus/main.jsbundle
+          retention-days: 7
   versuch-1:
+    needs: code
     uses: ./.github/workflows/ios-absturz-lauf.yml
     with:
       versuch: 1
   versuch-2:
     needs: versuch-1
-    if: always() && needs.versuch-1.result != 'skipped' && needs.versuch-1.outputs.lief != 'ja'
+    if: always() && !cancelled() && needs.versuch-1.result != 'skipped' && !contains(needs.versuch-1.outputs.lief, 'ja')
     uses: ./.github/workflows/ios-absturz-lauf.yml
     with:
       versuch: 2
   versuch-3:
     needs: versuch-2
-    if: always() && needs.versuch-2.result != 'skipped' && needs.versuch-2.outputs.lief != 'ja'
+    if: always() && !cancelled() && needs.versuch-2.result != 'skipped' && !contains(needs.versuch-2.outputs.lief, 'ja')
     uses: ./.github/workflows/ios-absturz-lauf.yml
     with:
       versuch: 3
   versuch-4:
     needs: versuch-3
-    if: always() && needs.versuch-3.result != 'skipped' && needs.versuch-3.outputs.lief != 'ja'
+    if: always() && !cancelled() && needs.versuch-3.result != 'skipped' && !contains(needs.versuch-3.outputs.lief, 'ja')
     uses: ./.github/workflows/ios-absturz-lauf.yml
     with:
       versuch: 4
   versuch-5:
     needs: versuch-4
-    if: always() && needs.versuch-4.result != 'skipped' && needs.versuch-4.outputs.lief != 'ja'
+    if: always() && !cancelled() && needs.versuch-4.result != 'skipped' && !contains(needs.versuch-4.outputs.lief, 'ja')
     uses: ./.github/workflows/ios-absturz-lauf.yml
     with:
       versuch: 5
   versuch-6:
     needs: versuch-5
-    if: always() && needs.versuch-5.result != 'skipped' && needs.versuch-5.outputs.lief != 'ja'
+    if: always() && !cancelled() && needs.versuch-5.result != 'skipped' && !contains(needs.versuch-5.outputs.lief, 'ja')
     uses: ./.github/workflows/ios-absturz-lauf.yml
     with:
       versuch: 6
   versuch-7:
     needs: versuch-6
-    if: always() && needs.versuch-6.result != 'skipped' && needs.versuch-6.outputs.lief != 'ja'
+    if: always() && !cancelled() && needs.versuch-6.result != 'skipped' && !contains(needs.versuch-6.outputs.lief, 'ja')
     uses: ./.github/workflows/ios-absturz-lauf.yml
     with:
       versuch: 7
   versuch-8:
     needs: versuch-7
-    if: always() && needs.versuch-7.result != 'skipped' && needs.versuch-7.outputs.lief != 'ja'
+    if: always() && !cancelled() && needs.versuch-7.result != 'skipped' && !contains(needs.versuch-7.outputs.lief, 'ja')
     uses: ./.github/workflows/ios-absturz-lauf.yml
     with:
       versuch: 8

@@ -1,0 +1,51 @@
+appId: app.touren.privat
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Planen"
+    timeout: 60000
+- tapOn: "Planen"
+- tapOn: "Neue Tour planen"
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    point: "45%,30%"
+- tapOn: "Als Start setzen"
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    point: "60%,25%"
+- extendedWaitUntil:
+    visible: "Zur Tour hinzufügen"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 10000
+- tapOn: "Zur Tour hinzufügen"
+- extendedWaitUntil:
+    visible: "Karte offline speichern"
+    timeout: 30000
+- takeScreenshot: planen-1
+- tapOn: "Karte offline speichern"
+- extendedWaitUntil:
+    visible: "Offline-Karte wird geladen"
+    timeout: 20000
+- tapOn: "OK"
+# Neustart: Die gespeicherte Karte muss danach noch da sein
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Einstellungen"
+    timeout: 60000
+- tapOn: "Einstellungen"
+- scrollUntilVisible:
+    element: "Offline-Karten verwalten"
+    centerElement: true
+- tapOn: "Offline-Karten verwalten"
+- scrollUntilVisible:
+    element: "Tour: .*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: ".*fertig"
+    timeout: 240000
+- takeScreenshot: planen-2
