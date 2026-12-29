@@ -22,6 +22,8 @@ type Props = Omit<MapProps, 'ref' | 'logo' | 'compass' | 'compassPosition' | 'co
   controlsBottom?: number;
   /** Platz, der oben frei bleibt. Reicht die Höhe nicht für alle Knöpfe, stehen sie in zwei Spalten */
   controlsTop?: number;
+  /** Ohne Knöpfe und Maßstab, solange ein Fenster fast die ganze Karte verdeckt */
+  bare?: boolean;
   /** Während und nach jeder Bewegung der Karte, z. B. um beim Zoomen neu zusammenzufassen */
   onMove?: (view: { zoom: number; bounds: [number, number, number, number] }) => void;
   /** Kompass angetippt. Ohne Angabe dreht die Karte einfach nach Norden */
@@ -62,7 +64,7 @@ const INFO_LEFT = FLOAT_GAP + (MAP_BUTTON - INFO) / 2;
  * die Quellenangabe (i) unten links. Kompass und i sind eigene Knöpfe, weil MapLibre seine eigenen
  * am sicheren Bereich des iPhones ausrichtet und sie sonst verschoben zu den anderen stehen.
  */
-export function AppMap({ ref, cameraRef, controls, extras, controlsBottom = FLOAT_GAP, controlsTop = GAP, onNorth, onMove, onRegionDidChange, ...props }: Props) {
+export function AppMap({ ref, cameraRef, controls, extras, controlsBottom = FLOAT_GAP, controlsTop = GAP, bare, onNorth, onMove, onRegionDidChange, ...props }: Props) {
   const c = useColors();
   const pc = usePcLayout();
   const map = useRef<MapRef>(null);
@@ -96,7 +98,7 @@ export function AppMap({ ref, cameraRef, controls, extras, controlsBottom = FLOA
         ref={map}
         logo={false}
         compass={false}
-        attribution={IS_WEB}
+        attribution={IS_WEB && !bare}
         attributionPosition={{ bottom: controlsBottom, left: INFO_LEFT, right: FLOAT_GAP + SCALE_WIDTH + UNIT_WIDTH + GAP }}
         onRegionIsChanging={(e) => {
           view.set(e.nativeEvent);
@@ -108,7 +110,7 @@ export function AppMap({ ref, cameraRef, controls, extras, controlsBottom = FLOA
           onRegionDidChange?.(e);
         }}
       />
-      {!IS_WEB && (
+      {!IS_WEB && !bare && (
         <Pressable
           accessibilityLabel="Quellen der Karte"
           hitSlop={8}
@@ -118,14 +120,14 @@ export function AppMap({ ref, cameraRef, controls, extras, controlsBottom = FLOA
           <Info size={14} color={c.text} strokeWidth={1.8} />
         </Pressable>
       )}
-      <View pointerEvents="box-none" style={[styles.corner, { bottom: controlsBottom }]}>
+      {!bare && <View pointerEvents="box-none" style={[styles.corner, { bottom: controlsBottom }]}>
         <View pointerEvents="box-none" style={styles.columns}>
           {columns.map((col, i) => (
             <View key={i} pointerEvents="box-none" style={{ gap: GAP }}>{col}</View>
           ))}
         </View>
         <MapScale view={view} />
-      </View>
+      </View>}
     </View>
   );
 }

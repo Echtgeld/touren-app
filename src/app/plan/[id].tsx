@@ -3,7 +3,7 @@ import { usePreventRemove } from '@react-navigation/native';
 import { router, Stack, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { ArrowLeft, ArrowLeftRight, CalendarCheck, CalendarX, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, House, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
@@ -40,11 +40,11 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { OptionSheet } from '@/components/OptionSheet';
 import { PlaceSheet } from '@/components/PlaceSheet';
 import { SheetHandle, useSwipe } from '@/components/SheetHandle';
-import { SwipeSheet } from '@/components/SwipeSheet';
+import { PlanSection, PlanSheet } from '@/components/PlanSheet';
 import { NameDialog } from '@/components/NameDialog';
 import { getDefault } from '@/lib/defaults';
 import { planAverage, planTime } from '@/lib/planTime';
-import { IS_WEB, NO_LOCATION, usePcLayout } from '@/lib/platform';
+import { IS_WEB, NO_LOCATION, SCROLLBAR, usePcLayout } from '@/lib/platform';
 import { currentPosition, startCenter } from '@/lib/position';
 import { useAppActive } from '@/lib/useAppActive';
 import { useZoomFit } from '@/lib/useZoomFit';
@@ -1234,6 +1234,14 @@ export default function PlanEditor() {
     else router.back();
   }
 
+  /** Gipfel aus der Liste der Tourdaten auf der Karte zeigen, das Fenster klappt dafür zu */
+  function showPeak(p: Peak) {
+    setProfileOpen(false);
+    cameraRef.current?.flyTo({ center: [p.lon, p.lat], zoom: Math.max(view?.zoom ?? 14, 14), duration: 700 });
+  }
+  // Ganz aufgeklappt bleibt von der Karte nur ein Streifen, dort würden sich Knöpfe und Maßstab überdecken
+  const sheetFull = !pc && !pin && points.length > 1 && profileOpen;
+
   const mapButtons = (
     <>
       <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={goBack} style={pc ? undefined : { position: 'absolute', top, left: FLOAT_GAP }} />
@@ -1255,14 +1263,8 @@ export default function PlanEditor() {
   const search = (
     <View style={{ gap: 10 }}>
       <View style={styles.tools}>
-        <Pressable accessibilityRole="search" onPress={() => setSearchOpen(true)} style={[styles.searchBox, { flex: 1, backgroundColor: c.surface2 }]}>
-          <Search size={18} color={c.muted} />
-          <Text style={{ flex: 1, fontSize: 17, color: c.muted }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>Ort oder Gipfel suchen</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Gipfel hinzufügen" onPress={choosePeaks} style={[styles.searchBox, { gap: 6, backgroundColor: c.surface2 }]}>
-          <Mountain size={18} color={c.accent} />
-          <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1} allowFontScaling={false}>Gipfel</Text>
-        </Pressable>
+        <Button fixed big variant="secondary" icon={Search} title="Ort suchen" style={styles.half} onPress={() => setSearchOpen(true)} />
+        <Button fixed big variant="secondary" icon={Mountain} title="Gipfel" style={styles.half} onPress={choosePeaks} />
       </View>
       {points.length === 0 ? (
         <Pressable onPress={startHere} style={[styles.searchBox, { backgroundColor: c.surface2 }]}>
@@ -1303,10 +1305,33 @@ export default function PlanEditor() {
   );
   const details = route && (
     <>
+      <View style={{ paddingTop: 8 }}>
+        <ValueGrid
+          fixed
+          large
+          columns={3}
+          items={[
+            { label: 'Tiefster Punkt', value: shown && eleRange ? meters(eleRange.min) : none },
+            { label: 'Ø-Tempo', value: shown && times && times.main > 0 ? kmh(shown.distance / times.main) : none },
+          ]}
+        />
+      </View>
+      {times && times.mode !== 'durchschnitt' && times.own == null && (
+        <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted, textAlign: 'center', paddingTop: 8 }}>
+          Deine eigene Zeit erscheint, sobald du mit „{sp?.name ?? 'dieser Sportart'}“ mindestens 5 km aufgezeichnet hast.
+        </Text>
+      )}
+      {done && (
+        <Pressable disabled={!runs.length} onPress={() => router.push(`/tour/${runs[0].id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, paddingHorizontal: 4 }}>
+          <DoneMark />
+          <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.accentText }}>Gemacht am {dateLong(done)}{runs.length > 1 ? `, insgesamt ${runs.length}×` : ''}</Text>
+          {runs.length > 0 && <ChevronRight size={20} color={c.muted} />}
+        </Pressable>
+      )}
       {profile.filter((p) => p.y != null).length > 1 && (
-        <>
+        <PlanSection title="Höhenprofil">
           {/* Platz über dem Diagramm für die Werte am Cursor */}
-          <View style={{ paddingTop: 20 }}>
+          <View style={{ paddingTop: 16 }}>
             <ProfileChart data={profile} unit="m" color={c.elevation} height={144} bands={grades} cursor={cursor} onCursor={setCursor} onRelease={releaseCursor} xRange={range} onZoom={setRange} label={(i) => `${km(profile[i].x)} · ${profile[i].y != null ? meters(profile[i].y!) : '–'}`} />
           </View>
           <GradeLegend />
@@ -1315,35 +1340,21 @@ export default function PlanEditor() {
             hint="Ziehen zeigt die Stelle, zwei Finger zoomen"
             onReset={showAll}
           />
-        </>
+        </PlanSection>
       )}
-      {ways && <WayBar ways={ways} />}
-      <ValueGrid
-        fixed
-        large
-        columns={3}
-        items={[
-          { label: 'Tiefster Punkt', value: eleRange ? meters(eleRange.min) : '–' },
-          { label: 'Ø-Tempo', value: times && times.main > 0 ? kmh(route.distance / times.main) : '–' },
-        ]}
-      />
+      {ways && <PlanSection title="Wegarten"><WayBar ways={ways} /></PlanSection>}
       {routePeaks.length > 0 && (
-        <Text style={{ fontSize: 17, lineHeight: 24, color: c.text }}>
-          <Text style={{ fontWeight: '700' }}>{routePeaks.length === 1 ? '1 Gipfel: ' : `${routePeaks.length} Gipfel: `}</Text>
-          {routePeaks.map((p) => (p.ele != null ? `${p.name} (${meters(p.ele)})` : p.name)).join(', ')}
-        </Text>
-      )}
-      {done && (
-        <Pressable disabled={!runs.length} onPress={() => router.push(`/tour/${runs[0].id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <DoneMark />
-          <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.accentText }}>Gemacht am {dateLong(done)}{runs.length > 1 ? `, insgesamt ${runs.length}×` : ''}</Text>
-          {runs.length > 0 && <ChevronRight size={20} color={c.muted} />}
-        </Pressable>
-      )}
-      {times && times.mode !== 'durchschnitt' && times.own == null && (
-        <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted }}>
-          Deine eigene Zeit erscheint, sobald du mit „{sp?.name ?? 'dieser Sportart'}“ mindestens 5 km aufgezeichnet hast.
-        </Text>
+        <PlanSection title={routePeaks.length === 1 ? '1 Gipfel' : `${routePeaks.length} Gipfel`}>
+          <View>
+            {routePeaks.map((p, i) => (
+              <Pressable key={`${p.id}-${i}`} onPress={() => showPeak(p)} accessibilityRole="button" accessibilityHint="Zeigt den Gipfel auf der Karte" style={[styles.peakRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+                <PeakPin />
+                <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1}>{p.name}</Text>
+                <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>{meters(p.ele)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </PlanSection>
       )}
     </>
   );
@@ -1375,6 +1386,7 @@ export default function PlanEditor() {
           mapStyle={mapStyle}
           cameraRef={cameraRef}
           controlsTop={top + MAP_BUTTON + 8}
+          bare={sheetFull}
           controlsBottom={FLOAT_GAP + (pin ? pinH + 8 : pc ? 0 : panelH + 8)}
           extras={[
             // Sportart als Knopf auf der Karte (spart die Zeile unten)
@@ -1606,15 +1618,18 @@ export default function PlanEditor() {
         )}
         {/* Beim Setzen eines Punkts steht dessen Fenster an derselben Stelle */}
         {!pc && !pin && (points.length > 1 ? (
-          <SwipeSheet
-            stage={profileOpen ? 2 : 1}
-            onStage={(st) => setProfileOpen(st === 2)}
+          <PlanSheet
+            values={values}
+            sections={details}
+            open={profileOpen}
+            onOpen={setProfileOpen}
             onHeight={setPanelH}
-            style={styles.sheet}
-            menu={<View style={{ gap: 10, paddingTop: 12 }}>{details}</View>}
+            maxHeight={mapSize.height - top - MAP_BUTTON - 8 - FLOAT_GAP}
           >
-            <View style={{ gap: 10 }}>{values}{search}{tools}{finish}</View>
-          </SwipeSheet>
+            {search}
+            {tools}
+            {finish}
+          </PlanSheet>
         ) : (
           <View onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))} style={[styles.panel, { backgroundColor: c.surface }, shadow]}>
             {intro}
@@ -1634,7 +1649,7 @@ export default function PlanEditor() {
       {pc && (
         <View style={[styles.side, { backgroundColor: c.surface }, shadow]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{mapButtons}</View>
-          {points.length > 1 ? <>{values}{details}</> : intro}
+          {points.length > 1 ? <ScrollView style={styles.sideList} contentContainerStyle={{ paddingRight: 16 - SCROLLBAR }}>{values}{details}</ScrollView> : intro}
           {search}
           {tools}
           {finish}
@@ -1888,9 +1903,10 @@ function partsFeature(route: RouteResult | Pick<RouteDraft, 'parts'>, routed: bo
 }
 
 const styles = StyleSheet.create({
-  // Innenabstand wie beim Fenster der fertigen Route (SwipeSheet), damit die Leiste unten immer an derselben Stelle steht
+  // Innenabstand wie beim Fenster der fertigen Route (PlanSheet), damit die Leiste unten immer an derselben Stelle steht
   panel: { ...floatPanel, padding: 10, paddingTop: 13, gap: 10 },
-  sheet: { left: FLOAT_GAP, right: FLOAT_GAP, bottom: FLOAT_GAP, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 },
+  sideList: { flexShrink: 1, flexGrow: 0, marginRight: -16 },
+  peakRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 4 },
   // Alle Knöpfe im Fenster eines neuen Punkts: gleich hoch, zwei je Zeile gleich breit
   half: { flexGrow: 1, flexShrink: 1, flexBasis: 0, height: 44, minHeight: 44, paddingVertical: 0, paddingHorizontal: 6 },
   tools: { flexDirection: 'row', gap: 8 },
