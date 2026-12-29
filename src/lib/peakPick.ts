@@ -53,13 +53,23 @@ export function shortestOrder(start: At, peaks: Peak[]): Peak[] {
   return order;
 }
 
-/** Auf der Gipfelkarte ausgesuchte Gipfel für die Planung, die darunter noch offen ist */
-let handed: Peak[] = [];
+/** Gipfel der Planung, aus der die Gipfelkarte geöffnet wurde: Wegpunkte (dort schon angehakt) und was sonst an der Route liegt */
+let plan: { chosen: Peak[]; passed: ReadonlySet<number> } = { chosen: [], passed: new Set() };
+export const setPlannedPeaks = (chosen: Peak[], passed: Iterable<number>) => {
+  plan = { chosen: chosen.filter((p, i) => chosen.findIndex((x) => x.id === p.id) === i), passed: new Set(passed) };
+};
+export const plannedPeaks = () => plan;
+
+/** Gleiche Gipfel, egal in welcher Reihenfolge angehakt */
+export const samePeaks = (a: Peak[], b: Peak[]) => a.length === b.length && a.every((p) => b.some((x) => x.id === p.id));
+
+/** Auf der Gipfelkarte ausgesuchte Gipfel für die Planung, die darunter noch offen ist. null = nichts übernommen */
+let handed: Peak[] | null = null;
 export const handPeaks = (peaks: Peak[]) => {
   handed = peaks;
 };
-export function takePeaks(): Peak[] {
+export function takePeaks(): Peak[] | null {
   const list = handed;
-  handed = [];
+  handed = null;
   return list;
 }

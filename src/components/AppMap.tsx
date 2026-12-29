@@ -22,6 +22,8 @@ type Props = Omit<MapProps, 'ref' | 'logo' | 'compass' | 'compassPosition' | 'co
   controlsBottom?: number;
   /** Platz, der oben frei bleibt. Reicht die Höhe nicht für alle Knöpfe, stehen sie in zwei Spalten */
   controlsTop?: number;
+  /** Ohne Knöpfe und Maßstab, solange ein Fenster fast die ganze Karte verdeckt */
+  bare?: boolean;
   /** Während und nach jeder Bewegung der Karte, z. B. um beim Zoomen neu zusammenzufassen */
   onMove?: (view: { zoom: number; bounds: [number, number, number, number] }) => void;
   /** Kompass angetippt. Ohne Angabe dreht die Karte einfach nach Norden */
@@ -52,7 +54,7 @@ type ViewStore = ReturnType<typeof createView>;
 
 /** So weit auseinander, dass sich die Tippflächen der Knöpfe nicht überdecken */
 const GAP = 2 * MAP_BUTTON_SLOP;
-const SCALE_HEIGHT = 32;
+const SCALE_HEIGHT = 21;
 const INFO = 24;
 /** Mitte des i unter der Mitte des Zurück-Knopfs */
 const INFO_LEFT = FLOAT_GAP + (MAP_BUTTON - INFO) / 2;
@@ -62,7 +64,7 @@ const INFO_LEFT = FLOAT_GAP + (MAP_BUTTON - INFO) / 2;
  * die Quellenangabe (i) unten links. Kompass und i sind eigene Knöpfe, weil MapLibre seine eigenen
  * am sicheren Bereich des iPhones ausrichtet und sie sonst verschoben zu den anderen stehen.
  */
-export function AppMap({ ref, cameraRef, controls, extras, controlsBottom = FLOAT_GAP, controlsTop = GAP, onNorth, onMove, onRegionDidChange, ...props }: Props) {
+export function AppMap({ ref, cameraRef, controls, extras, controlsBottom = FLOAT_GAP, controlsTop = GAP, bare, onNorth, onMove, onRegionDidChange, ...props }: Props) {
   const c = useColors();
   const pc = usePcLayout();
   const map = useRef<MapRef>(null);
@@ -96,8 +98,8 @@ export function AppMap({ ref, cameraRef, controls, extras, controlsBottom = FLOA
         ref={map}
         logo={false}
         compass={false}
-        attribution={IS_WEB}
-        attributionPosition={{ bottom: controlsBottom, left: INFO_LEFT, right: FLOAT_GAP + SCALE_WIDTH + GAP }}
+        attribution={IS_WEB && !bare}
+        attributionPosition={{ bottom: controlsBottom, left: INFO_LEFT, right: FLOAT_GAP + SCALE_WIDTH + UNIT_WIDTH + GAP }}
         onRegionIsChanging={(e) => {
           view.set(e.nativeEvent);
           onMove?.(e.nativeEvent as never);
@@ -108,7 +110,7 @@ export function AppMap({ ref, cameraRef, controls, extras, controlsBottom = FLOA
           onRegionDidChange?.(e);
         }}
       />
-      {!IS_WEB && (
+      {!IS_WEB && !bare && (
         <Pressable
           accessibilityLabel="Quellen der Karte"
           hitSlop={8}
@@ -118,14 +120,14 @@ export function AppMap({ ref, cameraRef, controls, extras, controlsBottom = FLOA
           <Info size={14} color={c.text} strokeWidth={1.8} />
         </Pressable>
       )}
-      <View pointerEvents="box-none" style={[styles.corner, { bottom: controlsBottom }]}>
+      {!bare && <View pointerEvents="box-none" style={[styles.corner, { bottom: controlsBottom }]}>
         <View pointerEvents="box-none" style={styles.columns}>
           {columns.map((col, i) => (
             <View key={i} pointerEvents="box-none" style={{ gap: GAP }}>{col}</View>
           ))}
         </View>
         <MapScale view={view} />
-      </View>
+      </View>}
     </View>
   );
 }
@@ -147,6 +149,8 @@ function Compass({ view, onPress }: { view: ViewStore; onPress: () => void }) {
 }
 
 const SCALE_WIDTH = 92;
+/** Platz für „km“ neben der letzten Zahl */
+const UNIT_WIDTH = 19;
 /** Platz für den Umriss der Schrift am Rand */
 const EDGE = 2;
 
@@ -172,6 +176,8 @@ function MapScale({ view }: { view: ViewStore }) {
   if (!scale) return <View style={{ height: SCALE_HEIGHT }} />;
   const [half, full, unit, w] = scale.split('|');
   const width = Number(w);
+  // Einheit direkt neben der letzten Zahl, dafür ragt die Schrift über den Balken hinaus
+  const unitWidth = unit === 'km' ? UNIT_WIDTH : 13;
   const outline = dark ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.9)';
   const label = (text: string, x: number, y: number, anchor: 'start' | 'middle' | 'end') => {
     const at = { x, y, textAnchor: anchor, fontSize: 10.5, fontWeight: '600', fontFamily: IS_WEB ? 'system-ui, sans-serif' : undefined } as const;
@@ -185,13 +191,13 @@ function MapScale({ view }: { view: ViewStore }) {
   };
   return (
     <View pointerEvents="none" style={{ marginRight: -EDGE }}>
-      <Svg width={width + 2 * EDGE} height={SCALE_HEIGHT}>
+      <Svg width={width + unitWidth + 2 * EDGE} height={SCALE_HEIGHT}>
         {label('0', EDGE, 11, 'start')}
         {label(half, EDGE + width / 2, 11, 'middle')}
         {label(full, EDGE + width, 11, 'end')}
         <Rect x={EDGE} y={15.5} width={width} height={3} rx={1.5} fill={outline} stroke={outline} strokeWidth={1.2} />
         <Path d={`M${EDGE + width / 2} 15.5 H${EDGE + 1.5} a1.5 1.5 0 0 0 0 3 H${EDGE + width / 2} Z`} fill={c.text} />
-        {label(unit, EDGE + width, 29, 'end')}
+        {label(unit, EDGE + width + 3, 11, 'start')}
       </Svg>
     </View>
   );

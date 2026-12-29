@@ -10,7 +10,8 @@ import { AppMap } from '@/components/AppMap';
 import { MapCamera } from '@/components/MapCamera';
 import { LocateButton, MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { OptionSheet } from '@/components/OptionSheet';
-import { SpeedLegend } from '@/components/ChartLegend';
+import { HeightHint, SpeedLegend } from '@/components/ChartLegend';
+import { GradeLayer } from '@/components/GradeLayer';
 import { GradeLegend } from '@/components/GradeLegend';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { PeakLayer } from '@/components/PeakLayer';
@@ -19,7 +20,7 @@ import { RoundButton, ValueGrid } from '@/components/ui';
 import { getPoints, getTour, listTourPeaks, speedKindOf } from '@/lib/db';
 import { clock, duration, km, kmh, meters, kmExact } from '@/lib/format';
 import { ZOOM_COLOR, ZOOM_FOOT_HEIGHT, ZoomFoot } from '@/components/ZoomFoot';
-import { bounds, buildProfile, climbText, gradeColors, gradeAt, toLineString } from '@/lib/geo';
+import { bounds, buildProfile, climbText, gradeColors, gradeAt, speedColors, toLineString } from '@/lib/geo';
 import { fitBox } from '@/lib/mapFit';
 import { PROFILE_KINDS } from '@/lib/profiles';
 import { FLOAT_GAP, floatPanel, mapTop, shadow, useColors } from '@/theme/colors';
@@ -27,6 +28,8 @@ import { useMapType } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
 import { useZoomFit } from '@/lib/useZoomFit';
 import { useNearPeaks } from '@/lib/useNearPeaks';
+
+const NONE: (string | null)[] = [];
 
 /** Große Ansicht: Karte + Profil mit Cursor, die Position wird auf der Karte markiert */
 export default function ProfileView() {
@@ -46,6 +49,8 @@ export default function ProfileView() {
   const profile = useMemo(() => buildProfile(points, speedKindOf(tour?.sport)), [points, tour?.sport]);
   const elevations = useMemo(() => profile.map((q) => q.ele), [profile]);
   const grades = useMemo(() => gradeColors(profile), [profile]);
+  const speeds = useMemo(() => speedColors(profile), [profile]);
+  const hasEle = useMemo(() => profile.some((q) => q.ele != null), [profile]);
   const [kindIdx, setKindIdx] = useState(Math.max(0, PROFILE_KINDS.findIndex((k) => k.id === params.art)));
   // Cursor verschwindet ein paar Sekunden nach dem Loslassen
   const [cursor, setCursor, releaseCursor] = useFadingCursor<number>(params.i != null ? Number(params.i) : null);
@@ -83,7 +88,10 @@ export default function ProfileView() {
     cameraRef.current?.fitBounds(fitBox([w, so, e, n], win, PADDING), { padding: PADDING, duration: 500 });
   });
   const kind = PROFILE_KINDS[kindIdx];
-  const color = kind.id === 'hoehe' ? c.elevation : c.route;
+  const color = c.elevation;
+  // Die Karte zeigt Steigung oder Tempo in denselben Farben wie das Diagramm
+  const bands = kind.id === 'hoehe' ? grades : speeds?.colors ?? NONE;
+  const colored = kind.id === 'hoehe' ? hasEle : !!speeds;
 
   const p = cursor != null ? profile[cursor] : null;
   const marker = useMemo<GeoJSON.Feature | null>(
@@ -138,7 +146,8 @@ export default function ProfileView() {
       >
         {bbox && <MapCamera ref={cameraRef} initialViewState={{ bounds: fitBox(bbox, win, PADDING), padding: PADDING }} />}
         <RouteLayer shape={shape} />
-        {rangeShape && (
+        <GradeLayer active={colored} points={profile} grades={bands} range={range} />
+        {rangeShape && !colored && (
           <GeoJSONSource id="bereich" data={rangeShape}>
             <Layer id="bereich-rand" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 10 }} />
             <Layer id="bereich-linie" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ZOOM_COLOR, 'line-width': 6 }} />
@@ -162,7 +171,7 @@ export default function ProfileView() {
       <View style={[styles.panel, { backgroundColor: c.surface, height: PANEL_HEIGHT }, shadow]}>
         <View style={styles.head}>
           <Chip fit small label={kind.label} onPress={() => setPick(true)} />
-          <View style={{ flex: 1 }} />
+          <View style={{ flex: 1 }}>{kind.id === 'tempo' && hasEle && <HeightHint size={12} />}</View>
           <RoundButton icon={ChevronLeft} label="Vorheriges Diagramm" onPress={() => setKindIdx((k) => (k + PROFILE_KINDS.length - 1) % PROFILE_KINDS.length)} />
           <RoundButton icon={ChevronRight} label="Nächstes Diagramm" onPress={() => setKindIdx((k) => (k + 1) % PROFILE_KINDS.length)} />
         </View>
@@ -179,7 +188,7 @@ export default function ProfileView() {
           decimals={kind.decimals}
           height={CHART_HEIGHT}
           background={kind.id === 'tempo' ? elevations : undefined}
-          bands={kind.id === 'hoehe' ? grades : undefined}
+          bands={bands}
           cursor={cursor}
           onCursor={setCursor}
           onRelease={releaseCursor}
@@ -187,7 +196,7 @@ export default function ProfileView() {
           onZoom={setRange}
         />
         {/* Legende und Fußzeile haben eine feste Höhe: Das Fenster bleibt beim Umschalten und Zoomen gleich groß */}
-        <View style={styles.legend}>{kind.id === 'hoehe' ? <GradeLegend size={12} /> : <SpeedLegend size={12} />}</View>
+        <View style={styles.legend}>{kind.id === 'hoehe' ? <GradeLegend size={12} /> : speeds && <SpeedLegend steps={speeds.steps} size={12} />}</View>
         <ZoomFoot
           text={range ? `${km(range[1] - range[0])}${climbText(rangePts)}` : null}
           hint="Ziehen zeigt die Stelle, zwei Finger zoomen"

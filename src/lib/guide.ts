@@ -43,7 +43,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 4. Weitere Punkte: „Zwischenstopp“ fügt den Punkt dazwischen ein, „Neues Ziel“ verlängert die Route. Solange es kein Ziel gibt, hängt auch ein Zwischenstopp hinten an
 5. „Speichern“ tippen
 • Auf die Route tippen: Zwischenstopp genau dort
-• „Gipfel“ neben der Suche: Gipfel in Liste oder Karte anhaken und zur Planung hinzufügen. Die Planung bleibt dabei erhalten
+• „Gipfel“ neben der Suche: Gipfel in Liste oder Karte anhaken und zur Planung hinzufügen. Schon geplante Gipfel sind angehakt, Haken weg nimmt sie heraus. „Auswahl löschen“ entfernt alle Haken
 • Punkt antippen: verschieben, entfernen oder den Weg bis dorthin umstellen. Beim Startpunkt auch Rundtour
 • Liegt ein Punkt auf einem Gipfel, steht dort das Berg-Symbol statt einer Zahl. „Wegpunkte als Liste“ bei den drei Punkten zeigt Name und Höhe
 • „Wegen folgen“ und „Gerade Linie“: Mit „Gerade Linie“ geht es ohne eingezeichneten Weg weiter, z. B. quer über ein Feld, auch ohne Internet. Das gilt nur für diesen Abschnitt. Endet der gefundene Weg vor deinem Punkt, steht es im Fenster
@@ -55,8 +55,9 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Dünne gestrichelte Linie: Der Weg wird noch gesucht
 • Pfeil oben links mit ungespeicherten Punkten: Die App fragt, ob du speichern, verwerfen oder weiter planen willst
 • Zeit: aus deinem eigenen Tempo berechnet, sobald du mit der Sportart mindestens 5 km aufgezeichnet hast. In den Einstellungen unter „Zeit beim Planen“ wählst du Durchschnitt, Persönlich oder Beides. In der Liste steht bei „Beides“ zuerst deine Zeit, dahinter mit Ø der Durchschnitt
-• Im Fenster stehen Zeit, Distanz, Gipfel, Aufstieg, Abstieg und höchster Punkt
-• Strich oben am Fenster antippen oder nach oben wischen: Höhenprofil, Wegarten (z. B. Asphalt oder Schotter), tiefster Punkt und Ø-Tempo. Im Höhenprofil zoomst du mit zwei Fingern, der Bereich ist auf der Karte lila
+• Im Fenster stehen Zeit, Distanz, Gipfel, Aufstieg, Abstieg und Ø-Tempo
+• Strich oben am Fenster antippen oder nach oben wischen: Höhenprofil, Wegarten (z. B. Asphalt oder Schotter) und die Liste der Gipfel. Ein Tipp auf einen Gipfel zeigt ihn auf der Karte. Im Höhenprofil zoomst du mit zwei Fingern, der Bereich ist auf der Karte lila
+• „Auf Karte zeigen“ beim Höhenprofil: färbt die Route nach Steigung, von Grün (flach) über Gelb und Orange bis Rot (steil). Das Höhenprofil bleibt darunter stehen, das X führt zurück
 • Runder Knopf mit Sportart-Symbol: Sportart ändern. „Rennrad“ plant auf Asphalt
 • In der Liste stehen Ort und Land des Starts und die Anzahl der Gipfel als ▲. Suche und Filter funktionieren wie bei den Touren, im Filter-Fenster gibt es zusätzlich den Status „Offen“ oder „Gemacht“
 • Gemacht oder offen: Folgt eine Tour nach dem Planen deiner Planung, steht dort „Gemacht am …“ mit Link zur Tour. In der Liste trägt sie einen grünen Haken. Von Hand änderst du es bei den drei Punkten
@@ -76,7 +77,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Touren*
 • Nach Name oder Ort suchen. Darunter: Sportarten, Sortieren (der Pfeil dreht die Reihenfolge um) und Import
-• Drei Punkte oben rechts: alle übrigen Filter, also Zeitraum, Dauer, Distanz, Bergauf, Bergab, Ort, Sammlungen und Fahrten. Die Regler reichen vom kleinsten bis zum größten Wert deiner Touren. Beim Zeitraum blätterst du mit den Pfeilen oder durch Wischen. Auf dem Knopf unten steht, wie viele Touren übrig bleiben. Beim Ort zählt der Startpunkt der Tour
+• Drei Punkte oben rechts: alle übrigen Filter, also Zeitraum, Dauer, Distanz, Bergauf, Bergab, Anzahl Gipfel, Ort, Sammlungen und Fahrten. Die Regler reichen vom kleinsten bis zum größten Wert deiner Touren. Beim Zeitraum blätterst du mit den Pfeilen oder durch Wischen. Auf dem Knopf unten steht, wie viele Touren übrig bleiben. Beim Ort zählt der Startpunkt der Tour
 • Eingeschaltete Filter stehen in einer grünen Zeile über der Liste, ein Tipp darauf entfernt sie. Beim Profil steht, wie viele Touren gerade zu sehen sind
 • „Fahrten zeigen“ zeigt Bus- und Autofahrten. Sie haben die Sportart „Fahrt“ und zählen nirgends mit. Passt das Tempo dazu, fragt die App nach dem Aufzeichnen, ob sie die Tour als Fahrt speichern soll
 • Ist eine Tour doppelt vorhanden, steht über der Suche ein Hinweis. Du entscheidest, welche bleibt
@@ -88,7 +89,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Eine Tour ansehen*
 • Ins Diagramm tippen: Wert an dieser Stelle. Überschrift antippen: große Karte mit Diagramm
-• Große Karte: im Diagramm mit zwei Fingern zoomen. Der Bereich wird auf der Karte lila. „Ganze Tour“ zoomt zurück
+• Große Karte: im Diagramm mit zwei Fingern zoomen. Der Bereich bekommt auf der Karte einen lila Rand. „Ganze Tour“ zoomt zurück. Beim Höhenprofil zeigt die Route die Steigung in denselben Farben wie das Diagramm, beim Tempo die Geschwindigkeit: Grün ist langsam, Rot schnell. Die vier Stufen passen sich an die Tour an
 • Berg-Knopf auf der Karte: Gipfel aus, ein oder mit Name und Höhe. Wie weit neben der Tour, stellst du unter Einstellungen → Karten ein
 • Zurück geht es hier nur mit dem Pfeil oben links, nicht durch Wischen
 • „Diese Strecke“: alle Fahrten auf derselben Strecke, die schnellste ist markiert. Überschrift antippen: alle auf einer Karte ansehen und vergleichen

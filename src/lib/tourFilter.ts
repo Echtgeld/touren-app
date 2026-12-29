@@ -18,10 +18,12 @@ export type TourFilter = {
   ascent: Span | null;
   /** Höhenmeter bergab */
   descent: Span | null;
+  /** Anzahl Gipfel */
+  peaks: Span | null;
   /** Umkreis, es zählt der Startpunkt der Tour */
   place: PlaceFilter | null;
 };
-export const NO_FILTER: TourFilter = { date: null, time: null, distance: null, ascent: null, descent: null, place: null };
+export const NO_FILTER: TourFilter = { date: null, time: null, distance: null, ascent: null, descent: null, peaks: null, place: null };
 
 /** Beginn des Monats oder Jahres, in dem `t` liegt */
 export function periodStart(kind: 'monat' | 'jahr', t: number) {
@@ -43,6 +45,9 @@ export function stopsFor(values: number[], stops: readonly number[], step: numbe
   return [lo, ...stops.filter((s) => s > lo && s < hi), hi];
 }
 
+/** Jede Anzahl Gipfel von 0 bis zur größten eigenen */
+export const peakStops = (counts: number[]): readonly number[] => Array.from({ length: Math.max(1, ...counts) + 1 }, (_, i) => i);
+
 export const RADIUS_STOPS = [100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000];
 
 /** Zeitraum in ms, `to` gehört nicht mehr dazu */
@@ -57,7 +62,7 @@ export function dateRange(d: DateFilter, now = new Date()): { from: number; to: 
 }
 
 /** Was der Filter von einer Tour oder Planung braucht */
-export type Filterable = Pick<Tour, 'started_at' | 'moving_time' | 'distance' | 'ascent' | 'descent' | 'line'>;
+export type Filterable = Pick<Tour, 'started_at' | 'moving_time' | 'distance' | 'ascent' | 'descent' | 'line'> & { /** Anzahl Gipfel */ peaks: number };
 
 /** Startpunkt [lon, lat] aus der gespeicherten Linie, ohne sie ganz zu lesen */
 export function startOf(t: Pick<Tour, 'line'>): [number, number] | null {
@@ -73,7 +78,7 @@ export function tourMatcher(f: TourFilter): (t: Filterable) => boolean {
   const p = f.place;
   return (t) => {
     if (range && (t.started_at < range.from || t.started_at >= range.to)) return false;
-    if (!within(t.moving_time / 3600, f.time) || !within(t.distance / 1000, f.distance) || !within(t.ascent, f.ascent) || !within(t.descent, f.descent)) return false;
+    if (!within(t.moving_time / 3600, f.time) || !within(t.distance / 1000, f.distance) || !within(t.ascent, f.ascent) || !within(t.descent, f.descent) || !within(t.peaks, f.peaks)) return false;
     if (!p) return true;
     const s = startOf(t);
     return !!s && haversine(p.lat, p.lon, s[1], s[0]) <= p.radius;
@@ -83,6 +88,7 @@ export function tourMatcher(f: TourFilter): (t: Filterable) => boolean {
 export const de = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 2 });
 const spanText = (s: Span, unit: string) =>
   s.max == null ? `ab ${de(s.min)} ${unit}` : s.min > 0 ? `${de(s.min)}–${de(s.max)} ${unit}` : `bis ${de(s.max)} ${unit}`;
+const peaksText = (s: Span) => (s.max === 0 ? 'Ohne Gipfel' : s.max == null ? `Ab ${s.min} Gipfel` : s.min === s.max ? `${s.min} Gipfel` : s.min > 0 ? `${s.min}–${s.max} Gipfel` : `Bis ${s.max} Gipfel`);
 export const radiusText = (m: number) => (m < 1000 ? `${m} m` : `${de(m / 1000)} km`);
 const day = (ms: number, year = true) => new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', ...(year && { year: '2-digit' }) });
 
@@ -106,6 +112,7 @@ export function filterLabels(f: TourFilter): Record<keyof TourFilter, string | n
     distance: f.distance && first(spanText(f.distance, 'km')),
     ascent: f.ascent && `↗ ${spanText(f.ascent, 'hm')}`,
     descent: f.descent && `↘ ${spanText(f.descent, 'hm')}`,
+    peaks: f.peaks && peaksText(f.peaks),
     place: f.place && `${f.place.name} · ${radiusText(f.place.radius)}`,
   };
 }

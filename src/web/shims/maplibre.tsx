@@ -179,7 +179,7 @@ function toBlob(map: GL.Map): Promise<Blob> {
   });
 }
 
-export function Map({ ref, style, mapStyle, attributionPosition, children, ...props }: MapProps) {
+export function Map({ ref, style, mapStyle, attribution, attributionPosition, children, ...props }: MapProps) {
   const c = useColors();
   const dark = useDark();
   const box = useRef<HTMLDivElement>(null);
@@ -270,7 +270,7 @@ export function Map({ ref, style, mapStyle, attributionPosition, children, ...pr
 
   useEffect(() => {
     const el = box.current!.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-left');
-    if (el) Object.assign(el.style, { bottom: `${attributionPosition?.bottom ?? 0}px`, left: `${attributionPosition?.left ?? 0}px`, right: `${attributionPosition?.right ?? 0}px` });
+    if (el) Object.assign(el.style, { bottom: `${attributionPosition?.bottom ?? 0}px`, left: `${attributionPosition?.left ?? 0}px`, right: `${attributionPosition?.right ?? 0}px`, display: attribution === false ? 'none' : '' });
     // i-Knopf wie die anderen Kartenknöpfe
     const info = el?.querySelector<HTMLElement>('.maplibregl-ctrl-attrib');
     if (info) Object.assign(info.style, { background: c.mapButton, color: c.text, margin: '0', fontSize: '11px', lineHeight: '20px' });

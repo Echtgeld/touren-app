@@ -374,6 +374,77 @@ export function gradeColors(profile: ProfilePoint[]): (string | null)[] {
   });
 }
 
+/** Farben für das Tempo ab der zweiten Stufe: gelb, orange, rot = schnell. Langsam hat die normale (grüne) Farbe des Diagramms */
+export const SPEED_COLORS = ['#F2B705', '#F76707', '#C92A2A'];
+
+/**
+ * Tempo in vier Stufen, passend zur Tour: Der Bereich vom langsamsten bis zum schnellsten Zwanzigstel der Strecke
+ * wird gleichmäßig geteilt (Ausreißer verschieben die Stufen so nicht).
+ * steps = die drei Grenzen in km/h, colors = Farbe je Punkt (null = langsam). null, wenn die Tour kein Tempo hat.
+ */
+export function speedColors(profile: ProfilePoint[]): { steps: number[]; colors: (string | null)[] } | null {
+  const parts: { v: number; len: number }[] = [];
+  let total = 0;
+  for (let i = 1; i < profile.length; i++) {
+    const v = profile[i].speed;
+    const len = profile[i].d - profile[i - 1].d;
+    if (v == null || len <= 0) continue;
+    parts.push({ v: v * 3.6, len });
+    total += len;
+  }
+  if (!parts.length) return null;
+  parts.sort((a, b) => a.v - b.v);
+  const at = (share: number) => {
+    let sum = 0;
+    for (const q of parts) if ((sum += q.len) >= total * share) return q.v;
+    return parts[parts.length - 1].v;
+  };
+  const low = at(0.05);
+  const high = at(0.95);
+  // Glatte Grenzen: ganze km/h, bei engem Bereich (z. B. Wandern) halbe. Nie enger, sonst färbt schon das Zittern des GPS
+  const unit = high - low >= 4 ? 1 : 0.5;
+  const width = Math.max(unit, (high - low) / 4);
+  const mid = Math.max(2 * unit, Math.round((low + high) / 2 / unit) * unit);
+  const side = Math.max(unit, Math.round(width / unit) * unit);
+  const steps = [Math.max(unit, mid - side), mid, mid + side];
+  // Stufe erst wechseln, wenn die Grenze klar überschritten ist, sonst flackern die Farben dicht an der Grenze
+  const slack = side / 10;
+  let level = -1;
+  const colors = profile.map((q) => {
+    if (q.speed == null) return null;
+    const v = q.speed * 3.6;
+    if (level < 0) level = steps.filter((x) => v >= x).length;
+    while (level < 3 && v >= steps[level] + slack) level++;
+    while (level > 0 && v < steps[level - 1] - slack) level--;
+    return level ? SPEED_COLORS[level - 1] : null;
+  });
+  return { steps, colors };
+}
+
+/** Strecke in Stücken gleicher Steigungs- oder Tempofarbe (Eigenschaft „farbe“), flache Stücke in `flat`. An Pausen (gleiche Distanz) bleibt eine Lücke */
+export function gradeLines(points: { d: number; lon: number; lat: number }[], grades: (string | null)[], flat: string): GeoJSON.FeatureCollection {
+  const features: GeoJSON.Feature[] = [];
+  let line: number[][] = [];
+  let color = flat;
+  const close = () => {
+    if (line.length > 1) features.push({ type: 'Feature', properties: { farbe: color }, geometry: { type: 'LineString', coordinates: line } });
+  };
+  points.forEach((q, i) => {
+    const at = [q.lon, q.lat];
+    const next = grades[i] ?? flat;
+    const gap = i > 0 && points[i - 1].d === q.d;
+    if (i === 0 || gap || next !== color) {
+      if (i > 0 && !gap) line.push(at);
+      close();
+      line = [];
+      color = next;
+    }
+    line.push(at);
+  });
+  close();
+  return { type: 'FeatureCollection', features };
+}
+
 /** Auf- und Abstieg eines Abschnitts (grob, ab 3 m Änderung), z. B. für Zoom-Bereich und Zuschneiden */
 export function climbOf(pts: { ele: number | null }[]) {
   let up = 0;

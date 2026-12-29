@@ -184,6 +184,7 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
     for (const v of listPeakVisits()) m[v.tour_id] = (m[v.tour_id] ?? 0) + 1;
     return m;
   }, [tours]); // eslint-disable-line react-hooks/exhaustive-deps
+  const withPeaks = (t: Tour) => ({ ...t, peaks: peaksByTour[t.id] ?? 0 });
 
   // Suche und Sammlung, darauf wirken die übrigen Filter
   const found = useMemo(() => {
@@ -195,9 +196,12 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
     const inCol = toursInCollections(colFilter);
     return found.filter((t) => inCol.has(t.id));
   }, [found, colFilter]);
-  const matchesExceptSport = useMemo(() => searched.filter(tourMatcher(filter.filter)), [searched, filter.filter]);
+  const matchesExceptSport = useMemo(() => {
+    const fits = tourMatcher(filter.filter);
+    return searched.filter((t) => fits(withPeaks(t)));
+  }, [searched, filter.filter, peaksByTour]); // eslint-disable-line react-hooks/exhaustive-deps
   // Touren der gewählten Sportarten, daraus kommen die Enden der Schieberegler
-  const poolFor = (f: ListFilter) => allTours.filter((t) => (t.sport === RIDE) === f.rides && (f.rides || shownSel.length === 0 || shownSel.includes(t.sport)));
+  const poolFor = (f: ListFilter) => allTours.filter((t) => (t.sport === RIDE) === f.rides && (f.rides || shownSel.length === 0 || shownSel.includes(t.sport))).map(withPeaks);
   // Anzahl für den Knopf im Filter-Fenster
   const countWith = (f: ListFilter) => {
     const q = query.trim().toLowerCase();
@@ -208,7 +212,7 @@ export function ToursOverview({ header, onChanged }: { /** `count`: z. B. „38 
       && (f.rides || shownSel.length === 0 || shownSel.includes(t.sport))
       && (!inCol || inCol.has(t.id))
       && (!q || t.name.toLowerCase().includes(q) || (t.place ?? '').toLowerCase().includes(q))
-      && fits(t)).length;
+      && fits(withPeaks(t))).length;
   };
   const tourDays = useMemo(() => new Set(tours.map((t) => new Date(t.started_at).toDateString())), [tours]);
   const countFor = useCallback((sel: string[]) => (sel.length === 0 ? matchesExceptSport.length : matchesExceptSport.filter((t) => sel.includes(t.sport)).length), [matchesExceptSport]);

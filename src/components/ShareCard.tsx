@@ -4,6 +4,7 @@ import type { RefObject } from 'react';
 import { Image, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
+import { SpeedLegendBlock } from '@/components/ChartLegend';
 import { GradeLegend } from '@/components/GradeLegend';
 import { WayBar } from '@/components/WayBar';
 import type { WayMix } from '@/lib/routing';
@@ -14,7 +15,7 @@ import { Tiles } from '@/components/Tiles';
 import type { Tour } from '@/lib/db';
 import { tourPlace } from '@/lib/places';
 import { dateLong, duration, km, kmh, meters, kmExact } from '@/lib/format';
-import type { ProfilePoint } from '@/lib/geo';
+import type { ProfilePoint, speedColors } from '@/lib/geo';
 import { useColors } from '@/theme/colors';
 
 const W = 390;
@@ -31,6 +32,7 @@ export function ShareCard({
   peaks,
   profile,
   grades,
+  speeds,
 }: {
   ref: RefObject<View | null>;
   tour: Tour;
@@ -39,6 +41,7 @@ export function ShareCard({
   peaks: { id: number; name: string; ele: number | null }[];
   profile: ProfilePoint[];
   grades: (string | null)[];
+  speeds: ReturnType<typeof speedColors>;
 }) {
   const c = useColors();
   const hasEle = profile.some((p) => p.ele != null);
@@ -123,12 +126,14 @@ export function ShareCard({
             <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>Tempo</Text>
             <ProfileChart
               unit="km/h"
-              color={c.route}
+              color={c.elevation}
+              bands={speeds?.colors}
               minRange={5}
               height={110}
               data={profile.map((p) => ({ x: p.d, y: p.speed == null ? null : p.speed * 3.6 }))}
               background={profile.map((p) => p.ele)}
             />
+            {speeds && <SpeedLegendBlock steps={speeds.steps} height={hasEle} />}
             <ValueGrid
               columns={2}
               items={[

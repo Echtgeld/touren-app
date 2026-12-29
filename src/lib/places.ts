@@ -113,3 +113,14 @@ export async function fillMissingPlaces(onUpdate?: () => void) {
     running = false;
   }
 }
+
+/** Ort und Land zu einer Stelle, z. B. der Mitte einer gespeicherten Karte. Einmal gefunden, bleibt er auch ohne Netz da. */
+export async function placeAt(lat: number, lon: number): Promise<string | null> {
+  if (!placeNamesEnabled()) return null;
+  const key = startKey([lon, lat]);
+  const known = getStartPlace(key);
+  if (known) return known;
+  const place = await lookupPlace(lat, lon);
+  if (place) setStartPlace(key, place);
+  return place;
+}
