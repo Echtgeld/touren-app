@@ -358,11 +358,12 @@ export function gradeAt(profile: ProfilePoint[], i: number, half = 40): number |
   return ((eb - ea) / dist) * 100;
 }
 
-/** Farben für steile Abschnitte (wie bei Komoot), null = flach */
+/** Farben für Abschnitte ab 5 % Steigung, null = flach. In der Legende steht die Einheit nur beim letzten Wert wie beim Tempo */
 export const GRADE_COLORS = [
-  { min: 18, color: '#C92A2A', label: '>18 %' },
-  { min: 12, color: '#F76707', label: '12–18 %' },
-  { min: 8, color: '#F2B705', label: '8–12 %' },
+  { min: 20, color: '#8F1233', label: '>20 %' },
+  { min: 15, color: '#C92A2A', label: '15–20' },
+  { min: 10, color: '#F76707', label: '10–15' },
+  { min: 5, color: '#F2B705', label: '5–10' },
 ];
 
 export function gradeColors(profile: ProfilePoint[]): (string | null)[] {

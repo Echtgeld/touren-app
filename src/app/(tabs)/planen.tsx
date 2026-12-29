@@ -21,6 +21,8 @@ import { IS_WEB, PAGE } from '@/lib/platform';
 import { parseSort, sorter, type Sorting, sortText, TOUR_SORTS } from '@/lib/sort';
 import { fillPlanPlaces, planPlace } from '@/lib/places';
 import { doneAt, linkPlans } from '@/lib/planLink';
+import { boxOf } from '@/lib/mapFit';
+import { regionWith, useRegions } from '@/lib/offline';
 import { planPeaks } from '@/lib/planPeaks';
 import { tourMatcher } from '@/lib/tourFilter';
 import { useColors } from '@/theme/colors';
@@ -28,7 +30,7 @@ import { useColors } from '@/theme/colors';
 /** Zeit, die in der Liste zuerst steht */
 const shownTime = (t: PlanTime) => (t.mode === 'beide' && t.own != null ? t.own : t.main);
 
-/** Geplante Touren: Liste und „Neue Tour planen“ */
+/** Geplante Touren: Liste, darüber „Neue Tour“, „Gipfel“ und „Rundtour“ */
 export default function PlansScreen() {
   const c = useColors();
   const barSpace = useTabBarSpace();
@@ -46,6 +48,15 @@ export default function PlansScreen() {
   // Touren, die zu einer Planung passen (planLink.ts)
   const [tours, setTours] = useState<Tour[]>([]);
   const runs = useMemo(() => linkPlans(plans, tours, speedKindOf), [plans, tours]);
+  // Planungen, deren ganzer Weg in einer fertig geladenen Offline-Karte liegt
+  const { regions } = useRegions();
+  const offline = useMemo(() => {
+    const ready = regions.filter((r) => r.done);
+    return new Set(ready.length ? plans.filter((p) => {
+      const box = boxOf(JSON.parse(p.line) as number[][]);
+      return box && regionWith(box, ready);
+    }).map((p) => p.id) : []);
+  }, [plans, regions]);
   const [places, setPlaces] = useState(0);
   // Zeit je Planung nach der Einstellung „Zeit beim Planen“
   const times = useMemo(() => {
@@ -108,10 +119,10 @@ export default function PlansScreen() {
       keyExtractor={(p) => String(p.id)}
       ListHeaderComponent={
         <View style={{ gap: 12, marginBottom: 8 }}>
-          <Button icon={Plus} title="Neue Tour planen" onPress={() => router.push('/plan/neu?from=planen')} />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button icon={Mountain} title="Gipfel" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/gipfelkarte')} />
-            <Button icon={Repeat} title="Rundtour" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/plan/neu?from=planen&rundtour=1')} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button stacked icon={Plus} title="Neue Tour" style={{ flex: 1 }} onPress={() => router.push('/plan/neu?from=planen')} />
+            <Button stacked icon={Mountain} title="Gipfel" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/gipfelkarte')} />
+            <Button stacked icon={Repeat} title="Rundtour" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/plan/neu?from=planen&rundtour=1')} />
           </View>
           {/* aufgebaut wie bei den Touren */}
           <SearchField value={query} onChange={setQuery} />
@@ -172,6 +183,7 @@ export default function PlansScreen() {
             ]}
             done={done ? `Gemacht am ${dateLong(done)}` : null}
             info={[!done && `Geplant am ${dateLong(item.created_at)}`]}
+            offline={offline.has(item.id)}
             place={planPlace(item.line)}
             onPress={() => router.push(`/plan/${item.id}?from=planen`)}
           />

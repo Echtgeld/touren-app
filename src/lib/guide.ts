@@ -37,7 +37,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Darunter „Zuhause“. Die Adresse legst du dort oder unter Einstellungen → Profil einmal fest. Beim Planen steht sie in der Suche und als Start für eine Rundtour
 
 *Planen*
-1. „Planen“ öffnen und „Neue Tour planen“ tippen
+1. „Planen“ öffnen und „Neue Tour“ tippen
 2. Start wählen: Karte antippen und „Als Start setzen“, einen Ort oder Gipfel suchen oder „Mein Standort als Start“
 3. Nächsten Punkt antippen oder suchen. Die App zeigt gleich den Weg dorthin. „Zur Tour hinzufügen“ übernimmt ihn. „Zwischenstopp“ ist vorausgewählt, für das Ende der Tour wählst du „Ziel“
 4. Weitere Punkte: „Zwischenstopp“ fügt den Punkt dazwischen ein, „Neues Ziel“ verlängert die Route. Solange es kein Ziel gibt, hängt auch ein Zwischenstopp hinten an
@@ -57,7 +57,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Zeit: aus deinem eigenen Tempo berechnet, sobald du mit der Sportart mindestens 5 km aufgezeichnet hast. In den Einstellungen unter „Zeit beim Planen“ wählst du Durchschnitt, Persönlich oder Beides. In der Liste steht bei „Beides“ zuerst deine Zeit, dahinter mit Ø der Durchschnitt
 • Im Fenster stehen Zeit, Distanz, Ø-Tempo, Aufstieg, Abstieg und Gipfel
 • Strich oben am Fenster antippen oder nach oben wischen: Gipfel, Höhenprofil und Wegarten (z. B. Asphalt oder Schotter) als Kacheln wie bei einer gefahrenen Tour. Ein Tipp auf einen Gipfel zeigt ihn auf der Karte. Ziehst du im Höhenprofil, zeigen die Werte darüber die Stelle
-• Überschrift „Höhenprofil“ antippen: große Ansicht mit der Route in den Farben der Steigung, von Grün (flach) über Gelb und Orange bis Rot (steil). Mit zwei Fingern zoomst du im Höhenprofil, der übrige Weg wird auf der Karte blass. Der Pfeil oben links führt zurück
+• Überschrift „Höhenprofil“ antippen: große Ansicht mit der Route in den Farben der Steigung, von Grün (flach) über Gelb, Orange und Rot bis Dunkelrot (über 20 %). Mit zwei Fingern zoomst du im Höhenprofil, der übrige Weg wird auf der Karte blass. Der Pfeil oben links führt zurück
 • Runder Knopf mit Sportart-Symbol: Sportart ändern. „Rennrad“ plant auf Asphalt
 • In der Liste stehen Ort und Land des Starts und die Anzahl der Gipfel als ▲. Suche und Filter funktionieren wie bei den Touren, im Filter-Fenster gibt es zusätzlich den Status „Offen“ oder „Gemacht“
 • Gemacht oder offen: Folgt eine Tour nach dem Planen deiner Planung, steht dort „Gemacht am …“ mit Link zur Tour. In der Liste trägt sie einen grünen Haken. Von Hand änderst du es bei den drei Punkten
@@ -72,7 +72,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Abbiegehinweise etwa 60 m vor jeder Abzweigung, gesprochen und im Display. Abschaltbar unter „Ansagen und Hinweise“
 
 *Karten ohne Internet*
-• Entlang einer Route: beim Planen auf den Wolken-Knopf tippen. Pfeil heißt noch nicht gespeichert, Haken heißt gespeichert. Mit Haken blendet ein Tipp den Rahmen des Bereichs ein und aus
+• Entlang einer Route: beim Planen auf den Wolken-Knopf tippen. Oranger Pfeil heißt nicht oder nur teilweise gespeichert, grüner Haken heißt ganz gespeichert. Mit Haken blendet ein Tipp den Rahmen des Bereichs ein und aus, der Knopf hat dann einen blauen Ring. In der Liste „Planen“ steht hinter dem Datum eine grüne Wolke, wenn der ganze Weg gespeichert ist
 • Für eine Gegend: Einstellungen → Karten → Offline-Karten verwalten → „Neue Region“. Rahmen an den Ecken ziehen oder die Karte verschieben, Namen eingeben, herunterladen
 • Eine Region in der Liste antippen: Die Karte darüber zeigt sie. Der Knopf mit den vier Pfeilen zeigt alle
 • Liegt ein Bereich schon ganz in einer gespeicherten Region, wird er nicht noch einmal geladen

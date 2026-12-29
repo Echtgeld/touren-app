@@ -1,13 +1,14 @@
 import { Check } from 'lucide-react-native';
 import { Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
+import { CloudMark } from '@/components/OfflineButton';
 import { RouteThumb } from '@/components/RouteThumb';
 import { SportSymbol } from '@/components/SportSymbol';
 import { Stars } from '@/components/Stars';
 import { shadow, useColors } from '@/theme/colors';
 
 /** Eine Zeile in den Listen „Touren“ und „Planen“, dort überall gleich: Karte mit Sportart, Name, Sterne, Werte, Datum, Ort und Land */
-export function TourRow({ id, line, icon, name, rating, values, info, place, done, onPress }: {
+export function TourRow({ id, line, icon, name, rating, values, info, place, done, offline, onPress }: {
   /** Kennung fürs Kartenbild, bei Planungen negativ, null = nur die Linie */
   id: number | null;
   line: string | null;
@@ -23,6 +24,8 @@ export function TourRow({ id, line, icon, name, rating, values, info, place, don
   place?: string | null;
   /** Planung, die schon gemacht ist, z. B. „Gemacht am …“: Haken auf dem Kartenbild und grün vor den übrigen Angaben */
   done?: string | null;
+  /** Planung, deren ganzer Weg offline gespeichert ist: grüne Wolke mit Haken hinter dem Datum */
+  offline?: boolean;
   onPress: () => void;
 }) {
   const c = useColors();
@@ -45,10 +48,13 @@ export function TourRow({ id, line, icon, name, rating, values, info, place, don
             {values.filter(Boolean).join(' · ')}
           </Text>
         </View>
-        <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
-          {done && <Text style={{ fontWeight: '700', color: c.accentText }}>{done}</Text>}
-          {[done && '', ...info].filter((x) => x != null && x !== false).join(' · ')}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text style={{ flexShrink: 1, fontSize: 13, color: c.muted }} numberOfLines={1}>
+            {done && <Text style={{ fontWeight: '700', color: c.accentText }}>{done}</Text>}
+            {[done && '', ...info].filter((x) => x != null && x !== false).join(' · ')}
+          </Text>
+          {offline && <View accessible accessibilityLabel="Offline gespeichert"><CloudMark saved size={20} color={c.accentText} /></View>}
+        </View>
         {place && <PlaceLine place={place} />}
       </View>
     </Pressable>

@@ -1,7 +1,7 @@
 import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { usePreventRemove } from '@react-navigation/native';
 import { router, Stack, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
-import { ArrowLeft, ArrowLeftRight, CalendarCheck, CalendarX, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CloudCheck, CloudDownload, Copy, Ellipsis, Eye, EyeOff, House, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
+import { ArrowLeft, ArrowLeftRight, CalendarCheck, CalendarX, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Ellipsis, Eye, EyeOff, House, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppMap } from '@/components/AppMap';
 import { MapCamera } from '@/components/MapCamera';
 import { MapHint } from '@/components/MapHint';
-import { OfflineButton } from '@/components/OfflineButton';
+import { CloudMark, OfflineButton } from '@/components/OfflineButton';
 import { RegionLayer } from '@/components/RegionLayer';
 import { MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { GradeLayer } from '@/components/GradeLayer';
@@ -1701,7 +1701,7 @@ export default function PlanEditor() {
           ...(planId ? [done ? { id: 'open', label: 'Als offen markieren', icon: <CalendarX size={22} color={c.text} /> } : { id: 'done', label: 'Als gemacht markieren', icon: <CalendarCheck size={22} color={c.text} /> }] : []),
           { id: 'list', label: 'Wegpunkte als Liste', icon: <List size={22} color={c.text} /> },
           { id: 'mine', label: showMine ? 'Meine Touren ausblenden' : 'Meine Touren einblenden', icon: showMine ? <EyeOff size={22} color={c.text} /> : <Eye size={22} color={c.text} /> },
-          ...(route && !IS_WEB ? [{ id: 'offline', label: !saved ? 'Karte offline speichern' : frameOn ? 'Offline-Bereich ausblenden' : 'Offline-Bereich einblenden', icon: saved ? <CloudCheck size={22} color={c.text} /> : <CloudDownload size={22} color={c.text} /> }] : []),
+          ...(route && !IS_WEB ? [{ id: 'offline', label: !saved ? 'Karte offline speichern' : frameOn ? 'Offline-Bereich ausblenden' : 'Offline-Bereich einblenden', icon: <CloudMark saved={!!saved} size={22} color={c.text} /> }] : []),
           ...(planId && route ? [{ id: 'copy', label: 'Als neue Planung speichern', icon: <Copy size={22} color={c.text} /> }] : []),
           ...(route ? [{ id: 'gpx', label: IS_WEB ? 'GPX speichern' : 'GPX teilen', icon: <Share2 size={22} color={c.text} /> }] : []),
           ...(planId ? [{ id: 'delete', label: 'Löschen', icon: <Trash size={22} color={c.danger} /> }] : []),

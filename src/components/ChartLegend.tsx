@@ -5,16 +5,16 @@ import { useColors } from '@/theme/colors';
 
 export type LegendItem = { color: string; label: string };
 
-/** Legende unter einem Diagramm, mittig. Kästchen für Flächen, Striche für Linien, Punkte für Balken. */
+/** Legende unter einem Diagramm, mittig. Die Schrift wächst nur so weit wie bei den Knöpfen, damit fünf Stufen in eine Zeile passen. Kästchen für Flächen, Striche für Linien, Punkte für Balken. */
 export function ChartLegend({ items, mark = 'linie', fixed }: { items: LegendItem[]; mark?: 'flaeche' | 'linie' | 'punkt'; /** Schriftgröße des iPhones nicht übernehmen (für Fenster mit fester Höhe) */ fixed?: boolean }) {
   const c = useColors();
   const shape = { flaeche: { height: 12, borderRadius: 3 }, linie: { height: 3, borderRadius: 1.5 }, punkt: { width: 9, height: 9, borderRadius: 5 } }[mark];
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 12, rowGap: 4 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 10, rowGap: 4 }}>
       {items.map((g) => (
         <View key={g.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           <View style={[{ width: 12, backgroundColor: g.color }, shape]} />
-          <Text style={{ fontSize: 13, color: c.muted }} allowFontScaling={!fixed}>{g.label}</Text>
+          <Text style={{ fontSize: 13, color: c.muted }} allowFontScaling={!fixed} maxFontSizeMultiplier={1.2}>{g.label}</Text>
         </View>
       ))}
     </View>

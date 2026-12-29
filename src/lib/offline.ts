@@ -155,23 +155,31 @@ function offerCleanup(regions: Region[], reload: () => void) {
   ]);
 }
 
-/** Offene Planungen, die nur mit dieser Region offline sind */
-function plansNeeding(region: Region, regions: Region[]): string[] {
-  if (region.other) return [];
+/** Offene Planungen, die diese Region brauchen: `whole` liegen ganz darin, `partly` nur mit einem Teil des Wegs. Was eine andere Region ganz abdeckt, zählt nicht. */
+function plansNeeding(region: Region, regions: Region[]): { whole: string[]; partly: string[] } {
+  if (region.other) return { whole: [], partly: [] };
   const others = regions.filter((r) => r.id !== region.id);
-  const inside = listPlans().filter((p) => {
-    const box = boxOf(JSON.parse(p.line) as number[][]);
-    return box && contains(region.bounds, box) && !regionWith(box, others);
+  const hits = listPlans().flatMap((plan) => {
+    const line = JSON.parse(plan.line) as number[][];
+    const box = boxOf(line);
+    if (!box || regionWith(box, others)) return [];
+    const whole = contains(region.bounds, box);
+    return whole || line.some(([x, y]) => contains(region.bounds, [x, y, x, y])) ? [{ plan, whole }] : [];
   });
-  if (!inside.length) return [];
-  const tours = linkPlans(inside, listTours(), speedKindOf);
-  return inside.filter((p) => doneAt(p, tours.get(p.id) ?? []) == null).map((p) => p.name);
+  if (!hits.length) return { whole: [], partly: [] };
+  const tours = linkPlans(hits.map((h) => h.plan), listTours(), speedKindOf);
+  const open = hits.filter(({ plan }) => doneAt(plan, tours.get(plan.id) ?? []) == null);
+  const names = (whole: boolean) => open.filter((h) => h.whole === whole).map((h) => h.plan.name);
+  return { whole: names(true), partly: names(false) };
 }
 
-/** Region nach Rückfrage löschen, mit Warnung, wenn Planungen sie noch brauchen */
+/** Region nach Rückfrage löschen. Die Frage nennt immer, was mit den offenen Planungen ist, damit man sieht, dass geprüft wurde. */
 export function confirmDelete(region: Region, regions: Region[], reload: () => void) {
-  const plans = plansNeeding(region, regions);
-  const text = plans.length ? `${plans.length === 1 ? 'Diese Planung ist' : 'Diese Planungen sind'} danach nicht mehr offline: ${quoted(plans)}.` : undefined;
+  const { whole, partly } = plansNeeding(region, regions);
+  const text = [
+    whole.length > 0 && `Danach nicht mehr offline: ${quoted(whole)}.`,
+    partly.length > 0 && `Nur teilweise in dieser Region: ${quoted(partly)}.`,
+  ].filter(Boolean).join('\n\n') || 'Keine offene Planung braucht diese Region.';
   Alert.alert(`„${region.name}“ löschen?`, text, [
     { text: 'Abbrechen', style: 'cancel' },
     { text: 'Löschen', style: 'destructive', onPress: async () => { await OfflineManager.deletePack(region.id).catch(() => {}); reload(); } },

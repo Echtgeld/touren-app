@@ -168,7 +168,7 @@ function scaleFor({ center, zoom }: MapView) {
 
 /**
  * Maßstab wie bei Komoot: ohne Kästchen, Schrift mit Umriss, Balken in zwei Hälften.
- * Die Zahlen stehen genau mittig über Anfang, Mitte und Ende, die Einheit unter dem Balken an seinem rechten Ende.
+ * Die Zahlen stehen genau mittig über Anfang, Mitte und Ende, die Einheit unter dem Balken mittig zur rechten Zahl.
  */
 function MapScale({ view }: { view: ViewStore }) {
   const c = useColors();
@@ -181,11 +181,11 @@ function MapScale({ view }: { view: ViewStore }) {
   const [half, full, unit, w] = scale.split('|');
   const width = Number(w);
   const outline = dark ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.9)';
-  const label = (text: string, x: number, y: number, anchor: 'middle' | 'end') => {
-    const at = { x, y, textAnchor: anchor, fontSize: 10.5, fontWeight: '600', fontFamily: IS_WEB ? 'system-ui, sans-serif' : undefined } as const;
+  const label = (text: string, x: number, y: number) => {
+    const at = { x, y, textAnchor: 'middle', fontSize: 10.5, fontWeight: '600', fontFamily: IS_WEB ? 'system-ui, sans-serif' : undefined } as const;
     // Umriss zuerst, damit er die Schrift nicht dünner macht
     return (
-      <G key={`${text}${y}${anchor}`}>
+      <G key={`${text}${y}`}>
         <SvgText {...at} fill={outline} stroke={outline} strokeWidth={2} strokeLinejoin="round">{text}</SvgText>
         <SvgText {...at} fill={c.text}>{text}</SvgText>
       </G>
@@ -194,12 +194,12 @@ function MapScale({ view }: { view: ViewStore }) {
   return (
     <View pointerEvents="none" style={{ marginRight: -5 }}>
       <Svg width={width + 2 * EDGE} height={SCALE_HEIGHT}>
-        {label('0', EDGE, 10, 'middle')}
-        {label(half, EDGE + width / 2, 10, 'middle')}
-        {label(full, EDGE + width, 10, 'middle')}
+        {label('0', EDGE, 10)}
+        {label(half, EDGE + width / 2, 10)}
+        {label(full, EDGE + width, 10)}
         <Rect x={EDGE} y={14} width={width} height={3} rx={1.5} fill={outline} stroke={outline} strokeWidth={1.2} />
         <Path d={`M${EDGE + width / 2} 14 H${EDGE + 1.5} a1.5 1.5 0 0 0 0 3 H${EDGE + width / 2} Z`} fill={c.text} />
-        {label(unit, EDGE + width, 27, 'end')}
+        {label(unit, EDGE + width, 27)}
       </Svg>
     </View>
   );
