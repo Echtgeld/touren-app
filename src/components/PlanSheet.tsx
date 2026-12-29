@@ -104,11 +104,14 @@ function SectionHead({ children }: { children: string }) {
 }
 
 /** Bereich der Tourdaten: dünne Trennlinie, Überschrift, Inhalt */
-export function PlanSection({ title, children }: { title: string; children: ReactNode }) {
+export function PlanSection({ title, right, children }: { title: string; /** neben der Überschrift, z. B. ein Knopf */ right?: ReactNode; children: ReactNode }) {
   const c = useColors();
   return (
-    <View style={{ gap: 8, marginTop: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}>
-      <SectionHead>{title}</SectionHead>
+    <View style={{ gap: 8, marginTop: 12, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}>
+      <View style={{ minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <SectionHead>{title}</SectionHead>
+        {right}
+      </View>
       {children}
     </View>
   );
