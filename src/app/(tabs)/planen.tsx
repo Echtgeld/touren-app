@@ -64,7 +64,7 @@ export default function PlansScreen() {
   }, [plans, sports]);
   const activeSel = useMemo(() => sportSel.filter((id) => usedSports.some((s) => s.id === id)), [sportSel, usedSports]);
   // Suche und Filter-Fenster, darauf wirkt der Sportart-Filter
-  const asTour = (p: Plan) => ({ started_at: p.created_at, moving_time: shownTime(times.get(p.id)!), distance: p.distance, ascent: p.ascent, descent: p.descent, line: p.line });
+  const asTour = (p: Plan) => ({ started_at: p.created_at, moving_time: shownTime(times.get(p.id)!), distance: p.distance, ascent: p.ascent, descent: p.descent, line: p.line, peaks: planPeaks(p).length });
   const find = (f: ListFilter) => {
     const q = query.trim().toLowerCase();
     const fits = tourMatcher(f.filter);

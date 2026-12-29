@@ -25,7 +25,7 @@ import { climbText, gradeColors, haversine, type ProfilePoint } from '@/lib/geo'
 import { sharePlanGpx } from '@/lib/importExport';
 import { getHome, homePlace } from '@/lib/home';
 import { type Peak, peaksInBounds } from '@/lib/peaks';
-import { shortestOrder, takePeaks } from '@/lib/peakPick';
+import { setPlannedPeaks, shortestOrder, takePeaks } from '@/lib/peakPick';
 import { usePeakSwitch } from '@/lib/peakSwitch';
 import { peaksOnLine } from '@/lib/planPeaks';
 import { type RoundTrip, sameTrip, suggestRoundTrips } from '@/lib/roundTrip';
@@ -312,12 +312,39 @@ export default function PlanEditor() {
   // Zuhause als schneller Vorschlag, beim Öffnen der Suche frisch gelesen
   const home = useMemo(() => (searchOpen || roundOpen ? getHome() : null), [searchOpen, roundOpen]);
 
-  /** Gipfel von der Gipfelkarte in die offene Planung übernehmen, jeder an der Stelle mit dem kleinsten Umweg */
-  function addPeaks(peaks: Peak[]) {
-    const now = pointsRef.current;
+  /** Gipfel, die schon als Wegpunkt oder Ziel in der Planung sind */
+  const planned = () => (goal?.peaks && !points.length ? goal.peaks : pointPeaks.filter((x): x is Peak => !!x));
+
+  /**
+   * Auswahl der Gipfelkarte in die offene Planung übernehmen: Abgewählte fallen heraus,
+   * neue kommen an die Stelle mit dem kleinsten Umweg. Ein „Zurück“ macht alles zusammen rückgängig.
+   */
+  function applyPeaks(peaks: Peak[]) {
+    const gone = new Set(planned().filter((x) => !peaks.some((p) => p.id === x.id)).map((x) => x.id));
+    if (goal?.peaks && !points.length) {
+      if (!peaks.length) setGoal(null);
+      else setGoal(peaksGoal(peaks));
+      return;
+    }
+    let now = pointsRef.current;
+    if (gone.size) {
+      now = points.filter((_, i) => !gone.has(pointPeaks[i]?.id ?? NaN));
+      // Lag der Start einer Rundtour auf einem abgewählten Gipfel, schließt sich die Runde am neuen Start
+      if (loop && now.length > 1 && !isLoop(now) && gone.has(pointPeaks[0]?.id ?? NaN)) now = [...now, now[0]];
+      // Von einer Rundtour bleibt nur der Start übrig
+      else if (loop && now.length === 2 && flatDist(now[0], now[1]) < 30) now = [now[0]];
+    }
+    addPeaks(peaks, now);
+  }
+
+  function addPeaks(peaks: Peak[], now: LngLat[]) {
     const fresh = peaks.filter((x) => !now.some((q) => flatDist(q, [x.lon, x.lat]) < 30));
-    if (!fresh.length) return;
+    if (!fresh.length) {
+      if (now !== pointsRef.current) change(() => now);
+      return;
+    }
     if (!now.length) {
+      if (pointsRef.current.length) change(() => now);
       setPin(null);
       setPreview(null);
       setGoal(peaksGoal(fresh));
@@ -346,15 +373,18 @@ export default function PlanEditor() {
     change(() => next);
     if (next.length > 2) setOrdered(next);
   }
-  const addPeaksNow = useRef(addPeaks);
-  addPeaksNow.current = addPeaks;
+  const applyPeaksNow = useRef(applyPeaks);
+  applyPeaksNow.current = applyPeaks;
   useFocusEffect(useCallback(() => {
     const peaks = takePeaks();
-    if (peaks.length) addPeaksNow.current(peaks);
+    if (peaks) applyPeaksNow.current(peaks);
   }, []));
 
   /** Zur Gipfelkarte, die Planung bleibt darunter offen */
-  const choosePeaks = () => router.push({ pathname: '/gipfelkarte', params: { planung: '1', ...(view && { mitte: [...view.center, Math.min(view.zoom, 12)].join(',') }) } });
+  const choosePeaks = () => {
+    setPlannedPeaks(planned(), routePeaks.map((x) => x.id));
+    router.push({ pathname: '/gipfelkarte', params: { planung: '1', ...(view && { mitte: [...view.center, Math.min(view.zoom, 12)].join(',') }) } });
+  };
 
   /** Suchtreffer gewählt: Karte dorthin und gleich die rote Markierung setzen */
   function pick(p: Place, remember = true) {

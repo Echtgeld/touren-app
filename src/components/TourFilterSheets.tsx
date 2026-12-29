@@ -21,7 +21,7 @@ import type { PeakVisit } from '@/lib/peaks';
 import { usePeakSwitch } from '@/lib/peakSwitch';
 import { currentPosition, startCenter } from '@/lib/position';
 import type { LngLat } from '@/lib/routing';
-import { CLIMB_STOPS, type DateFilter, dateRange, de, DISTANCE_STOPS, type Filterable, filterLabels, NO_FILTER, periodStart, periodText, type PlaceFilter, RADIUS_STOPS, radiusText, type Span, stopsFor, TIME_STOPS, type TourFilter } from '@/lib/tourFilter';
+import { CLIMB_STOPS, type DateFilter, dateRange, de, DISTANCE_STOPS, type Filterable, filterLabels, NO_FILTER, periodStart, peakStops, periodText, type PlaceFilter, RADIUS_STOPS, radiusText, type Span, stopsFor, TIME_STOPS, type TourFilter } from '@/lib/tourFilter';
 import { radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
@@ -33,7 +33,7 @@ export type PlanStatus = 'alle' | 'offen' | 'gemacht';
 export const NO_LIST_FILTER: ListFilter = { filter: NO_FILTER, cols: [], rides: false, status: 'alle' };
 
 type Page = 'status' | keyof TourFilter | 'cols';
-const TITLE: Record<Page, string> = { status: 'Status', date: 'Zeitraum', time: 'Dauer', distance: 'Distanz', ascent: 'Bergauf', descent: 'Bergab', place: 'Ort', cols: 'Sammlungen' };
+const TITLE: Record<Page, string> = { status: 'Status', date: 'Zeitraum', time: 'Dauer', distance: 'Distanz', ascent: 'Bergauf', descent: 'Bergab', peaks: 'Anzahl Gipfel', place: 'Ort', cols: 'Sammlungen' };
 const STATUS: { id: PlanStatus; label: string }[] = [{ id: 'alle', label: 'Alle' }, { id: 'offen', label: 'Offen' }, { id: 'gemacht', label: 'Gemacht' }];
 const NO_DAYS: ReadonlySet<string> = new Set();
 
@@ -89,7 +89,7 @@ export function ListFilterSheet({ visible, plans, value, count, pool, days = NO_
   const set = (p: Partial<TourFilter>) => setDraft((d) => ({ ...d, filter: { ...d.filter, ...p } }));
   const f = draft.filter;
   const labels = labelsOf(draft, collections);
-  const pages: Page[] = plans ? ['status', 'time', 'distance', 'ascent', 'descent', 'place'] : ['date', 'time', 'distance', 'ascent', 'descent', 'place', ...(collections.length ? ['cols' as const] : [])];
+  const pages: Page[] = plans ? ['status', 'time', 'distance', 'ascent', 'descent', 'peaks', 'place'] : ['date', 'time', 'distance', 'ascent', 'descent', 'peaks', 'place', ...(collections.length ? ['cols' as const] : [])];
   // Nur im offenen Fenster zählen
   const n = visible ? count(draft) : 0;
   const word = plans ? (n === 1 ? 'Planung' : 'Planungen') : draft.rides ? (n === 1 ? 'Fahrt' : 'Fahrten') : n === 1 ? 'Tour' : 'Touren';
@@ -161,6 +161,12 @@ export function ListFilterSheet({ visible, plans, value, count, pool, days = NO_
           <Hint>{ends}</Hint>
         </View>
       )}
+      {page === 'peaks' && (
+        <View style={styles.page}>
+          <SpanInput exact label="Anzahl Gipfel" unit="Gipfel" stops={peakStops(own.map((t) => t.peaks))} value={f.peaks} onChange={(peaks) => set({ peaks })} />
+          <Hint>{`Rechts steht die größte Anzahl deiner ${things}. Von 0 bis 0 zeigt ${things} ohne Gipfel.`}</Hint>
+        </View>
+      )}
       {page === 'place' && <PlacePage plans={plans} value={f.place} onChange={(place) => set({ place })} />}
     </BottomSheet>
   );
@@ -228,7 +234,7 @@ function DatePage({ value: d, days, onChange }: { value: DateFilter | null; days
 }
 
 /** Schieberegler mit zwei Griffen vom kleinsten bis zum größten Wert, darunter zwei Felder zum Eintippen */
-function SpanInput({ label, unit, stops, value, onChange }: { label: string; unit: string; stops: readonly number[]; value: Span | null; onChange: (v: Span | null) => void }) {
+function SpanInput({ label, unit, exact, stops, value, onChange }: { label: string; unit: string; /** ganze Zahlen, von und bis dürfen gleich sein */ exact?: boolean; stops: readonly number[]; value: Span | null; onChange: (v: Span | null) => void }) {
   const c = useColors();
   const v = value ?? { min: 0, max: null };
   // Ganz links und ganz rechts heißt: keine Grenze
@@ -240,7 +246,7 @@ function SpanInput({ label, unit, stops, value, onChange }: { label: string; uni
   return (
     <View style={{ gap: 10 }}>
       <View>
-        <RangeSlider label={label} stops={stops} value={v} onChange={change} />
+        <RangeSlider exact={exact} label={label} stops={stops} value={v} onChange={change} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}>
           <Text style={end}>{`${de(stops[0])} ${unit}`}</Text>
           <Text style={end}>{`${de(stops[stops.length - 1])} ${unit}`}</Text>
@@ -248,7 +254,7 @@ function SpanInput({ label, unit, stops, value, onChange }: { label: string; uni
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <NumberField label="Von" unit={unit} value={v.min || null} onChange={(n) => change({ min: n ?? 0, max: v.max })} />
-        <NumberField label="Bis" unit={unit} value={v.max} onChange={(n) => change({ min: v.min, max: n || null })} />
+        <NumberField label="Bis" unit={unit} value={v.max} onChange={(n) => change({ min: v.min, max: exact ? n : n || null })} />
       </View>
     </View>
   );

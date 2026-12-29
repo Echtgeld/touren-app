@@ -150,6 +150,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pair: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 10 },
   // Etwas kleinere Schalter, damit die Hinweise daneben in zwei Zeilen passen (in iOS 26 sind sie 63 breit)
-  switch: { transform: [{ scale: 0.8 }] },
-  col: { width: 52, alignItems: 'center' },
+  switch: { alignSelf: 'center', transform: [{ scale: 0.8 }] },
+  // Breiter als der Schalter, denn ein zu breiter rutscht am iPhone nach rechts statt mittig zu stehen. Die negativen Ränder
+  // gleichen das aus, damit für den Text daneben gleich viel Platz bleibt.
+  col: { width: 68, marginHorizontal: -8, alignItems: 'center' },
 });

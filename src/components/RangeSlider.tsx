@@ -19,8 +19,8 @@ function positionOf(v: number, stops: readonly number[]) {
  * Schieberegler mit festen Stufen. Mit zwei Griffen für „von – bis“, die letzte Stufe heißt „ohne Grenze“ (null).
  * `single`: nur ein Griff, geändert wird dann `max`.
  */
-export function RangeSlider({ stops, value, onChange, single, label }: {
-  stops: readonly number[]; value: Span; onChange: (v: Span) => void; single?: boolean; label: string;
+export function RangeSlider({ stops, value, onChange, single, exact, label }: {
+  stops: readonly number[]; value: Span; onChange: (v: Span) => void; single?: boolean; /** beide Griffe dürfen auf derselben Stufe stehen (z. B. genau 2 Gipfel) */ exact?: boolean; label: string;
 }) {
   const c = useColors();
   const [width, setWidth] = useState(0);
@@ -40,6 +40,12 @@ export function RangeSlider({ stops, value, onChange, single, label }: {
       if (!n.width) return;
       const i = Math.round(Math.max(0, Math.min(1, x / n.width)) * last);
       if (single) return n.onChange({ min: n.value.min, max: stops[i] });
+      if (exact) {
+        const top = n.value.max ?? stops[last];
+        if (thumb.current === 'max') n.onChange({ min: Math.min(n.value.min, stops[i]), max: i === last ? null : stops[i] });
+        else n.onChange({ min: stops[i], max: i === last ? null : n.value.max == null ? null : Math.max(top, stops[i]) });
+        return;
+      }
       if (thumb.current === 'max') {
         const max = i === last ? null : stops[Math.max(i, 1)];
         n.onChange({ min: max != null && n.value.min >= max ? stops[Math.max(0, i - 1)] : n.value.min, max });
