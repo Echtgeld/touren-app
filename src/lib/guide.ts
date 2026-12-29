@@ -89,7 +89,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Eine Tour ansehen*
 • Ins Diagramm tippen: Wert an dieser Stelle. Überschrift antippen: große Karte mit Diagramm
-• Große Karte: im Diagramm mit zwei Fingern zoomen. Der Bereich bekommt auf der Karte einen lila Rand. „Ganze Tour“ zoomt zurück. Beim Höhenprofil zeigt die Route die Steigung in denselben Farben wie das Diagramm, beim Tempo ist sie blau
+• Große Karte: im Diagramm mit zwei Fingern zoomen. Der Bereich bekommt auf der Karte einen lila Rand. „Ganze Tour“ zoomt zurück. Beim Höhenprofil zeigt die Route die Steigung in denselben Farben wie das Diagramm, beim Tempo die Geschwindigkeit: Grün ist langsam, Rot schnell. Die vier Stufen passen sich an die Tour an
 • Berg-Knopf auf der Karte: Gipfel aus, ein oder mit Name und Höhe. Wie weit neben der Tour, stellst du unter Einstellungen → Karten ein
 • Zurück geht es hier nur mit dem Pfeil oben links, nicht durch Wischen
 • „Diese Strecke“: alle Fahrten auf derselben Strecke, die schnellste ist markiert. Überschrift antippen: alle auf einer Karte ansehen und vergleichen

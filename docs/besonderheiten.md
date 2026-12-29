@@ -162,6 +162,7 @@ Sollte expo-location künftig auch im Hintergrund die Höhe über dem Meer liefe
 - **Zoom auf die ganze Tour:** höchstens so nah, dass der Maßstab 100 m zeigt (`src/lib/mapFit.ts`).
 - **Höhenmeter:** Höhe über ±5 Punkte gemittelt, gezählt wird erst ab 4 m Änderung (filtert GPS-Rauschen).
 - **Steigung im Höhenprofil:** über ±40 m gemittelt, Farben ab 8 %, 12 % und 18 % wie bei Komoot. Dieselben Farben zeigt die Karte beim Planen („Auf Karte zeigen“) und in der großen Ansicht einer Tour (`GradeLayer.tsx`). Die Ebene ist immer eingebaut und nur leer, sonst läge sie am iPhone über Gipfeln und Cursor.
+- **Tempo in Farben:** vier Stufen je Tour, gleichmäßig zwischen dem langsamsten und dem schnellsten Zwanzigstel der Strecke, auf ganze oder halbe km/h gerundet (`speedColors` in `geo.ts`). Die Stufe wechselt erst 10 % einer Stufenbreite hinter der Grenze, damit die Farben nicht flackern.
 - **Spur an Wege anpassen:** Nach dem Beenden geht die Spur an den Valhalla-Dienst der FOSSGIS (OpenStreetMap). Passen weniger als die Hälfte der Punkte, bleibt der Abschnitt wie aufgezeichnet. Eingefügte Wegpunkte bekommen eine Zeit, die zwischen den Nachbarpunkten interpoliert ist. Die Original-Spur bleibt gespeichert.
 
 ## Gleiche Strecken (Meine Strecken)

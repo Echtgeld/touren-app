@@ -11,7 +11,7 @@ import { Chip } from '@/components/Chip';
 import { LocateButton, MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { OptionSheet } from '@/components/OptionSheet';
-import { SpeedLegend } from '@/components/ChartLegend';
+import { SpeedLegendBlock } from '@/components/ChartLegend';
 import { GradeLegend } from '@/components/GradeLegend';
 import { NameDialog } from '@/components/NameDialog';
 import { WayBar } from '@/components/WayBar';
@@ -33,7 +33,7 @@ import { markerEmoji, markerLabel } from '@/lib/markers';
 import { useTourPhotos } from '@/lib/photos';
 import { tourPlace } from '@/lib/places';
 import { dateLong, duration, durationExact, km, kmh, meters, time, kmExact } from '@/lib/format';
-import { bounds, buildProfile, gradeColors, toLineString } from '@/lib/geo';
+import { bounds, buildProfile, gradeColors, speedColors, toLineString } from '@/lib/geo';
 import { planFromTour, shareTourGpx } from '@/lib/importExport';
 import { BottomSheet } from '@/components/BottomSheet';
 import { SportSymbol } from '@/components/SportSymbol';
@@ -71,6 +71,7 @@ export default function TourDetail() {
     };
   }, [tourId]);
   const grades = useMemo(() => gradeColors(profile), [profile]);
+  const speeds = useMemo(() => speedColors(profile), [profile]);
   // Cursor verschwindet ein paar Sekunden nach dem Loslassen
   const [cur, setCur, releaseCur] = useFadingCursor<{ art: string; i: number }>();
   const [edit, setEdit] = useState<{ name: string; notes: string; rating: number | null; sport: string; cols: number[] } | null>(null);
@@ -357,7 +358,8 @@ export default function TourDetail() {
             <ChartHead title="Tempo" art="tempo" icon={Gauge} />
             <ProfileChart
               unit="km/h"
-              color={c.route}
+              color={c.elevation}
+              bands={speeds?.colors}
               minRange={5}
               data={profile.map((p) => ({ x: p.d, y: p.speed == null ? null : p.speed * 3.6 }))}
               background={profile.map((p) => p.ele)}
@@ -367,7 +369,7 @@ export default function TourDetail() {
               onHold={setHolding}
               label={(i) => `${kmh(profile[i].speed)} · ${km(profile[i].d)}`}
             />
-            <SpeedLegend />
+            {speeds && <SpeedLegendBlock steps={speeds.steps} height={profile.some((p) => p.ele != null)} />}
             <ValueGrid
               columns={2}
               items={[
@@ -597,7 +599,7 @@ export default function TourDetail() {
       <PhotoViewer photos={photos} index={photo} onClose={() => setPhoto(null)} />
 
       <View style={{ position: 'absolute', left: -2000, top: 0 }} pointerEvents="none">
-        <ShareCard ref={shareRef} tour={tour} sportName={sport?.name ?? 'Tour'} mapImage={snap} peaks={peaks} profile={profile} grades={grades} />
+        <ShareCard ref={shareRef} tour={tour} sportName={sport?.name ?? 'Tour'} mapImage={snap} peaks={peaks} profile={profile} grades={grades} speeds={speeds} />
       </View>
       <OptionSheet
         visible={menu}
