@@ -49,12 +49,14 @@ type ButtonProps = {
   fixed?: boolean;
   /** größere Schrift, im Fenster beim Planen */
   big?: boolean;
+  /** Symbol über dem Wort, für drei Knöpfe in einer Zeile */
+  stacked?: boolean;
 };
 
 /** Höhe aller Knöpfe mit Text */
 export const BUTTON_HEIGHT = 44;
 
-export function Button({ title, icon: Icon, onPress, variant = 'primary', disabled, style, fixed, big }: ButtonProps) {
+export function Button({ title, icon: Icon, onPress, variant = 'primary', disabled, style, fixed, big, stacked }: ButtonProps) {
   const c = useColors();
   // Gesperrt sind alle Knöpfe gleich grau, sonst sieht ein grüner Knopf nur blass aus
   const bg = disabled ? c.surface2 : { primary: c.accent, secondary: c.surface2, danger: c.danger, dark: c.text, surface: c.surface }[variant];
@@ -64,7 +66,7 @@ export function Button({ title, icon: Icon, onPress, variant = 'primary', disabl
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.85 : 1 }, style]}
+      style={({ pressed }) => [styles.button, stacked && styles.stacked, { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.85 : 1 }, style]}
     >
       {Icon && <Icon size={18} color={fg} strokeWidth={2.2} />}
       <Text style={{ flexShrink: 1, color: fg, fontSize: big ? 17 : 15, fontWeight: '600' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={!fixed} maxFontSizeMultiplier={1.2}>{title}</Text>
@@ -141,6 +143,7 @@ export function ValueGrid({ items, columns = 3, large, gap = 14, fixed }: { item
 
 const styles = StyleSheet.create({
   button: { minHeight: BUTTON_HEIGHT, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  stacked: { flexDirection: 'column', gap: 3, paddingHorizontal: 6, borderRadius: radius.l },
   round: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });
