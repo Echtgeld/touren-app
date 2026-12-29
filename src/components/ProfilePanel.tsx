@@ -41,8 +41,6 @@ export function ProfilePanel({ head, values, legend, zoomText, onReset, ...chart
   );
 }
 
-export const gradeText = (g: number | null) => (g == null ? '–' : `${g.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`);
-
 const styles = StyleSheet.create({
   panel: { ...floatPanel, height: PROFILE_PANEL_HEIGHT, padding: PAD, gap: ROW_GAP },
   head: { height: HEAD_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 8 },

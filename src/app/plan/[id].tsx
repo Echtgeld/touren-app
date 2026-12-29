@@ -1,7 +1,7 @@
-import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, OfflineManager, UserLocation } from '@maplibre/maplibre-react-native';
+import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { usePreventRemove } from '@react-navigation/native';
 import { router, Stack, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
-import { ArrowLeft, ArrowLeftRight, CalendarCheck, CalendarX, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, House, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
+import { ArrowLeft, ArrowLeftRight, CalendarCheck, CalendarX, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CloudCheck, CloudDownload, Copy, Ellipsis, Eye, EyeOff, House, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,21 +9,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppMap } from '@/components/AppMap';
 import { MapCamera } from '@/components/MapCamera';
 import { MapHint } from '@/components/MapHint';
+import { OfflineButton } from '@/components/OfflineButton';
+import { RegionLayer } from '@/components/RegionLayer';
 import { MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { GradeLayer } from '@/components/GradeLayer';
 import { GradeLegend } from '@/components/GradeLegend';
 import { PlanPeaksSheet } from '@/components/PeakList';
 import { useFadingCursor } from '@/components/ProfileChart';
-import { gradeText, PROFILE_PANEL_HEIGHT, ProfilePanel } from '@/components/ProfilePanel';
+import { PROFILE_PANEL_HEIGHT, ProfilePanel } from '@/components/ProfilePanel';
 import { ElevationCard, PeaksCard, WaysCard } from '@/components/TourCards';
 import { type PeakArea, peakArea, PeakLayer, PeakPin } from '@/components/PeakLayer';
 import { type RoundStart, RoundTripSheet } from '@/components/RoundTripSheet';
 import { DoneMark } from '@/components/TourRow';
 import { SportPicker } from '@/components/SportPicker';
-import { Button, RoundButton, ValueGrid } from '@/components/ui';
+import { SixValues } from '@/components/Tiles';
+import { Button, RoundButton } from '@/components/ui';
 import { deletePlan, getLastSport, getPlan, getSetting, getSport, listTours, renamePlan, sportWord, savePlan, setPlanDone, setPlanRating, setSetting, speedKindOf, tourSports } from '@/lib/db';
 import { dateLong, duration, km, kmh, meters, kmExact } from '@/lib/format';
-import { climbText, gradeAt, gradeColors, haversine, type ProfilePoint } from '@/lib/geo';
+import { climbText, gradeColors, haversine, type ProfilePoint } from '@/lib/geo';
 import { sharePlanGpx } from '@/lib/importExport';
 import { getHome, homePlace } from '@/lib/home';
 import { type Peak, peaksInBounds } from '@/lib/peaks';
@@ -35,10 +38,12 @@ import { type RoundTrip, sameTrip, suggestRoundTrips } from '@/lib/roundTrip';
 import { doneAt, linkPlans } from '@/lib/planLink';
 import type { Place } from '@/lib/placeSearch';
 import { otherWayBack, sharedPart } from '@/lib/returnWay';
+import { elevationValues } from '@/lib/profileValues';
 import { brouterProfile, draftRoute, knownRoute, lengthOf, type LngLat, mixedRoute, rememberShapes, type RouteDraft, type RouteResult, routeFromLine, type RoutePoint, type WayMix } from '@/lib/routing';
-import { boxOf, fitBox } from '@/lib/mapFit';
+import { type Box, boxOf, fitBox } from '@/lib/mapFit';
+import { alertCovered, regionFrames, regionWith, saveRegion, useRegions } from '@/lib/offline';
 import { FLOAT_GAP, floatPanel, MAP_BUTTON, mapTop, POINT, radius, shadow, SIDE_WIDTH, useColors } from '@/theme/colors';
-import { MAP_TYPES, useMapType } from '@/theme/map';
+import { useMapType } from '@/theme/map';
 import { BottomSheet } from '@/components/BottomSheet';
 import { OptionSheet } from '@/components/OptionSheet';
 import { PlaceSheet } from '@/components/PlaceSheet';
@@ -1119,24 +1124,28 @@ export default function PlanEditor() {
     });
   }
 
-  /** Karte „Standard“ entlang der Route für unterwegs ohne Netz speichern */
-  async function saveOffline() {
+  // Offline-Karte, in der die ganze Route liegt. Ragt sie nach einer Änderung heraus, gilt sie wieder als nicht gespeichert.
+  const { regions, reload: reloadRegions } = useRegions();
+  const saved = useMemo(() => (route && bbox ? regionWith(bbox, regions) : null), [route, bbox, regions]);
+  const [frameOn, setFrameOn] = useState(false);
+  const savedId = saved?.id;
+  useEffect(() => setFrameOn(false), [savedId]);
+  const savedFrame = useMemo(() => (saved ? regionFrames([saved]) : null), [savedId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Wolken-Knopf: Karte „Standard“ entlang der Route speichern, danach den Rahmen ein- und ausblenden */
+  async function onOffline() {
+    if (saved) {
+      if (!frameOn) cameraRef.current?.fitBounds(saved.bounds, { padding: fit, duration: 700 });
+      return setFrameOn(!frameOn);
+    }
     if (!bbox) return;
     const pad = 0.01;
+    const bounds: Box = [bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad];
     try {
-      OfflineManager.setTileCountLimit(200000);
-      await waiting(OfflineManager.createPack(
-        {
-          mapStyle: MAP_TYPES[0].style as string,
-          bounds: [bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad],
-          minZoom: 10,
-          maxZoom: 15,
-          metadata: { name: `Tour: ${name || 'Planung'}` },
-        },
-        () => {},
-        (_p, err) => Alert.alert('Download-Fehler', err.message),
-      ));
-      Alert.alert('Offline-Karte wird geladen', 'Den Fortschritt siehst du unter Einstellungen → Karten → Offline-Karten verwalten.');
+      const covered = regionWith(bbox, await reloadRegions());
+      if (covered) return alertCovered(covered);
+      await waiting(saveRegion(`Tour: ${name || 'Planung'}`, bounds));
+      await reloadRegions();
     } catch (e) {
       Alert.alert('Offline-Karte nicht möglich', String(e));
     }
@@ -1312,23 +1321,18 @@ export default function PlanEditor() {
   const timeLabel = own == null ? (times?.mode === 'durchschnitt' ? 'Zeit' : 'Ø-Zeit') : times?.mode === 'beide' ? `Zeit (Ø ${shortTime(shownTimes!.average, own)})` : 'Deine Zeit';
   const none = draft ? '…' : '–';
   const values = (
-    <ValueGrid
-      fixed
-      large
-      gap={8}
-      columns={3}
+    <SixValues
       items={[
         { label: timeLabel, value: shownTimes ? duration(own ?? shownTimes.average) : none },
         { label: 'Distanz', value: shown ? kmExact(shown.distance) : none },
-        { label: 'Gipfel', value: shown ? String(routePeaks.length) : none },
+        { label: 'Ø-Tempo', value: shown && times && times.main > 0 ? kmh(shown.distance / times.main) : none },
         { label: 'Aufstieg', value: shown?.routed ? meters(shown.ascent) : none },
         { label: 'Abstieg', value: shown?.routed ? meters(shown.descent) : none },
-        { label: 'Ø-Tempo', value: shown && times && times.main > 0 ? kmh(shown.distance / times.main) : none },
+        { label: 'Gipfel', value: shown ? String(routePeaks.length) : none },
       ]}
     />
   );
-  // Im Fenster hebt sich eine Kachel dunkler (hell: getönt) ab, so wie sonst von der Seite
-  const card = { backgroundColor: c.bg, padding: 14, shadowOpacity: 0, elevation: 0 };
+  const profileValues = elevationValues(gradePoints, cursor, stats, true);
   const details = route && (
     <>
       {times && times.mode !== 'durchschnitt' && times.own == null && (
@@ -1345,12 +1349,12 @@ export default function PlanEditor() {
       )}
       {/* Dieselben Kacheln wie auf der Seite einer gefahrenen Tour */}
       <View style={{ gap: 12, paddingTop: 12 }}>
+        {routePeaks.length > 0 && <PeaksCard peaks={routePeaks} onPress={showPeak} />}
         {eles.length > 1 && (
           <ElevationCard
-            style={card}
+            values={profileValues}
             data={profile}
             grades={grades}
-            stats={stats}
             cursor={cursor}
             onCursor={setCursor}
             onRelease={releaseCursor}
@@ -1358,18 +1362,14 @@ export default function PlanEditor() {
             onOpen={() => (steepView ? closeSteep() : setSteep(true))}
           />
         )}
-        {ways && <WaysCard style={card} ways={ways} />}
-        {routePeaks.length > 0 && <PeaksCard style={card} peaks={routePeaks} onPress={showPeak} />}
+        {ways && <WaysCard ways={ways} />}
       </View>
     </>
   );
-  const at = cursor != null ? profile[cursor] : null;
   const steepPanel = route && (
     <ProfilePanel
       head={<Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }} allowFontScaling={false}>Höhenprofil</Text>}
-      values={at
-        ? [{ label: `von ${kmExact(route.distance)}`, value: kmExact(at.x) }, { label: 'Höhe', value: meters(at.y) }, { label: 'Steigung', value: gradeText(gradeAt(gradePoints, cursor!)) }]
-        : [{ label: 'Aufstieg', value: meters(stats.ascent) }, { label: 'Abstieg', value: meters(stats.descent) }, { label: 'Höchster Punkt', value: meters(stats.max) }, { label: 'Tiefster Punkt', value: meters(stats.min) }]}
+      values={profileValues}
       data={profile}
       unit="m"
       color={c.elevation}
@@ -1417,7 +1417,7 @@ export default function PlanEditor() {
           extras={[
             // Sportart als Knopf auf der Karte (spart die Zeile unten)
             <SportPicker key="sport" sports={sports} value={sport} onChange={(s) => { setSport(s); setDirty(true); }} mapButton />,
-            route && !IS_WEB && <MapRoundButton key="offline" icon={CloudDownload} label="Karte offline speichern" onPress={saveOffline} />,
+            route && !IS_WEB && <OfflineButton key="offline" region={saved} active={frameOn} onPress={onOffline} />,
           ]}
           controls={[
             <PeakButton key="gipfel" peaks={peakSwitch} />,
@@ -1450,6 +1450,7 @@ export default function PlanEditor() {
               <Layer id="meine-linien" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#7048E8', 'line-width': 2.5, 'line-opacity': 0.55 }} />
             </GeoJSONSource>
           )}
+          {frameOn && savedFrame && <RegionLayer all={savedFrame} />}
           {drawn && (
             <GeoJSONSource id="plan" data={partsFeature(drawn, true)}>
               <Layer id="plan-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': steepView ? 0 : 1 }} />
@@ -1606,7 +1607,7 @@ export default function PlanEditor() {
           </View>
         )}
         {pin && (
-          <View onLayout={(e) => setPinH(Math.round(e.nativeEvent.layout.height))} style={[styles.panel, { backgroundColor: c.surface }, shadow, pc && { right: undefined, width: 420, borderRadius: radius.l }]}>
+          <View onLayout={(e) => setPinH(Math.round(e.nativeEvent.layout.height))} style={[styles.panel, { backgroundColor: c.bg }, shadow, pc && { right: undefined, width: 420, borderRadius: radius.l }]}>
             <View style={{ height: 48, paddingLeft: 4, justifyContent: 'center' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 34 }}>
                 <Text style={{ flexShrink: 1, fontSize: 17, lineHeight: 24, fontWeight: '700', color: c.text }} numberOfLines={1} allowFontScaling={false}>{pinIsStart && pin.title === 'Wegpunkt' ? 'Startpunkt' : pin.title}</Text>
@@ -1657,7 +1658,7 @@ export default function PlanEditor() {
             {finish}
           </PlanSheet>
         ) : (
-          <View onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))} style={[styles.panel, { backgroundColor: c.surface }, shadow]}>
+          <View onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))} style={[styles.panel, { backgroundColor: c.bg }, shadow]}>
             {intro}
             {quick}
             {tools}
@@ -1674,7 +1675,7 @@ export default function PlanEditor() {
 
       {/* PC-Ansicht: Seitenleiste neben der Karte */}
       {pc && (
-        <View style={[styles.side, { backgroundColor: c.surface }, shadow]}>
+        <View style={[styles.side, { backgroundColor: c.bg }, shadow]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{mapButtons}</View>
           {points.length > 1 ? <ScrollView scrollEnabled={!holding} style={styles.sideList} contentContainerStyle={{ paddingRight: 16 - SCROLLBAR }}>{values}{details}</ScrollView> : intro}
           {points.length < 2 && quick}
@@ -1700,7 +1701,7 @@ export default function PlanEditor() {
           ...(planId ? [done ? { id: 'open', label: 'Als offen markieren', icon: <CalendarX size={22} color={c.text} /> } : { id: 'done', label: 'Als gemacht markieren', icon: <CalendarCheck size={22} color={c.text} /> }] : []),
           { id: 'list', label: 'Wegpunkte als Liste', icon: <List size={22} color={c.text} /> },
           { id: 'mine', label: showMine ? 'Meine Touren ausblenden' : 'Meine Touren einblenden', icon: showMine ? <EyeOff size={22} color={c.text} /> : <Eye size={22} color={c.text} /> },
-          ...(route && !IS_WEB ? [{ id: 'offline', label: 'Karte offline speichern', icon: <CloudDownload size={22} color={c.text} /> }] : []),
+          ...(route && !IS_WEB ? [{ id: 'offline', label: !saved ? 'Karte offline speichern' : frameOn ? 'Offline-Bereich ausblenden' : 'Offline-Bereich einblenden', icon: saved ? <CloudCheck size={22} color={c.text} /> : <CloudDownload size={22} color={c.text} /> }] : []),
           ...(planId && route ? [{ id: 'copy', label: 'Als neue Planung speichern', icon: <Copy size={22} color={c.text} /> }] : []),
           ...(route ? [{ id: 'gpx', label: IS_WEB ? 'GPX speichern' : 'GPX teilen', icon: <Share2 size={22} color={c.text} /> }] : []),
           ...(planId ? [{ id: 'delete', label: 'Löschen', icon: <Trash size={22} color={c.danger} /> }] : []),
@@ -1717,7 +1718,7 @@ export default function PlanEditor() {
             if (id === 'done' || id === 'open') markDone(id === 'done');
             if (id === 'list') setListOpen(true);
             if (id === 'mine') toggleMine();
-            if (id === 'offline') saveOffline();
+            if (id === 'offline') onOffline();
             if (id === 'copy') saveAsNew();
             if (id === 'gpx') save((nid) => sharePlanGpx(nid));
             if (id === 'delete') confirmDelete();

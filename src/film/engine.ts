@@ -392,12 +392,12 @@ export function createFilm(box: HTMLElement, { maplibregl, Mp4Muxer }: Deps, dat
       g.globalAlpha = intro;
       heading(ix, y + 22, iw);
       g.fillStyle = TEXT;
-      fit(`${data.stats[0].value}  ·  ${data.stats[1].value}  ·  ${data.stats[2].value} ${data.stats[2].label}`, ix, y + PANEL.intro - 20, iw, 18, 600);
+      fit(`${data.stats[0].value}  ·  ${data.stats[1].value}  ·  ${data.stats[3].value} ${data.stats[3].label}`, ix, y + PANEL.intro - 20, iw, 18, 600);
     }
     if (live > 0) {
       g.globalAlpha = live;
       const text = track[indexAt(d)].text;
-      const items = [{ label: 'Distanz', value: text[0] }, ...(hasEle ? [{ label: 'Höhe', value: text[1] }] : []), { label: 'Zeit', value: text[2] }];
+      const items = [{ label: 'Zeit', value: text[2] }, { label: 'Distanz', value: text[0] }, ...(hasEle ? [{ label: 'Höhe', value: text[1] }] : [])];
       if (data.wide) {
         values(items, ix, y + 62, 380, 27);
         drawProfile(ix + 400, y + 20, iw - 400, PANEL.live - 40, d / total);

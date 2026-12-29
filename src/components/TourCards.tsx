@@ -6,9 +6,9 @@ import { Pressable, type StyleProp, Text, type ViewStyle } from 'react-native';
 import { GradeLegend } from '@/components/GradeLegend';
 import { PeakPin } from '@/components/PeakLayer';
 import { ProfileChart } from '@/components/ProfileChart';
-import { Card, SectionTitle, ValueGrid } from '@/components/ui';
+import { Card, SectionTitle, type Value, ValueGrid } from '@/components/ui';
 import { WayBar } from '@/components/WayBar';
-import { km, meters } from '@/lib/format';
+import { meters } from '@/lib/format';
 import type { WayMix } from '@/lib/routing';
 import { useColors } from '@/theme/colors';
 
@@ -35,11 +35,12 @@ export function CardHead({ title, icon: Icon, onPress }: { title: string; icon: 
 type Height = number | null;
 
 /** Kachel „Höhenprofil“ */
-export function ElevationCard({ data, grades, stats, cursor, onCursor, onRelease, onHold, onOpen, style }: {
+export function ElevationCard({ values, data, grades, cursor, onCursor, onRelease, onHold, onOpen, style }: {
+  /** vier Werte über dem Diagramm (`elevationValues`), beim Ziehen die der Stelle */
+  values: Value[];
   /** x in Metern, y Höhe */
   data: { x: number; y: Height }[];
   grades: (string | null)[];
-  stats: { ascent: Height; descent: Height; max: Height; min: Height };
   cursor: number | null;
   onCursor: (i: number) => void;
   onRelease: () => void;
@@ -52,6 +53,7 @@ export function ElevationCard({ data, grades, stats, cursor, onCursor, onRelease
   return (
     <Card style={[{ gap: 14 }, style]}>
       <CardHead title="Höhenprofil" icon={TrendingUp} onPress={onOpen} />
+      <ValueGrid items={values} columns={4} fixed />
       <ProfileChart
         unit="m"
         color={c.elevation}
@@ -61,18 +63,8 @@ export function ElevationCard({ data, grades, stats, cursor, onCursor, onRelease
         onCursor={onCursor}
         onRelease={onRelease}
         onHold={onHold}
-        label={(i) => `${meters(data[i].y)} · ${km(data[i].x)}`}
       />
       <GradeLegend />
-      <ValueGrid
-        columns={2}
-        items={[
-          { label: 'Aufstieg', value: meters(stats.ascent) },
-          { label: 'Abstieg', value: meters(stats.descent) },
-          { label: 'Höchster Punkt', value: meters(stats.max) },
-          { label: 'Tiefster Punkt', value: meters(stats.min) },
-        ]}
-      />
     </Card>
   );
 }

@@ -120,6 +120,24 @@ export default function CompareScreen() {
             <RideLabel tour={b} color={colorB} />
           </View>
 
+          <Card style={{ gap: 2 }}>
+            <SectionTitle icon={Scale}>Werte</SectionTitle>
+            <View style={styles.row} onLayout={(e) => setTableWidth(e.nativeEvent.layout.width)}>
+              <Text style={styles.label} />
+              <Head color={colorA} label="ältere" />
+              <Head color={colorB} label="neuere" />
+              <Text style={[styles.cell, { color: c.muted, fontSize: 13 }]} numberOfLines={1}>Differenz</Text>
+            </View>
+            {rows.map((r) => (
+              <View key={r.label} style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+                <Text style={[styles.label, { color: c.muted }]} numberOfLines={1} allowFontScaling={false}>{r.label}</Text>
+                <Text style={[styles.cell, { color: c.text, fontWeight: '700', fontSize: valueSize }]} numberOfLines={1} allowFontScaling={false}>{r.a}</Text>
+                <Text style={[styles.cell, { color: c.text, fontWeight: '700', fontSize: valueSize }]} numberOfLines={1} allowFontScaling={false}>{r.b}</Text>
+                <Text style={[styles.cell, { color: trendColor(c, r.better), fontWeight: r.better ? '700' : '400', fontSize: valueSize }]} numberOfLines={1} allowFontScaling={false}>{r.d}</Text>
+              </View>
+            ))}
+          </Card>
+
           {timed && samples.length > 0 && (
             <>
               <Card style={{ gap: 12 }}>
@@ -159,24 +177,6 @@ export default function CompareScreen() {
               </Card>
             </>
           )}
-
-          <Card style={{ gap: 2 }}>
-            <SectionTitle icon={Scale}>Werte</SectionTitle>
-            <View style={styles.row} onLayout={(e) => setTableWidth(e.nativeEvent.layout.width)}>
-              <Text style={styles.label} />
-              <Head color={colorA} label="ältere" />
-              <Head color={colorB} label="neuere" />
-              <Text style={[styles.cell, { color: c.muted, fontSize: 13 }]} numberOfLines={1}>Differenz</Text>
-            </View>
-            {rows.map((r) => (
-              <View key={r.label} style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-                <Text style={[styles.label, { color: c.muted }]} numberOfLines={1} allowFontScaling={false}>{r.label}</Text>
-                <Text style={[styles.cell, { color: c.text, fontWeight: '700', fontSize: valueSize }]} numberOfLines={1} allowFontScaling={false}>{r.a}</Text>
-                <Text style={[styles.cell, { color: c.text, fontWeight: '700', fontSize: valueSize }]} numberOfLines={1} allowFontScaling={false}>{r.b}</Text>
-                <Text style={[styles.cell, { color: trendColor(c, r.better), fontWeight: r.better ? '700' : '400', fontSize: valueSize }]} numberOfLines={1} allowFontScaling={false}>{r.d}</Text>
-              </View>
-            ))}
-          </Card>
         </ScrollView>
       </View>
     </>

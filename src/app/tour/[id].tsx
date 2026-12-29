@@ -11,7 +11,7 @@ import { Chip } from '@/components/Chip';
 import { LocateButton, MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { OptionSheet } from '@/components/OptionSheet';
-import { HeightHint } from '@/components/ChartLegend';
+import { HeightHint, SpeedLegend } from '@/components/ChartLegend';
 import { NameDialog } from '@/components/NameDialog';
 import { CardHead, ElevationCard, PeaksCard, WaysCard } from '@/components/TourCards';
 import { fetchTourWays } from '@/lib/tourWays';
@@ -32,11 +32,12 @@ import { markerEmoji, markerLabel } from '@/lib/markers';
 import { useTourPhotos } from '@/lib/photos';
 import { tourPlace } from '@/lib/places';
 import { dateLong, duration, durationExact, km, kmh, meters, time, kmExact } from '@/lib/format';
-import { bounds, buildProfile, gradeColors, toLineString } from '@/lib/geo';
+import { bounds, buildProfile, gradeColors, toLineString, speedColors } from '@/lib/geo';
+import { elevationValues, speedValues } from '@/lib/profileValues';
 import { planFromTour, shareTourGpx } from '@/lib/importExport';
 import { BottomSheet } from '@/components/BottomSheet';
 import { SportSymbol } from '@/components/SportSymbol';
-import { Tiles } from '@/components/Tiles';
+import { SixValues } from '@/components/Tiles';
 import { IS_WEB, SCROLLBAR, usePcLayout } from '@/lib/platform';
 import { fitBox } from '@/lib/mapFit';
 import { FLOAT_GAP, MAP_BUTTON, mapTop, radius, SIDE_WIDTH, useColors } from '@/theme/colors';
@@ -61,6 +62,7 @@ export default function TourDetail() {
   const shape = useMemo(() => toLineString(points), [points]);
   const bbox = useMemo(() => bounds(points), [points]);
   const profile = useMemo(() => buildProfile(points, speedKindOf(tour?.sport)), [points, tour?.sport]);
+  const speeds = useMemo(() => speedColors(profile), [profile]);
   // Ältere Touren: Höhen aus dem Geländemodell einmal nachladen (braucht Internet)
   useEffect(() => {
     let alive = true;
@@ -285,12 +287,14 @@ export default function TourDetail() {
             )}
           </View>
 
-          <Tiles
+          <SixValues
             items={[
               { label: 'Zeit', value: duration(tour.moving_time) },
               { label: 'Distanz', value: kmExact(tour.distance) },
               { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
               { label: 'Aufstieg', value: meters(tour.ascent) },
+              { label: 'Abstieg', value: meters(tour.descent) },
+              { label: 'Gipfel', value: String(peaks.length) },
             ]}
           />
 
@@ -306,9 +310,9 @@ export default function TourDetail() {
           )}
 
           <ElevationCard
+            values={elevationValues(profile, cur?.art === 'hoehe' ? cur.i : null, { ascent: tour.ascent, descent: tour.descent, max: tour.max_ele, min: tour.min_ele })}
             data={elevation}
             grades={grades}
-            stats={{ ascent: tour.ascent, descent: tour.descent, max: tour.max_ele, min: tour.min_ele }}
             cursor={cur?.art === 'hoehe' ? cur.i : null}
             onCursor={(i) => setCur({ art: 'hoehe', i })}
             onRelease={releaseCur}
@@ -318,9 +322,12 @@ export default function TourDetail() {
 
           <Card style={{ gap: 14 }}>
             <CardHead title="Tempo" icon={Gauge} onPress={() => openProfile('tempo')} />
+            <ValueGrid items={speedValues(profile, cur?.art === 'tempo' ? cur.i : null, tour)} columns={4} fixed />
             <ProfileChart
               unit="km/h"
               color={c.elevation}
+              bands={speeds?.colors}
+              fill={false}
               minRange={5}
               data={profile.map((p) => ({ x: p.d, y: p.speed == null ? null : p.speed * 3.6 }))}
               background={profile.map((p) => p.ele)}
@@ -328,18 +335,9 @@ export default function TourDetail() {
               onCursor={(i) => setCur({ art: 'tempo', i })}
               onRelease={releaseCur}
               onHold={setHolding}
-              label={(i) => `${kmh(profile[i].speed)} · ${km(profile[i].d)}`}
             />
+            {speeds && <SpeedLegend {...speeds} />}
             {profile.some((p) => p.ele != null) && <HeightHint />}
-            <ValueGrid
-              columns={2}
-              items={[
-                { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
-                { label: 'Max. Tempo', value: kmh(tour.max_speed) },
-                { label: 'Gesamtzeit', value: duration(tour.total_time) },
-                { label: 'Bewegungszeit', value: duration(tour.moving_time) },
-              ]}
-            />
           </Card>
 
           {!ride && (

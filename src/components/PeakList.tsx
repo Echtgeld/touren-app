@@ -1,9 +1,8 @@
-import { Check, Map as MapIcon, Plus, X } from 'lucide-react-native';
+import { Check, Map as MapIcon, X } from 'lucide-react-native';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet, CheckBox, SheetFooter } from '@/components/BottomSheet';
-import { Chip } from '@/components/Chip';
 import { PeakPin } from '@/components/PeakLayer';
 import { SortButton } from '@/components/SortButton';
 import { Button } from '@/components/ui';
@@ -43,7 +42,11 @@ export function PeakRows({ choice: { reached, inView, show, sort }, view, me, pl
   }, [listed, show, sort, ref, planned]);
   return (
     <>
-      {planned.chosen.length > 0 && <Text style={[styles.group, { color: c.muted }]}>In der Planung</Text>}
+      {/* Wovon aus gemessen wird, steht nur einmal oben, in den Zeilen wäre es abgeschnitten */}
+      <View style={styles.groupRow}>
+        <Text style={[styles.group, { flex: 1, color: c.muted }]}>{planned.chosen.length > 0 ? 'In der Planung' : 'Gipfel'}</Text>
+        <Text style={[styles.group, { color: c.muted, fontWeight: '400' }]}>{me ? 'Distanz zu dir' : 'Distanz zur Kartenmitte'}</Text>
+      </View>
       {[...planned.chosen.map((p) => ({ p, d: ref ? peakDist(ref, p) : 0 })), ...list.rows].map(({ p, d }, i) => {
         const r = reached.get(p.id);
         const on = chosen.some((x) => x.id === p.id);
@@ -55,7 +58,7 @@ export function PeakRows({ choice: { reached, inView, show, sort }, view, me, pl
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1}>{p.name}</Text>
                 <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
-                  {planned.passed.has(p.id) && !planned.chosen.some((x) => x.id === p.id) ? 'An der Route · ' : ''}{me ? `${km(d)} von dir entfernt` : `${km(d)} von der Kartenmitte`}{r ? ` · ${r.count}× erreicht` : ''}
+                  {planned.passed.has(p.id) && !planned.chosen.some((x) => x.id === p.id) ? 'An der Route · ' : ''}{km(d)}{r ? ` · ${r.count}× erreicht` : ''}
                 </Text>
               </View>
               <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>{meters(p.ele)}</Text>
@@ -77,13 +80,15 @@ export function PeakRows({ choice: { reached, inView, show, sort }, view, me, pl
   );
 }
 
-/** Zeile über der Liste: Sortieren und, sobald etwas angehakt ist, „Auswahl löschen“ */
+/** Alle vier Knöpfe der Gipfelliste: je zwei in einer Reihe, gleich breit und gleich hoch */
+export const PEAK_BUTTON = { flex: 1, flexBasis: 0, paddingHorizontal: 0 } as const;
+
+/** Zeile über der Liste: Sortieren und „Auswahl löschen“, ohne Haken ausgegraut */
 export function PeakListBar({ choice, chosen, onClear }: { choice: PeakChoice; chosen: Peak[]; onClear: () => void }) {
-  const c = useColors();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-      <SortButton fields={PEAK_SORTS} value={choice.sort} onChange={choice.setSort} fit />
-      {chosen.length > 0 && <Chip fit label="Auswahl löschen" icon={<X size={15} color={c.text} />} onPress={onClear} />}
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <SortButton fields={PEAK_SORTS} value={choice.sort} onChange={choice.setSort} half />
+      <Button fixed variant="secondary" style={PEAK_BUTTON} icon={X} title="Auswahl löschen" disabled={!chosen.length} onPress={onClear} />
     </View>
   );
 }
@@ -91,13 +96,9 @@ export function PeakListBar({ choice, chosen, onClear }: { choice: PeakChoice; c
 export const peakListTitle = (show: PeakChoice['show']) => (show === 'Alle' ? 'Alle Gipfel' : `${show} Gipfel`);
 
 /** Knopf, der die Auswahl in die offene Planung übernimmt */
-export function ApplyPeaksButton({ planned, chosen, wanted, onPress }: { planned: PlannedPeaks; chosen: Peak[]; /** was übernommen wird, auf der Karte auch der nur angetippte Gipfel */ wanted: Peak[]; onPress: () => void }) {
-  const changed = !samePeaks(chosen, planned.chosen);
-  const can = !samePeaks(wanted, planned.chosen);
-  const title = !can
-    ? planned.chosen.length ? 'Keine Änderung' : 'Gipfel anhaken'
-    : !changed ? 'Zur Planung hinzufügen' : planned.chosen.length ? 'Planung aktualisieren' : `${chosen.length} Gipfel hinzufügen`;
-  return <Button style={{ flex: 1 }} icon={changed && planned.chosen.length ? Check : Plus} title={title} disabled={!can} onPress={onPress} />;
+export function ApplyPeaksButton({ planned, chosen, onPress }: { planned: PlannedPeaks; chosen: Peak[]; onPress: () => void }) {
+  // Immer dieselbe Beschriftung, ohne Änderung ausgegraut
+  return <Button fixed style={PEAK_BUTTON} icon={Check} title="Übernehmen" disabled={samePeaks(chosen, planned.chosen)} onPress={onPress} />;
 }
 
 /** Gipfelliste über der offenen Planung. Sie liegt direkt darauf, deshalb führt das X ohne Umweg über die Gipfelkarte zurück. */
@@ -130,8 +131,8 @@ export function PlanPeaksSheet({ view, me, planned, onApply, onMap, onClose }: {
       fixed={<View style={{ paddingVertical: 6 }}><PeakListBar choice={choice} chosen={chosen} onClear={() => setChosen([])} /></View>}
       footer={(
         <SheetFooter>
-          <Button icon={MapIcon} title="Karte" variant="secondary" onPress={() => leave(() => onMap(chosen))} />
-          <ApplyPeaksButton planned={planned} chosen={chosen} wanted={chosen} onPress={() => leave(() => onApply(chosen))} />
+          <Button fixed style={PEAK_BUTTON} icon={MapIcon} title="Karte" variant="secondary" onPress={() => leave(() => onMap(chosen))} />
+          <ApplyPeaksButton planned={planned} chosen={chosen} onPress={() => leave(() => onApply(chosen))} />
         </SheetFooter>
       )}
     >
@@ -142,5 +143,6 @@ export function PlanPeaksSheet({ view, me, planned, onApply, onMap, onClose }: {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth },
+  groupRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
   group: { fontSize: 13, fontWeight: '600', paddingTop: 12, paddingBottom: 2 },
 });

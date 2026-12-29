@@ -78,7 +78,7 @@ export function PlanSheet({ values, sections, children, open, onOpen, still, max
   const part = (a: number, b: number) => at.interpolate({ inputRange: [1, 2], outputRange: [a, b], extrapolate: 'clamp' });
 
   return (
-    <View {...pan.panHandlers} style={[styles.sheet, { backgroundColor: c.surface }, shadow]}>
+    <View {...pan.panHandlers} style={[styles.sheet, { backgroundColor: c.bg }, shadow]}>
       <SheetHandle label={open ? 'Tourdaten zuklappen' : 'Tourdaten aufklappen'} onPress={() => onOpen(!open)} />
       <Animated.View style={{ height: part(valuesH, full) }} onTouchStart={() => { inList.current = true; }} onTouchEnd={() => { inList.current = false; }} onTouchCancel={() => { inList.current = false; }}>
         <ScrollView
