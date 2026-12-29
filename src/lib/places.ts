@@ -4,7 +4,7 @@ import { IS_WEB } from './platform';
 import { haversine } from './geo';
 import { getSetting, getStartPlace, listTours, setSetting, setStartPlace, setTourPlace, toursWithoutPlace } from './db';
 
-/** Ortsnamen über Apples Kartendienst ermitteln (sendet nur den Startpunkt). Abschaltbar im Profil. */
+/** Ortsnamen über Apples Kartendienst ermitteln (sendet Startpunkte und das Zuhause). Abschaltbar unter Einstellungen → Darstellung. */
 export const placeNamesEnabled = () => getSetting('placeNames') !== '0';
 export const setPlaceNamesEnabled = (on: boolean) => setSetting('placeNames', on ? '1' : '0');
 
@@ -46,8 +46,8 @@ function addressText(street?: string | null, nr?: string | null, zip?: string | 
   return [[street, nr], [zip, city]].map((x) => x.filter(Boolean).join(' ')).filter(Boolean).join(', ') || null;
 }
 
-/** Für Listen: Das Land steht nur im Ausland dabei */
-export const shortPlace = (place: string | null) => place && place.replace(/, (Deutschland|Germany)$/, '');
+/** Ort und Land am Start einer Tour. Sind Ortsnamen ausgeschaltet, auch die schon ermittelten nicht zeigen. */
+export const tourPlace = (t: { place: string | null }) => (placeNamesEnabled() ? t.place : null);
 
 /** Auf etwa 100 m gerundet, damit Planungen vom selben Parkplatz nur einmal gefragt werden */
 const startKey = ([lon, lat]: readonly number[]) => `${lat.toFixed(3)},${lon.toFixed(3)}`;

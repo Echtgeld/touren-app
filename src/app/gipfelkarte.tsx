@@ -1,12 +1,12 @@
 import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
-import { router, Stack, useFocusEffect } from 'expo-router';
-import { ArrowLeft, List, LocateFixed, Navigation, Signpost, X } from 'lucide-react-native';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { ArrowLeft, Check, ChevronRight, List, LocateFixed, Plus, Signpost, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
-import { BottomSheet } from '@/components/BottomSheet';
+import { BottomSheet, CheckBox, SheetFooter } from '@/components/BottomSheet';
 import { MapCamera } from '@/components/MapCamera';
 import { MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { peakLabel, peakNameStyle } from '@/components/PeakLayer';
@@ -18,6 +18,7 @@ import { dateLong, km, meters } from '@/lib/format';
 import { parseSort, PEAK_SORTS, sorter, type Sorting, sortText } from '@/lib/sort';
 import { peakDist, thinPeaks } from '@/lib/peakMap';
 import { type Peak, peaksInBounds } from '@/lib/peaks';
+import { handPeaks } from '@/lib/peakPick';
 import { usePeakSwitch } from '@/lib/peakSwitch';
 import { summarizePeaks } from '@/lib/peakStats';
 import { NO_LOCATION, SCROLLBAR, usePcLayout } from '@/lib/platform';
@@ -33,12 +34,17 @@ type View_ = { center: LngLat; zoom: number; bounds: [number, number, number, nu
 
 const LIST_MAX = 60;
 
-/** Karte der Gipfel: welche noch fehlen, welche erreicht sind. Antippen und gleich eine Tour dorthin planen. */
+/**
+ * Karte der Gipfel: welche noch fehlen, welche erreicht sind. Einen oder mehrere auswählen und eine Tour dorthin planen.
+ * Aus einer Planung geöffnet (planung=1) kommen die gewählten Gipfel in diese Planung.
+ */
 export default function PeakMap() {
   const c = useColors();
   const pc = usePcLayout();
   const insets = useSafeAreaInsets();
   const appActive = useAppActive();
+  const { planung, mitte } = useLocalSearchParams<{ planung?: string; /** lon,lat,zoom */ mitte?: string }>();
+  const adding = planung === '1';
   const { mapStyle } = useMapType('gipfel');
   const cameraRef = useRef<CameraRef>(null);
   const peakSwitch = usePeakSwitch('gipfel');
@@ -52,16 +58,33 @@ export default function PeakMap() {
     setSortState(s);
     setSetting('peakMapSort', sortText(s));
   };
-  const [picked, setPicked] = useState<Peak | null>(null);
-  const [listOpen, setListOpen] = useState(false);
+  const [picked, setPickedState] = useState<Peak | null>(null);
+  // Angehakte Gipfel, auch außerhalb des Ausschnitts
+  const [chosen, setChosen] = useState<Peak[]>([]);
+  const isChosen = (p: Peak) => chosen.some((x) => x.id === p.id);
+  const toggle = (p: Peak) => setChosen((l) => (l.some((x) => x.id === p.id) ? l.filter((x) => x.id !== p.id) : [...l, p]));
+  // Ein Gipfel aus der Liste fährt die Karte dorthin. Die Liste behält so lange ihren Ausschnitt und ihre Stelle.
+  const [kept, setKept] = useState<View_ | null>(null);
+  const scrolled = useRef(0);
+  const setPicked = (p: Peak | null) => {
+    setPickedState(p);
+    if (!p) releaseList();
+  };
+  function releaseList() {
+    setKept(null);
+    scrolled.current = 0;
+  }
+  // Aus einer Planung geht es gleich zur Liste
+  const [listOpen, setListOpen] = useState(adding && !pc);
   const [panelH, setPanelH] = useState(170);
   const markerHit = useRef(0);
   const top = mapTop(insets.top);
   // Startansicht. Nach einer Pause der App (die Karte wird neu angelegt) wieder dieselbe Stelle zeigen.
+  const from = useMemo(() => (mitte ? mitte.split(',').map(Number) : null), [mitte]);
   const lastView = useRef(view);
   lastView.current = view;
   const start = useMemo(
-    () => ({ center: lastView.current?.center ?? center ?? undefined, zoom: lastView.current?.zoom ?? 10.3 }),
+    () => ({ center: lastView.current?.center ?? center ?? undefined, zoom: lastView.current?.zoom ?? from?.[2] ?? 10.3 }),
     [center, appActive], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
@@ -77,7 +100,9 @@ export default function PeakMap() {
   useEffect(() => {
     const pos = currentPosition();
     pos.then(setMe);
-    startCenter(pos).then(setCenter);
+    if (from) setCenter([from[0], from[1]]);
+    else startCenter(pos).then(setCenter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const reached = useMemo(() => new Map(summarizePeaks(visits).list.map((x) => [x.id, x])), [visits]);
@@ -88,14 +113,16 @@ export default function PeakMap() {
   }, [visits]);
 
   // Alles im sichtbaren Ausschnitt, höchste zuerst
-  const { missing, done } = useMemo(() => {
-    if (!view) return { missing: [], done: [] };
-    const [w, s, e, n] = view.bounds;
+  const inView = useCallback((v: View_ | null) => {
+    if (!v) return { missing: [], done: [] };
+    const [w, s, e, n] = v.bounds;
     return {
-      missing: peaksInBounds(view.bounds, Infinity).filter((p) => !reached.has(p.id)),
+      missing: peaksInBounds(v.bounds, Infinity).filter((p) => !reached.has(p.id)),
       done: places.filter((p) => p.lon >= w && p.lon <= e && p.lat >= s && p.lat <= n),
     };
-  }, [view, reached, places]);
+  }, [reached, places]);
+  const { missing, done } = useMemo(() => inView(view), [inView, view]);
+  const listed = useMemo(() => (kept ? inView(kept) : { missing, done }), [inView, kept, missing, done]);
 
   const shownMissing = useMemo(() => (show === 'Erreichte' || !view ? [] : thinPeaks(missing, view.zoom)), [missing, show, view]);
   const shownDone = show === 'Fehlende' ? [] : done;
@@ -111,14 +138,14 @@ export default function PeakMap() {
   }), [shownMissing, peakSwitch.names]);
 
   const names = peakNameStyle([0, 0.8]);
-  const ref = me ?? view?.center ?? null;
+  const ref = me ?? (kept ?? view)?.center ?? null;
   const list = useMemo(() => {
-    const all = [...(show === 'Erreichte' ? [] : missing), ...(show === 'Fehlende' ? [] : done)].map((p) => ({ p, d: ref ? peakDist(ref, p) : 0 }));
+    const all = [...(show === 'Erreichte' ? [] : listed.missing), ...(show === 'Fehlende' ? [] : listed.done)].map((p) => ({ p, d: ref ? peakDist(ref, p) : 0 }));
     if (sort.by === 'distanz') all.sort(sorter(sort.dir, (a, b) => a.d - b.d));
     // Gipfel ohne Höhenangabe stehen in beiden Richtungen am Ende
     else all.sort((a, b) => Number(a.p.ele == null) - Number(b.p.ele == null) || sorter<typeof a>(sort.dir, (x, y) => (x.p.ele ?? 0) - (y.p.ele ?? 0))(a, b));
     return { rows: all.slice(0, LIST_MAX), total: all.length };
-  }, [missing, done, show, sort, ref]);
+  }, [listed, show, sort, ref]);
 
   /** Nächstgelegener gezeigter Gipfel zur getippten Stelle, höchstens 28 Punkte entfernt */
   function onMapPress(at: LngLat) {
@@ -133,12 +160,14 @@ export default function PeakMap() {
         best = p;
       }
     }
-    setPicked(best);
+    if (best) setPickedState(best);
+    else setPicked(null);
   }
 
   function pickFromList(p: Peak) {
     setListOpen(false);
-    setPicked(p);
+    setPickedState(p);
+    setKept((k) => k ?? view);
     cameraRef.current?.flyTo({ center: [p.lon, p.lat], zoom: Math.max(view?.zoom ?? 13, 13), duration: 700 });
   }
 
@@ -149,7 +178,26 @@ export default function PeakMap() {
     cameraRef.current?.flyTo({ center: pos, zoom: 11, duration: 700 });
   }
 
-  const plan = (p: Peak) => router.push({ pathname: '/plan/[id]', params: { id: 'neu', ziel: `${p.lon},${p.lat}`, zielName: p.name } });
+  /** Die angehakten Gipfel, sonst der gerade gewählte */
+  const wanted = chosen.length ? chosen : picked ? [picked] : [];
+  function plan() {
+    setListOpen(false);
+    if (adding) {
+      handPeaks(wanted);
+      router.back();
+    } else if (wanted.length === 1) {
+      const [p] = wanted;
+      router.push({ pathname: '/plan/[id]', params: { id: 'neu', ziel: `${p.lon},${p.lat}`, zielName: p.name } });
+    } else {
+      router.push({ pathname: '/plan/[id]', params: { id: 'neu', gipfel: wanted.map((p) => `${p.lon},${p.lat}`).join(';') } });
+    }
+  }
+  const many = `${chosen.length} Gipfel`;
+  const planTitle = adding
+    ? chosen.length ? `${many} zur Planung hinzufügen` : 'Zur Planung hinzufügen'
+    : chosen.length ? `Tour mit ${many}${chosen.length > 1 ? 'n' : ''} planen` : 'Tour hierher planen';
+  // In jedem Zustand an derselben Stelle, ohne Auswahl grau
+  const planButton = <Button style={{ flex: 1 }} icon={adding ? Plus : Signpost} title={wanted.length ? planTitle : 'Gipfel antippen oder anhaken'} disabled={!wanted.length} onPress={plan} />;
 
   const back = <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} />;
   const filter = <Segmented options={SHOW} value={show} onChange={setShow} />;
@@ -166,11 +214,14 @@ export default function PeakMap() {
               ? [meters(picked.ele), me && `${km(peakDist(me, picked))} von dir entfernt`].filter(Boolean).join(' · ')
               : !view ? ' ' : missing.length + done.length === 0 ? 'Hier sind keine Gipfel hinterlegt' : `${missing.length.toLocaleString('de-DE')} fehlen dir noch`}
           </Text>
-          <Text style={{ fontSize: 15, lineHeight: 20, color: c.muted }} numberOfLines={1}>
-            {picked
-              ? been ? `${been.count}× erreicht · zuletzt ${dateLong(been.lastAt)}` : 'Noch nicht erreicht'
-              : `${done.length.toLocaleString('de-DE')} hast du schon erreicht`}
-          </Text>
+          <Pressable disabled={!been} hitSlop={8} onPress={() => been && router.push(`/tour/${been.lastTour}`)} accessibilityRole={been ? 'link' : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Text style={{ flexShrink: 1, fontSize: 15, lineHeight: 20, color: been ? c.accentText : c.muted }} numberOfLines={1}>
+              {picked
+                ? been ? `${been.count}× erreicht · zuletzt ${dateLong(been.lastAt)}` : 'Noch nicht erreicht'
+                : `${done.length.toLocaleString('de-DE')} hast du schon erreicht`}
+            </Text>
+            {been && <ChevronRight size={16} color={c.accentText} />}
+          </Pressable>
         </View>
         {picked && (
           <Pressable hitSlop={10} onPress={() => setPicked(null)} accessibilityLabel="Auswahl aufheben">
@@ -179,15 +230,20 @@ export default function PeakMap() {
         )}
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
+        {!pc && <Button style={{ flex: 1 }} icon={List} title={picked ? 'Zur Liste' : 'Als Liste zeigen'} variant="secondary" onPress={() => setListOpen(true)} />}
         {picked ? (
-          <>
-            {been && <Button style={{ flex: 1 }} icon={Navigation} title="Letzte Tour" variant="secondary" onPress={() => router.push(`/tour/${been.lastTour}`)} />}
-            <Button style={{ flex: 1 }} icon={Signpost} title={been ? 'Tour planen' : 'Tour hierher planen'} onPress={() => plan(picked)} />
-          </>
-        ) : (
-          <Button style={{ flex: 1 }} icon={List} title="Als Liste zeigen" variant="secondary" onPress={() => setListOpen(true)} />
+          <Button
+            style={[{ flex: 1 }, isChosen(picked) && { backgroundColor: c.accentSoft }]}
+            icon={isChosen(picked) ? Check : Plus}
+            title={isChosen(picked) ? 'Ausgewählt' : 'Auswählen'}
+            variant="secondary"
+            onPress={() => toggle(picked)}
+          />
+        ) : chosen.length > 0 && (
+          <Button style={{ flex: 1 }} icon={X} title="Auswahl aufheben" variant="secondary" onPress={() => setChosen([])} />
         )}
       </View>
+      {!pc && <View style={{ flexDirection: 'row' }}>{planButton}</View>}
     </View>
   );
 
@@ -205,6 +261,9 @@ export default function PeakMap() {
               </Text>
             </View>
             <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>{meters(p.ele)}</Text>
+            <Pressable hitSlop={{ top: 14, bottom: 14, left: 8, right: 12 }} onPress={() => toggle(p)} accessibilityRole="checkbox" accessibilityLabel={`${p.name} auswählen`} accessibilityState={{ checked: isChosen(p) }}>
+              <CheckBox on={isChosen(p)} />
+            </Pressable>
           </Pressable>
         );
       })}
@@ -213,7 +272,7 @@ export default function PeakMap() {
           ? 'Keine Gipfel in diesem Ausschnitt. Verschiebe die Karte oder zoome heraus. Enthalten sind Deutschland, Österreich, die Schweiz und Südtirol.'
           : list.total > LIST_MAX
             ? `${LIST_MAX} von ${list.total.toLocaleString('de-DE')} Gipfeln. Zoome näher heran, um die übrigen zu sehen.`
-            : 'Die Liste zeigt die Gipfel im sichtbaren Ausschnitt der Karte.'}
+            : 'Die Liste zeigt die Gipfel im Ausschnitt der Karte.'}
       </Text>
     </>
   );
@@ -239,6 +298,8 @@ export default function PeakMap() {
             onRegionDidChange={(e) => {
               const v = e.nativeEvent;
               setView({ center: v.center as LngLat, zoom: v.zoom, bounds: v.bounds as View_['bounds'] });
+              // Am PC steht die Liste neben der Karte: Von Hand verschoben, zeigt sie wieder den sichtbaren Ausschnitt
+              if (pc && v.userInteraction) releaseList();
             }}
             onPress={(e) => onMapPress(e.nativeEvent.lngLat as LngLat)}
           >
@@ -255,7 +316,7 @@ export default function PeakMap() {
                 lngLat={[p.lon, p.lat]}
                 onPress={() => {
                   markerHit.current = Date.now();
-                  setPicked(p);
+                  setPickedState(p);
                 }}
               >
                 <PeakPin />
@@ -266,6 +327,19 @@ export default function PeakMap() {
                 <View pointerEvents="none" style={styles.ring}><PeakPin open={!been} /></View>
               </MapMarker>
             )}
+            {chosen.map((p) => (
+              <MapMarker
+                key={`a${p.id}`}
+                id={`angehakt${p.id}`}
+                lngLat={[p.lon, p.lat]}
+                onPress={() => {
+                  markerHit.current = Date.now();
+                  setPickedState(p);
+                }}
+              >
+                <View style={[styles.tick, { backgroundColor: c.accent }]}><Check size={18} color={c.onAccent} strokeWidth={3} /></View>
+              </MapMarker>
+            ))}
           </AppMap>
         ) : (
           <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', gap: 10 }]}>
@@ -296,10 +370,14 @@ export default function PeakMap() {
           </Text>
           {sortButton}
           <ScrollView style={styles.sideList} contentContainerStyle={{ paddingRight: 16 - SCROLLBAR }}>{rows}</ScrollView>
+          <View style={{ flexDirection: 'row' }}>{planButton}</View>
         </View>
       ) : (
-        <BottomSheet visible={listOpen} title={show === 'Alle' ? 'Alle Gipfel' : `${show} Gipfel`} onClose={() => setListOpen(false)}>
-          <View style={{ paddingVertical: 6 }}>{sortButton}</View>
+        <BottomSheet visible={listOpen} title={show === 'Alle' ? 'Alle Gipfel' : `${show} Gipfel`} onClose={() => setListOpen(false)}
+          fixed={<View style={{ paddingVertical: 6 }}>{sortButton}</View>}
+          footer={<SheetFooter>{planButton}</SheetFooter>}
+          scrolled={scrolled}
+        >
           {rows}
         </BottomSheet>
       )}
@@ -314,6 +392,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, lineHeight: 24, fontWeight: '800' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth },
   ring: { padding: 4, borderRadius: 22, borderWidth: 3, borderColor: '#E03131', backgroundColor: 'rgba(255,255,255,0.7)' },
+  tick: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   side: { width: SIDE_WIDTH, padding: 16, gap: 14 },
   // Scrollbalken am Rand neben den Höhenangaben
   sideList: { flex: 1, marginRight: -16, ...({ scrollbarGutter: 'stable' } as object) },

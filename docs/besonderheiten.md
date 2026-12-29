@@ -214,12 +214,16 @@ Code: `src/lib/duplicates.ts`. Doppelt heißt: gleiche Gegend und mindestens die
 
 ## Gipfel in deiner Nähe
 
-Code: `src/app/gipfelkarte.tsx`, `src/lib/peakMap.ts`.
+Code: `src/app/gipfelkarte.tsx`, `src/lib/peakMap.ts`, `src/lib/peakPick.ts`.
 
 - **Fehlt** ist jeder benannte Gipfel der eingebauten Liste, den noch keine Tour erreicht hat (näher als 50 m, alle Sportarten und Jahre).
 - **Ausdünnen:** Unter Zoomstufe 13 steht je Feld von etwa 46 Bildschirmpunkten nur der höchste Gipfel. Die Felder hängen an der Erde, damit beim Verschieben keine Gipfel verschwinden. Die Zahlen und die Liste zählen trotzdem alle im Ausschnitt.
 - **Liste:** höchstens 60 Gipfel. Distanz ist Luftlinie vom Standort, ohne Standort von der Kartenmitte.
 - **Tour dorthin:** Planen öffnet sich mit dem Gipfel als Ziel (`ziel=lon,lat`). Ohne Standort oder mit „Anderer Start“ fragt das Fenster zuerst nach dem Start.
+- **Zur Liste:** Nach der Wahl aus der Liste behält sie ihren Ausschnitt und ihre Stelle, bis die Auswahl mit dem X endet.
+- **Mehrere Gipfel:** `gipfel=lon,lat;lon,lat`. Erst mit dem Start wird die kürzeste Reihenfolge berechnet, in Luftlinie (bis 8 Gipfel alle Möglichkeiten, darüber angenähert). Der letzte Gipfel ist das Ziel.
+- **Aus einer Planung** (`planung=1`): Die Planung bleibt darunter offen, die Gipfel kommen über `handPeaks`/`takePeaks` zurück und werden dort eingefügt, wo der Umweg am kleinsten ist.
+- **Zahl „Gipfel“ beim Planen:** Gezählt wird nur, was der Weg höchstens 50 m entfernt berührt. Führt kein Weg bis ganz hinauf, fehlt der Gipfel in der Zahl.
 
 ## Gipfel beim Aufzeichnen
 
@@ -283,11 +287,23 @@ Code: `src/lib/roundTrip.ts`.
 - **Auswahl:** bis zu vier Runden, bewertet nach Länge, doppelt gegangenem Weg und Gipfeln. Test mit BRouter: 10 km gewünscht ergab 9,8 bis 11 km, 15 km mit Gipfeln 14,9 bis 16,9 km. Dauer je nach Auslastung des Dienstes 20 Sekunden bis gut eineinhalb Minuten, die erste gute Runde erscheint sofort.
 - **Start:** wählbar (Punkt A, Markierung, Standort, Zuhause, Suche, Tippen auf die Karte). Die Vorschläge bleiben bis zum Speichern oder Verlassen, auch wenn die Route von Hand geändert wurde. Eine Runde aus der laufenden Suche ersetzt keine Änderung von Hand.
 
+## Aufklappbare Fenster und Hinweise
+
+- **Strich statt Pfeil:** `SheetHandle` und `useSwipe` (`src/components/SheetHandle.tsx`). Antippen und Wischen machen überall dasselbe, einen Pfeil gibt es nicht.
+- **Hinweise über Karten:** immer `src/components/MapHint.tsx` (mittig, rund). Gelb heißt: Tippe jetzt auf die Karte.
+- **Rundungen:** Eingabe- und Auswahlfelder haben `radius.l` wie das Suchfeld.
+
+## Satellit mit Ortsnamen
+
+Code: `src/theme/map.ts`. Die Namen kommen als Vektorkacheln von OpenFreeMap und liegen über den Luftbildern von Esri. Die kleinen Vorschaubilder (`thumbStyle`) bleiben ohne Namen.
+
 ## Kartenansicht der Touren und Gipfel-Knopf
 
 Code: `src/lib/startGroups.ts`, `src/components/ToursOverview.tsx`, `src/lib/peakSwitch.ts`.
 
 - **Zahlen und Symbole:** Startpunkte werden je Zoomstufe selbst zusammengefasst, damit bekannt ist, ab wann sich eine Zahl teilt. Ein Tipp zoomt genau dorthin. Starts im Umkreis von 100 m gelten als derselbe Startplatz: Die Zahl bekommt ein kleines Karten-Symbol, und das Fenster zeigt die Touren zum Durchwischen, neueste zuerst.
-- **Heatmap:** Ausschnitt und Zoom bleiben beim Umschalten. Neu eingepasst wird nur beim ersten Öffnen, bei geänderten Filtern und über „Ganze Tour“.
+- **Auswahl:** Mit gewählter Tour stehen nur sie und ihr Sport-Symbol auf der Karte, bis das X oder ein Tipp auf die freie Karte sie aufhebt.
+- **Heatmap:** Ausschnitt und Zoom bleiben beim Umschalten und beim Wechsel zur Liste, solange die App läuft. Neu eingepasst wird nur beim ersten Öffnen, bei geänderten Filtern und über „Ganze Tour“.
 - **Gipfel-Knopf:** drei Stufen (aus, ein, mit Name und Höhe), je Karte in den Einstellungen der Datenbank gemerkt. „Aus“ blendet auch erreichte Gipfel aus. Nur auf der Gipfelkarte fehlt „aus“.
+- **Ereignisse am iPhone:** `e.nativeEvent` ist dort leer, sobald die Ereignis-Funktion fertig ist. Werte zuerst auslesen, nie erst in `setX((prev) => … e.nativeEvent …)`. Sonst schließt sich die App, am PC fällt es nicht auf (Ort-Filter und Offline-Karten in 00.00.137).
 - **Wegpunkt auf einem Gipfel:** höchstens 35 m daneben. Er bekommt das Berg-Symbol, die übrigen Punkte werden ohne Lücke gezählt.

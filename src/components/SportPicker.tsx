@@ -37,5 +37,5 @@ export function SportPicker({ sports, value, onChange, compact, mapButton, style
 
 const styles = StyleSheet.create({
   compact: { height: BUTTON_HEIGHT, gap: 10, paddingVertical: 0, borderRadius: radius.pill },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.m, paddingVertical: 10, paddingHorizontal: 14 },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.l, paddingVertical: 10, paddingHorizontal: 14 },
 });

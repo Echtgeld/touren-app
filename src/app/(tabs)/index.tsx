@@ -1,7 +1,7 @@
 import { type CameraRef, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Expand, Flag, House, LocateFixed, MapPin, MapPinPlus, Mountain, Navigation, Pause, Play, Route as RouteIcon, Settings, Signpost, Square, Undo2, X } from 'lucide-react-native';
+import { ChevronRight, Ellipsis, Expand, Flag, House, LocateFixed, MapPin, MapPinPlus, Mountain, Navigation, Pause, Play, Route as RouteIcon, Settings, Signpost, Square, Undo2, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppMap } from '@/components/AppMap';
 import { PlaceSheet } from '@/components/PlaceSheet';
 import { MapCamera } from '@/components/MapCamera';
+import { MapHint } from '@/components/MapHint';
 import { HomeSheet } from '@/components/HomeSheet';
 import { LocationSheet } from '@/components/LocationSheet';
 import { MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
@@ -17,12 +18,12 @@ import { type PeakArea, PeakLayer, peakArea, PeakPin } from '@/components/PeakLa
 import { BottomSheet, SheetRow } from '@/components/BottomSheet';
 import { OptionSheet } from '@/components/OptionSheet';
 import { ProfileChart } from '@/components/ProfileChart';
-import { RecordingSettings } from '@/components/RecordingSettings';
+import { AnnounceSheet } from '@/components/RecordingSettings';
 import { RouteLayer } from '@/components/RouteLayer';
 import { SportPicker } from '@/components/SportPicker';
 import { type SheetStage, SwipeSheet } from '@/components/SwipeSheet';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
-import { Button, RoundButton } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { addMarker, deletePlan, getLastSport, getPlan, getPoints, getRecordingState, getSetting, getSport, getTour, lastPoint, markAsRide, RIDE, speedKindOf, savePlan, listMarkers, listSports, type Marker, type RecordingState, setSetting, type Sport } from '@/lib/db';
 import { clock, distanceParts, meterParts, meters, type Parts, speedParts } from '@/lib/format';
 import { avgSpeedReady, buildProfile, computeStats, haversine, type ProfilePoint, toLineString, type TourStats } from '@/lib/geo';
@@ -230,9 +231,9 @@ export default function RecordScreen() {
     }
     const perm = await ensurePermissions();
     if (perm === 'denied') {
-      Alert.alert('Standort nicht freigegeben', 'Bitte erlaube Summit den Standortzugriff in den Einstellungen.', [
+      Alert.alert('Standort nicht freigegeben', 'Bitte erlaube Summit den Standort in den iPhone-Einstellungen.', [
         { text: 'Abbrechen', style: 'cancel' },
-        { text: 'Einstellungen', onPress: () => Linking.openSettings() },
+        { text: 'iPhone-Einstellungen', onPress: () => Linking.openSettings() },
       ]);
       return;
     }
@@ -240,7 +241,7 @@ export default function RecordScreen() {
     if (perm === 'foreground') {
       Alert.alert(
         'Hinweis',
-        'Ohne „Immer“-Standortzugriff stoppt die Aufzeichnung, wenn der Bildschirm aus ist. Ändern kannst du das unter Einstellungen → Apps → Summit → Standort.',
+        'Ohne „Immer“-Standortzugriff stoppt die Aufzeichnung, wenn der Bildschirm aus ist. Ändern kannst du das in den iPhone-Einstellungen unter Apps → Summit → Standort.',
       );
     }
     setStats(null);
@@ -694,9 +695,7 @@ export default function RecordScreen() {
 
       {busy && !guide && (
         <View pointerEvents="none" style={[styles.notes, { top: insets.top + 12 }]}>
-          <View style={[styles.pill, { backgroundColor: c.surface }, shadow]}>
-            <Text style={{ color: c.text, fontWeight: '600', fontSize: 13 }}>{busy}</Text>
-          </View>
+          <MapHint text={busy} />
         </View>
       )}
 
@@ -727,22 +726,9 @@ export default function RecordScreen() {
       {recording && !(busy && !guide) && !(guide && stage === 2) && (
         <View pointerEvents="box-none" style={[styles.notes, { top: insets.top + (guide ? (nav || busy ? 84 : 64) : 12) }]}>
           {freshPeak && (
-            <Pressable
-              onPress={() => setPeakSheet(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Erreichte Gipfel anzeigen"
-              style={[styles.pill, { backgroundColor: c.surface }, shadow]}
-            >
-              <PeakPin size={22} />
-              <Text style={{ flexShrink: 1, color: c.text, fontWeight: '700', fontSize: 15 }} numberOfLines={1}>{`Gipfel erreicht: ${freshPeak.name}`}</Text>
-            </Pressable>
+            <MapHint icon={<PeakPin size={22} />} text={`Gipfel erreicht: ${freshPeak.name}`} onPress={() => setPeakSheet(true)} />
           )}
-          {standing && (
-            <View style={[styles.pill, { backgroundColor: c.surface }, shadow]}>
-              <Pause size={14} color={c.accent} />
-              <Text style={{ color: c.text, fontWeight: '600', fontSize: 13 }}>Auto-Pause · Bewegungszeit steht</Text>
-            </View>
-          )}
+          {standing && <MapHint icon={<Pause size={16} color={c.accent} />} text="Auto-Pause · Bewegungszeit steht" />}
         </View>
       )}
 
@@ -822,7 +808,7 @@ export default function RecordScreen() {
         {recording ? (
           <View style={[styles.fixed, { backgroundColor: c.surface2 }]}>
             <View style={styles.timeRow}>
-              {/* gleiche Spalten wie „Pause“ und „Beenden“ darunter, der Pfeil liegt am Rand darüber */}
+              {/* gleiche Spalten wie „Pause“ und „Beenden“ darunter */}
               <View style={styles.timeCell}>
                 <Text style={[styles.time, { color: c.text }]}>{clock(stats?.movingTime ?? 0)}</Text>
                 <Text style={[styles.label, { color: c.muted }]}>Bewegungszeit</Text>
@@ -831,7 +817,6 @@ export default function RecordScreen() {
                 <Text style={[styles.time, { color: c.text }]}>{clock(stats?.totalTime ?? 0)}</Text>
                 <Text style={[styles.label, { color: c.muted }]}>Gesamtzeit</Text>
               </View>
-              <RoundButton variant="surface" style={styles.fold} icon={stage === 0 ? ChevronUp : ChevronDown} label={stage === 0 ? 'Werte aufklappen' : 'Fenster zuklappen'} onPress={() => setStage(stage === 0 ? 1 : 0)} />
             </View>
             <View style={styles.buttons}>
               {/* wie bei Komoot: „Fortsetzen“ zeigt schon, dass pausiert ist */}
@@ -878,8 +863,7 @@ export default function RecordScreen() {
         onClose={() => setTourMenu(false)}
       />
 
-      <BottomSheet visible={moreSettings} title="Ansagen und Hinweise" onClose={() => setMoreSettings(false)}>
-        <RecordingSettings short />
+      <AnnounceSheet visible={moreSettings} onClose={() => setMoreSettings(false)}>
         <Button
           style={{ marginTop: 14 }}
           variant="secondary"
@@ -890,7 +874,7 @@ export default function RecordScreen() {
             router.navigate('/einstellungen');
           }}
         />
-      </BottomSheet>
+      </AnnounceSheet>
 
       <BottomSheet visible={peakSheet && recording} title="Erreichte Gipfel" onClose={() => setPeakSheet(false)}>
         {reached.map((p) => (
@@ -927,11 +911,10 @@ const styles = StyleSheet.create({
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 6 },
   guideChip: {
     position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, gap: 2,
-    paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.card,
+    paddingHorizontal: 16, paddingVertical: 10, borderRadius: radius.l,
   },
   guideRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   notes: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, gap: 8, alignItems: 'center' },
-  pill: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
   page: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 4 },
   cell: { width: '50%', alignItems: 'center', paddingHorizontal: 2 },
   valueRow: { textAlign: 'center' },
@@ -943,7 +926,6 @@ const styles = StyleSheet.create({
   fixed: { borderRadius: radius.card, padding: 10, gap: 6 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   timeCell: { flex: 1, alignItems: 'center' },
-  fold: { position: 'absolute', right: 0 },
   time: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   buttons: { flexDirection: 'row', gap: 10 },
 });

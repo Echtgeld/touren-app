@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
   side: { width: 360, height: 258, alignSelf: 'center', marginRight: 24, borderRadius: radius.l, padding: 18 },
   body: { flex: 1, gap: 10 },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  tile: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, paddingHorizontal: 12, borderRadius: radius.m },
+  tile: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, paddingHorizontal: 14, borderRadius: radius.l },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   thumb: { width: 96, height: 96, borderRadius: 10 },
   tick: { position: 'absolute', right: 6, bottom: 6, width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },

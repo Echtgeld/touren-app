@@ -153,7 +153,7 @@ export default function OfflineMaps() {
 
 const styles = StyleSheet.create({
   mapBox: { height: 320, borderRadius: radius.card, overflow: 'hidden', borderWidth: 1 },
-  input: { borderRadius: radius.m, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
+  input: { borderRadius: radius.l, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
 });

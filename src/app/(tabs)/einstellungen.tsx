@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ArchiveRestore, BookOpen, ChevronDown, ChevronUp, Boxes, Check, Download, Dumbbell, FolderHeart, ImagePlus, Route, Send, SunMoon, Target, HardDriveDownload, Info, Map as MapIcon, MapPin, Pencil, Plus, RefreshCw, ShieldCheck, Trash } from 'lucide-react-native';
+import { ArchiveRestore, BookOpen, ChevronDown, ChevronUp, Boxes, Check, Download, Dumbbell, FolderHeart, ImagePlus, Route, Send, SunMoon, HardDriveDownload, Info, Map as MapIcon, Pencil, Plus, RefreshCw, ShieldCheck, Trash } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
@@ -56,7 +56,6 @@ export default function SettingsScreen() {
   };
   const [goalYear, setGoalYear] = useState(getSetting('goalYear') ?? '');
   const [goalWeek, setGoalWeek] = useState(getSetting('goalWeek') ?? '');
-  const goalHint = goalYear || goalWeek ? [goalYear && `${goalYear} km im Jahr`, goalWeek && `${goalWeek} km pro Woche`].filter(Boolean).join(', ') : 'Noch kein Ziel gesetzt.';
   const [theme, setTheme] = useState<ThemeMode>(getThemeMode());
   const [backupDays, setBackupDays] = useState(daysSinceBackup());
 
@@ -136,10 +135,11 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: c.bg }} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[{ padding: 16, gap: 12, paddingBottom: barSpace + 24 }, PAGE]}>
+      <GroupTitle first>Du</GroupTitle>
       <Section
         lead={<Avatar emoji={avatar} size={44} />}
         title={profileName || 'Mein Profil'}
-        hint="Name und Profilbild ändern."
+        hint="Name, Profilbild, Zuhause und Ziele."
       >
         <TextInput
           value={profileName}
@@ -182,9 +182,22 @@ export default function SettingsScreen() {
             }
           }}
         />
+        <SubTitle>Zuhause</SubTitle>
+        <HomeSection />
+        <SubTitle>Ziele</SubTitle>
+        {goalRow('Jahresziel', goalYear, (v) => {
+          setGoalYear(v);
+          setSetting('goalYear', v);
+        })}
+        {goalRow('Wochenziel', goalWeek, (v) => {
+          setGoalWeek(v);
+          setSetting('goalWeek', v);
+        })}
+        <Text style={{ fontSize: 13, color: c.muted }}>In Kilometern, alle Sportarten zusammen. Der Fortschritt steht in der Statistik.</Text>
       </Section>
 
-      <Section icon={Dumbbell} title="Sportarten" count={sports.length} hint="Sportarten anlegen, umbenennen, sortieren oder entfernen. Die Reihenfolge gilt für die Auswahl beim Aufzeichnen.">
+      <Section icon={Dumbbell} title="Sportarten" count={sports.length} hint="Anlegen, umbenennen, sortieren oder entfernen.">
+        <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>Die Reihenfolge gilt überall, wo du eine Sportart auswählst.</Text>
         {sports.map((s, i) => {
           return (
             <View key={s.id} style={[styles.row, { borderBottomColor: c.line }]}>
@@ -209,7 +222,7 @@ export default function SettingsScreen() {
           <SportSymbol icon="car" />
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ fontSize: 17, color: c.text }}>Fahrt</Text>
-            <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>Für Bus und Auto, zählt nirgends mit. Bei den Touren zeigt der Knopf „Fahrten“ sie.</Text>
+            <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>Für Bus und Auto, zählt nirgends mit. Bei den Touren über die drei Punkte → Fahrten zeigen.</Text>
           </View>
         </View>
         <Button
@@ -221,7 +234,7 @@ export default function SettingsScreen() {
         />
       </Section>
 
-      <Section icon={FolderHeart} title="Sammlungen" count={cols.length} hint="Neue Sammlungen legst du beim Bearbeiten einer Tour an.">
+      <Section icon={FolderHeart} title="Sammlungen" count={cols.length} hint="Neue legst du bei einer Tour an.">
         {cols.length === 0 && <Text style={{ fontSize: 13, color: c.muted }}>Noch keine Sammlungen.</Text>}
         {cols.map((x) => (
           <View key={x.id} style={[styles.row, { borderBottomColor: c.line }]}>
@@ -249,9 +262,54 @@ export default function SettingsScreen() {
         ))}
       </Section>
 
+      <GroupTitle>Aufzeichnen und Planen</GroupTitle>
+      {!IS_WEB && (
+      <Section icon={Route} title="Aufzeichnung" hint="Ansagen und Hinweise, Akku-Sparmodus, Spur an Wege anpassen.">
+        <RecordingSettings />
+      </Section>
+      )}
+
+      <PlanTimeSection sports={sports} />
+
+      <SameRouteSection />
+
+      {!IS_WEB && <VoiceSection />}
+
+      <GroupTitle>Ansicht</GroupTitle>
+      <Section icon={SunMoon} title="Darstellung" hint={`${theme === 'auto' ? (IS_WEB ? 'Wie am PC eingestellt.' : 'Wie am iPhone eingestellt.') : theme === 'hell' ? 'Immer hell.' : 'Immer dunkel.'} Ort und Land: ${places ? 'an' : 'aus'}.`}>
+        <Segmented
+          options={THEMES}
+          value={theme === 'auto' ? 'Automatisch' : theme === 'hell' ? 'Hell' : 'Dunkel'}
+          onChange={(v) => {
+            const m = v === 'Hell' ? 'hell' : v === 'Dunkel' ? 'dunkel' : 'auto';
+            setTheme(m);
+            setThemeMode(m);
+          }}
+        />
+        <View style={styles.settingRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>Ort und Land anzeigen</Text>
+            <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
+              Zeigt Ort und Land am Start jeder Tour und Planung, z. B. Sonthofen, Deutschland.
+            </Text>
+          </View>
+          <Switch {...SWITCH}
+            value={places}
+            trackColor={{ true: c.accent }}
+            onValueChange={(v) => {
+              setPlaces(v);
+              setPlaceNamesEnabled(v);
+            }}
+          />
+        </View>
+        <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
+          {`Dafür bekommt ${IS_WEB ? 'Photon (OpenStreetMap)' : 'Apples Kartendienst'} den Startpunkt, und deinen Standort, wenn du ihn als Zuhause festlegst.`}
+        </Text>
+      </Section>
+
       <Section icon={MapIcon} title="Karten" hint={`Kartentyp: ${mapType.label}.${IS_WEB ? '' : ' Offline-Karten laden.'}`}>
         <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
-          Standard für alle Karten. Stellst du auf einer Karte um, gilt das nur dort. Planen startet immer mit „Standard“.
+          Stellst du auf einer Karte um, gilt das nur dort. Eine Änderung hier gilt wieder für alle anderen Karten. Planen hat einen eigenen Kartentyp, am Anfang „Standard“.
         </Text>
         <View style={styles.chips}>
           {MAP_TYPES.map((m) => {
@@ -268,73 +326,8 @@ export default function SettingsScreen() {
 
       <DefaultsSection sports={sports} />
 
-      <SameRouteSection />
-
-      <HomeSection />
-
-      <PlanTimeSection sports={sports} />
-
-      {!IS_WEB && <VoiceSection />}
-
-      {!IS_WEB && (
-      <Section icon={Route} title="Aufzeichnung" hint="Sprachansagen, Hinweise im Display, Akku-Sparmodus, Spur an Wege anpassen.">
-        <RecordingSettings />
-      </Section>
-      )}
-
-      <Section icon={Target} title="Ziele" hint={goalHint}>
-        {goalRow('Jahresziel', goalYear, (v) => {
-          setGoalYear(v);
-          setSetting('goalYear', v);
-        })}
-        {goalRow('Wochenziel', goalWeek, (v) => {
-          setGoalWeek(v);
-          setSetting('goalWeek', v);
-        })}
-        <Text style={{ fontSize: 13, color: c.muted }}>In Kilometern, alle Sportarten zusammen. Der Fortschritt steht in der Statistik.</Text>
-      </Section>
-
-      <Section icon={SunMoon} title="Darstellung" hint={theme === 'auto' ? IS_WEB ? 'Wie am PC eingestellt.' : 'Wie am iPhone eingestellt.' : theme === 'hell' ? 'Immer hell.' : 'Immer dunkel.'}>
-        <Segmented
-          options={THEMES}
-          value={theme === 'auto' ? 'Automatisch' : theme === 'hell' ? 'Hell' : 'Dunkel'}
-          onChange={(v) => {
-            const m = v === 'Hell' ? 'hell' : v === 'Dunkel' ? 'dunkel' : 'auto';
-            setTheme(m);
-            setThemeMode(m);
-          }}
-        />
-      </Section>
-
-      <Section icon={MapPin} title="Ortsnamen" hint={places ? 'An: Ort am Start jeder Tour und Planung.' : 'Aus.'}>
-        <View style={styles.settingRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>Ortsnamen anzeigen</Text>
-            <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
-              {IS_WEB
-                ? 'Ermittelt den Ort am Start jeder Tour und Planung über Photon (OpenStreetMap). Dafür wird nur der Startpunkt an photon.komoot.io gesendet.'
-                : 'Ermittelt den Ort am Start jeder Tour und Planung über Apples Kartendienst. Dafür wird nur der Startpunkt an Apple gesendet.'}
-            </Text>
-          </View>
-          <Switch {...SWITCH}
-            value={places}
-            trackColor={{ true: c.accent }}
-            onValueChange={(v) => {
-              setPlaces(v);
-              setPlaceNamesEnabled(v);
-            }}
-          />
-        </View>
-      </Section>
-
-      <Section icon={Trash} title="Papierkorb" count={trash || undefined} hint={trash ? 'Gelöschte Touren und Planungen wiederherstellen.' : 'Leer.'}>
-        <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
-          Gelöschte Touren und Planungen bleiben hier 30 Tage. Der Papierkorb gilt nur für dieses Gerät, auch nach einem Abgleich.
-        </Text>
-        <Button variant="secondary" icon={Trash} title="Papierkorb öffnen" onPress={() => router.push('/papierkorb')} />
-      </Section>
-
-      <Section icon={RefreshCw} title={IS_WEB ? 'Mit Handy abgleichen' : 'Mit PC abgleichen'} hint="Touren und Planungen über WLAN auf beiden Geräten gleich halten.">
+      <GroupTitle>Daten sichern</GroupTitle>
+      <Section icon={RefreshCw} title={IS_WEB ? 'Mit Handy abgleichen' : 'Mit PC abgleichen'} hint="Touren und Planungen auf beiden Geräten gleich halten.">
         <Button variant="secondary" icon={RefreshCw} title="Abgleich öffnen" onPress={() => router.push('/abgleich')} />
       </Section>
 
@@ -347,8 +340,8 @@ export default function SettingsScreen() {
       >
         <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
           {IS_WEB
-            ? 'Speichert alles in einer Datei: Touren, Planungen, Sammlungen und Einstellungen. Eine Sicherung vom iPhone kannst du hier laden, und umgekehrt.'
-            : 'Speichert alles in einer Datei: Touren, Planungen, Sammlungen und Einstellungen. Lege sie z. B. in „Dateien“, auf dem PC oder per AirDrop ab. Damit kannst du alles auf ein neues iPhone übernehmen.'}
+            ? 'Speichert Touren, Planungen, Sammlungen und Einstellungen in einer Datei, aber keine Fotos. Eine Sicherung vom iPhone kannst du hier laden, und umgekehrt.'
+            : 'Speichert Touren, Planungen, Sammlungen und Einstellungen in einer Datei, aber keine Fotos und keine Offline-Karten. Lege sie z. B. in „Dateien“, auf dem PC oder per AirDrop ab. Damit kannst du sie auf ein neues iPhone übernehmen.'}
         </Text>
         <Button
           variant="secondary"
@@ -364,12 +357,27 @@ export default function SettingsScreen() {
         <Button variant="secondary" icon={ArchiveRestore} title="Aus Sicherung wiederherstellen" onPress={onRestore} />
       </Section>
 
-      <Section icon={BookOpen} title="Anleitung" hint="Alle Funktionen kurz erklärt, auch zum Weiterschicken.">
+      <Section icon={Trash} title="Papierkorb" count={trash || undefined} hint={trash ? 'Gelöschte Touren und Planungen wiederherstellen.' : 'Leer.'}>
+        <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
+          Gelöschte Touren und Planungen bleiben hier 30 Tage. Der Papierkorb gilt nur für dieses Gerät, auch nach einem Abgleich.
+        </Text>
+        <Button variant="secondary" icon={Trash} title="Papierkorb öffnen" onPress={() => router.push('/papierkorb')} />
+      </Section>
+
+      <GroupTitle>Hilfe</GroupTitle>
+      <Section icon={BookOpen} title="Anleitung" hint="Alle Funktionen kurz erklärt.">
         <Button variant="secondary" icon={Send} title="Anleitung teilen (z. B. WhatsApp)" onPress={() => Share.share({ message: GUIDE })} />
         <GuideText />
       </Section>
 
-      <Section icon={Boxes} title="Verwendete Apps und Dienste" count={SERVICES.length} hint="Was die App nutzt und welche Daten dabei fließen.">
+      <Section icon={Boxes} title="Daten und Dienste" hint="Was gespeichert wird und welche Dienste die App nutzt.">
+        <Text style={{ fontSize: 15, color: c.text, lineHeight: 21 }}>Gespeichert wird nur auf deinen Geräten. Für Wege, Höhen und Orte fragt Summit Dienste im Internet.</Text>
+        <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
+          {IS_WEB
+            ? 'Deine Touren liegen in diesem Browser und, wenn du einen gewählt hast, in deinem Ordner am PC. Ohne Ordner sind sie hier weg, wenn du die Browserdaten löschst.'
+            : 'Löschst du die App, sind auch die Touren weg. Mach deshalb ab und zu eine Sicherung.'}
+        </Text>
+        <SubTitle>Verwendete Apps und Dienste</SubTitle>
         {SERVICES.map((sv) => (
           <View key={sv.name} style={[styles.row, { borderBottomColor: c.line, alignItems: 'flex-start', flexDirection: 'column', gap: 2 }]}>
             <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>{sv.name}</Text>
@@ -377,16 +385,7 @@ export default function SettingsScreen() {
             <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>Daten: {sv.data}</Text>
           </View>
         ))}
-        <Text style={{ fontSize: 13, color: c.muted }}>Alles kostenlos, kein Konto für die App selbst.</Text>
-      </Section>
-
-      <Section icon={Info} title="Deine Daten" hint={IS_WEB ? 'Alles bleibt auf diesem PC.' : 'Alles bleibt auf diesem iPhone.'}>
-        <Text style={{ fontSize: 15, color: c.muted, lineHeight: 21 }}>
-          {IS_WEB
-            ? 'Alle Touren liegen in diesem Browser und, wenn du einen gewählt hast, in deinem Ordner am PC. Es gibt kein Konto und keinen Server. Ohne Ordner sind die Touren hier weg, wenn du die Browserdaten löschst.'
-            : 'Alle Touren liegen nur auf diesem iPhone. Es gibt kein Konto und keinen Server. Löschst du die App, sind auch die Touren weg. Mach deshalb ab und zu eine Sicherung.'}
-        </Text>
-        <Text style={{ fontSize: 13, color: c.muted }}>Kartendaten © OpenStreetMap-Mitwirkende</Text>
+        <Text style={{ fontSize: 13, color: c.muted }}>Alles kostenlos, kein Konto für die App selbst. Kartendaten © OpenStreetMap-Mitwirkende.</Text>
       </Section>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4 }}>
@@ -437,13 +436,25 @@ export default function SettingsScreen() {
   );
 }
 
+/** Überschrift über mehreren Punkten */
+function GroupTitle({ children, first }: { children: string; first?: boolean }) {
+  const c = useColors();
+  return <Text accessibilityRole="header" style={{ fontSize: 15, fontWeight: '700', color: c.muted, marginTop: first ? 0 : 12, marginLeft: 4 }}>{children}</Text>;
+}
+
+/** Überschrift in einem aufgeklappten Punkt */
+function SubTitle({ children }: { children: string }) {
+  const c = useColors();
+  return <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '700', color: c.text, marginTop: 10 }}>{children}</Text>;
+}
+
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   iconBtn: { padding: 6 },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   label: { fontSize: 15, fontWeight: '600', marginTop: 14, marginBottom: 6 },
-  input: { borderRadius: radius.m, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
+  input: { borderRadius: radius.l, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
   iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   iconPick: { width: 52, height: 52, borderWidth: 2, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center' },
 });

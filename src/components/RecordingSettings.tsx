@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
+import { type ReactNode, useState } from 'react';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { BottomSheet } from '@/components/BottomSheet';
 import { Segmented } from '@/components/ui';
 import { getSetting, setSetting } from '@/lib/db';
 import { getRecSettings, type Settings as RecSettings, setRecSettings } from '@/lib/recordingExtras';
@@ -19,14 +21,11 @@ const EVENTS: { id: Event; title: string; text: string }[] = [
   { id: 'battery', title: 'Akku niedrig', text: 'Bei 20 % und 10 % Akku.' },
 ];
 
-/**
- * Einstellungen zur Aufzeichnung: je Ereignis ein Schalter für die Ansage und einer für das Display.
- * „Alle“ schaltet eine ganze Spalte, die einzelnen Wahlen bleiben dabei gespeichert.
- * `short`: beim Aufzeichnen nur Ansagen und Hinweise, also was man unterwegs umstellt.
- */
-export function RecordingSettings({ short }: { short?: boolean }) {
+/** Einstellungen → Aufzeichnung: „Ansagen und Hinweise“ im selben Fenster wie beim Aufzeichnen, dazu Akku-Sparmodus und Spur */
+export function RecordingSettings() {
   const c = useColors();
   const [rs, setRs] = useState(getRecSettings());
+  const [open, setOpen] = useState(false);
   const [autoMatch, setAutoMatch] = useState(getSetting('autoMatch') !== '0');
   const update = (p: Partial<RecSettings>) => {
     setRecSettings(p);
@@ -44,6 +43,53 @@ export function RecordingSettings({ short }: { short?: boolean }) {
       </View>
     );
   }
+
+  return (
+    <View style={{ gap: 12 }}>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" style={styles.row}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>Ansagen und Hinweise</Text>
+          <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>Was angesagt wird und was auf dem Display steht.</Text>
+        </View>
+        <ChevronRight size={20} color={c.muted} />
+      </Pressable>
+      <AnnounceSheet visible={open} onClose={() => setOpen(false)} />
+      {line('Akku-Sparmodus', 'GPS etwas ungenauer und seltener. Hält deutlich länger, Distanz kann leicht abweichen.', rs.powerSave, (powerSave) => update({ powerSave }))}
+      {line(
+        'Spur an Wege anpassen',
+        'Nach dem Beenden folgt die Spur den Wegen: GPS-Ausreißer fallen weg, Lücken werden entlang der Wege gefüllt. Dafür gehen die Punkte der Tour an den kostenlosen Dienst Valhalla der FOSSGIS (OpenStreetMap). Bei der Tour kannst du jederzeit zur Original-Spur zurück.',
+        autoMatch,
+        (v) => {
+          setAutoMatch(v);
+          setSetting('autoMatch', v ? '1' : '0');
+        },
+      )}
+      <AutoPause />
+    </View>
+  );
+}
+
+function AutoPause() {
+  const c = useColors();
+  return (
+    <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
+      Auto-Pause ist immer aktiv: Stehst du, läuft die Bewegungszeit nicht weiter. Beim Aufzeichnen siehst du dann oben „Auto-Pause“.
+    </Text>
+  );
+}
+
+/**
+ * Fenster „Ansagen und Hinweise“, beim Aufzeichnen und in den Einstellungen gleich: je Ereignis ein Schalter für die Ansage
+ * und einer für das Display. „Alle“ schaltet eine ganze Spalte, die einzelnen Wahlen bleiben dabei gespeichert.
+ */
+export function AnnounceSheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; /** unter der Liste */ children?: ReactNode }) {
+  const c = useColors();
+  const [rs, setRs] = useState(getRecSettings());
+  const update = (p: Partial<RecSettings>) => {
+    setRecSettings(p);
+    setRs(getRecSettings());
+  };
+
   /** Zeile mit den beiden Schaltern Ansage und Display */
   function pair(title: string, text: string, voice: 'voice' | `${Event}Voice`, show: 'hints' | `${Event}Show`, bold?: boolean) {
     const one = (key: typeof voice | typeof show, name: string, on: boolean) => (
@@ -55,7 +101,7 @@ export function RecordingSettings({ short }: { short?: boolean }) {
       <View style={styles.pair}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 17, fontWeight: bold ? '700' : '400', color: c.text }}>{title}</Text>
-          <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{text}</Text>
+          <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>{text}</Text>
         </View>
         {one(voice, 'Ansage', voice === 'voice' || rs.voice)}
         {one(show, 'Display', show === 'hints' || rs.hints)}
@@ -63,13 +109,22 @@ export function RecordingSettings({ short }: { short?: boolean }) {
     );
   }
 
+  // Bleibt beim Rollen über der Liste stehen
+  const head = (
+    <View style={[styles.pair, { paddingVertical: 4 }]}>
+      <View style={{ flex: 1 }} />
+      {['Ansage', 'Display'].map((x) => (
+        <View key={x} style={styles.col}>
+          <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1} allowFontScaling={false}>{x}</Text>
+        </View>
+      ))}
+    </View>
+  );
+
   return (
+    <BottomSheet visible={visible} title="Ansagen und Hinweise" onClose={onClose} fixed={head}>
     <View style={{ gap: 12 }}>
       <View>
-        <View style={[styles.pair, { paddingVertical: 4 }]}>
-          <View style={{ flex: 1 }} />
-          {['Ansage', 'Display'].map((x) => <Text key={x} style={[styles.col, { textAlign: 'center', fontSize: 13, color: c.muted }]}>{x}</Text>)}
-        </View>
         <View style={{ marginHorizontal: -10, paddingHorizontal: 10, borderRadius: radius.m, backgroundColor: c.surface2 }}>
           {pair('Alle', 'Ansage auch bei gesperrtem iPhone, Display auch auf dem Sperrbildschirm.', 'voice', 'hints', true)}
         </View>
@@ -84,20 +139,10 @@ export function RecordingSettings({ short }: { short?: boolean }) {
           </View>
         ))}
       </View>
-      {!short && line('Akku-Sparmodus', 'GPS etwas ungenauer und seltener. Hält deutlich länger, Distanz kann leicht abweichen.', rs.powerSave, (powerSave) => update({ powerSave }))}
-      {!short && line(
-        'Spur an Wege anpassen',
-        'Nach dem Beenden folgt die Spur den Wegen: GPS-Ausreißer fallen weg, Lücken werden entlang der Wege gefüllt. Dafür gehen die Punkte der Tour an den kostenlosen Dienst Valhalla der FOSSGIS (OpenStreetMap). Bei der Tour kannst du jederzeit zur Original-Spur zurück.',
-        autoMatch,
-        (v) => {
-          setAutoMatch(v);
-          setSetting('autoMatch', v ? '1' : '0');
-        },
-      )}
-      <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
-        Auto-Pause ist immer aktiv: Stehst du, läuft die Bewegungszeit nicht weiter. Beim Aufzeichnen siehst du dann oben „Auto-Pause“.
-      </Text>
+      <AutoPause />
+      {children}
     </View>
+    </BottomSheet>
   );
 }
 

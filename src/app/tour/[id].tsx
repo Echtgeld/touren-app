@@ -31,6 +31,7 @@ import { autoDem } from '@/lib/dem';
 import { matchTour } from '@/lib/mapMatch';
 import { markerEmoji, markerLabel } from '@/lib/markers';
 import { useTourPhotos } from '@/lib/photos';
+import { tourPlace } from '@/lib/places';
 import { dateLong, duration, durationExact, km, kmh, meters, time, kmExact } from '@/lib/format';
 import { bounds, buildProfile, gradeColors, toLineString } from '@/lib/geo';
 import { planFromTour, shareTourGpx } from '@/lib/importExport';
@@ -271,7 +272,7 @@ export default function TourDetail() {
                 {sport?.name ?? 'Tour'} · {dateLong(tour.started_at)} · {time(tour.started_at)}–{time(tour.ended_at ?? tour.started_at)}
               </Text>
             </View>
-            {tour.place && <Text style={[styles.meta, { color: c.muted }]}>{tour.place}</Text>}
+            {tourPlace(tour) && <Text style={[styles.meta, { color: c.muted }]}>{tourPlace(tour)}</Text>}
             {plans.map((p) => (
               <Pressable key={p.id} hitSlop={4} onPress={() => router.push(`/plan/${p.id}`)} style={[styles.metaRow, { marginTop: 2 }]}>
                 <Signpost size={18} color={c.accent} />
@@ -656,5 +657,5 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   meta: { fontSize: 13, flexShrink: 1 },
   label: { fontSize: 15, fontWeight: '600', marginTop: 14, marginBottom: 6 },
-  input: { borderRadius: radius.m, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
+  input: { borderRadius: radius.l, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
 });

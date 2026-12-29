@@ -62,7 +62,7 @@ export function RoundTripSheet({ visible, starts, start, onStart, onPlace, onMap
       }
     >
       <View style={{ gap: 14, paddingVertical: 8 }}>
-        <View style={{ borderRadius: radius.m, backgroundColor: c.surface2 }}>
+        <View style={{ borderRadius: radius.l, backgroundColor: c.surface2 }}>
           <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.startHead}>
             <Repeat size={20} color={c.accent} />
             <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1}>Start: {start.label}</Text>

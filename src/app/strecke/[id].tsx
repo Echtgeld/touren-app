@@ -7,10 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckBox } from '@/components/BottomSheet';
 import { type MapLine, RoutesMap } from '@/components/RoutesMap';
 import { RunsChart } from '@/components/RunsChart';
+import { PlaceLine } from '@/components/TourRow';
 import { SportSymbol } from '@/components/SportSymbol';
 import { Button, BUTTON_HEIGHT, Card, SectionTitle, Segmented, ValueGrid } from '@/components/ui';
-import { getSport, listTours, type Tour } from '@/lib/db';
+import { getSport, listTourPeaks, listTours, type Tour } from '@/lib/db';
 import { dateLong, durationExact, km, kmh, speedDiff, time, timeDiff } from '@/lib/format';
+import { tourPlace } from '@/lib/places';
 import { usePcLayout } from '@/lib/platform';
 import { deviations, loadTrack, sameWay } from '@/lib/routeCompare';
 import { fastest, routeName, routeOf, sameText } from '@/lib/sameRoute';
@@ -120,7 +122,9 @@ export default function RouteScreen() {
   const valueOf = (t: Tour) => (isTime ? t.moving_time : t.avg_speed);
   const bestIdx = byAge.reduce((a, t, i) => (a < 0 || (isTime ? valueOf(t) < valueOf(byAge[a]) : valueOf(t) > valueOf(byAge[a])) ? i : a), -1);
   const shortDate = (t: number) => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
-  const places = [...new Set(runs.map((t) => t.place).filter(Boolean))];
+  // Ort und Gipfel wie bei der typischen Fahrt, an der die anderen gemessen werden
+  const place = tourPlace(base);
+  const peaks = listTourPeaks(base.id).length;
   // Uhrzeit nur, wenn es am selben Tag mehrere Fahrten gab, sonst wird die Zeile zu lang
   const days = runs.map((t) => new Date(t.started_at).toDateString());
   const twice = new Set(days.filter((d, i) => days.indexOf(d) !== i));
@@ -139,16 +143,17 @@ export default function RouteScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <SportSymbol icon={sport?.icon} size={18} />
                 <Text style={{ flex: 1, fontSize: 13, color: c.muted }}>
-                  {sport?.name ?? 'Tour'} · {runs.length}× · {km(base.distance)}{places.length === 1 ? ` · ${places[0]}` : ''}
+                  {sport?.name ?? 'Tour'} · {runs.length}× · {km(base.distance)}{peaks > 0 ? ` · ▲ ${peaks}` : ''}
                 </Text>
               </View>
+              {place && <PlaceLine place={place} />}
               {runs.length > 1 && (
                 <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted }}>
                   {shapes.size < runs.length
                     ? 'Wege werden verglichen …'
                     : offCount === 0
                       ? 'Alle Fahrten folgen demselben Weg (blau).'
-                      : `Blau: üblicher Weg. Farbig: Hier ${offCount === 1 ? 'verlief eine Fahrt' : `verliefen ${offCount} Fahrten`} anders.`}
+                      : `Blau: üblicher Weg.\nFarbig: Hier ${offCount === 1 ? 'verlief eine Fahrt' : `verliefen ${offCount} Fahrten`} anders.`}
                 </Text>
               )}
             </View>
@@ -193,7 +198,12 @@ export default function RouteScreen() {
 
             <Card style={{ gap: 4 }}>
               <SectionTitle icon={ListChecks}>Alle Fahrten</SectionTitle>
-              {runs.length > 1 && <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted }}>Fahrt antippen hebt sie auf der Karte hervor. Hake zwei an, um sie zu vergleichen. Der Pfeil öffnet die Tour.</Text>}
+              {runs.length > 1 && (
+                <View style={{ gap: 4, paddingBottom: 4 }}>
+                  <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted }}>Fahrt antippen hebt sie auf der Karte hervor. Hake zwei an, um sie zu vergleichen.</Text>
+                  <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted }}>Der Strich hat dieselbe Farbe wie auf der Karte. Der Pfeil öffnet die Tour.</Text>
+                </View>
+              )}
               {runs.map((t) => {
                 const on = picked.includes(t.id);
                 const off = shapes.get(t.id)?.length ?? 0;
