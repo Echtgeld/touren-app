@@ -72,8 +72,10 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Abbiegehinweise etwa 60 m vor jeder Abzweigung, gesprochen und im Display. Abschaltbar unter „Ansagen und Hinweise“
 
 *Karten ohne Internet*
-• Entlang einer Route: beim Planen auf den Wolken-Knopf tippen
-• Für eine Gegend: Einstellungen → Karten → Offline-Karten verwalten. Karte auf die Region schieben, Namen eingeben, herunterladen. Der Knopf mit den vier Pfeilen zeigt alle gespeicherten Regionen
+• Entlang einer Route: beim Planen auf den Wolken-Knopf tippen. Pfeil heißt noch nicht gespeichert, Haken heißt gespeichert. Mit Haken blendet ein Tipp den Rahmen des Bereichs ein und aus
+• Für eine Gegend: Einstellungen → Karten → Offline-Karten verwalten → „Neue Region“. Rahmen an den Ecken ziehen oder die Karte verschieben, Namen eingeben, herunterladen
+• Eine Region in der Liste antippen: Die Karte darüber zeigt sie. Der Knopf mit den vier Pfeilen zeigt alle
+• Liegt ein Bereich schon ganz in einer gespeicherten Region, wird er nicht noch einmal geladen
 • Gespeichert wird immer der Kartentyp „Standard“, auch beim Planen. Stell die Karte unterwegs auf „Standard“, wenn kein Netz da ist
 
 *Touren*
