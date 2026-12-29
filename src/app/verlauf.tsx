@@ -14,15 +14,16 @@ import { HeightHint, SpeedLegend } from '@/components/ChartLegend';
 import { GradeLayer } from '@/components/GradeLayer';
 import { GradeLegend } from '@/components/GradeLegend';
 import { useFadingCursor } from '@/components/ProfileChart';
-import { gradeText, PROFILE_PANEL_HEIGHT, ProfilePanel } from '@/components/ProfilePanel';
+import { PROFILE_PANEL_HEIGHT, ProfilePanel } from '@/components/ProfilePanel';
 import { PeakLayer } from '@/components/PeakLayer';
 import { RouteLayer } from '@/components/RouteLayer';
 import { RoundButton } from '@/components/ui';
 import { getPoints, getTour, listTourPeaks, speedKindOf } from '@/lib/db';
-import { clock, duration, km, kmh, meters, kmExact } from '@/lib/format';
-import { bounds, buildProfile, climbText, gradeColors, gradeAt, speedColors, toLineString } from '@/lib/geo';
+import { km } from '@/lib/format';
+import { bounds, buildProfile, climbText, gradeColors, speedColors, toLineString } from '@/lib/geo';
 import { fitBox } from '@/lib/mapFit';
 import { PROFILE_KINDS } from '@/lib/profiles';
+import { elevationValues, speedValues } from '@/lib/profileValues';
 import { FLOAT_GAP, mapTop, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
@@ -79,7 +80,7 @@ export default function ProfileView() {
   });
   const kind = PROFILE_KINDS[kindIdx];
   const color = c.elevation;
-  // Farben der Route: Steigung wie im Höhenprofil oder Tempo. Das Tempo-Diagramm selbst bleibt einfarbig
+  // Farben der Route: Steigung oder Tempo, dieselben wie im Diagramm
   const bands = kind.id === 'hoehe' ? (hasEle ? grades : null) : (speeds?.colors ?? null);
   const colored = !!bands || !!range;
 
@@ -90,33 +91,9 @@ export default function ProfileView() {
   );
 
   if (!tour) return null;
-  const t0 = profile[0]?.t ?? tour.started_at;
-
-  const values = p
-    ? [
-        { label: 'Zeit', value: clock((p.t - t0) / 1000) },
-        // Wert an der gewählten Stelle, darunter die ganze Strecke (sonst sieht es nach einem Widerspruch zur Achse aus)
-        { label: `von ${kmExact(profile[profile.length - 1]?.d ?? tour.distance)}`, value: kmExact(p.d) },
-        kind.id === 'hoehe'
-          ? { label: 'Höhe', value: meters(p.ele) }
-          : { label: 'Tempo', value: kmh(p.speed) },
-        kind.id === 'hoehe'
-          ? { label: 'Steigung', value: gradeText(gradeAt(profile, cursor!)) }
-          : { label: 'Höhe', value: meters(p.ele) },
-      ]
-    : kind.id === 'hoehe'
-      ? [
-          { label: 'Aufstieg', value: meters(tour.ascent) },
-          { label: 'Abstieg', value: meters(tour.descent) },
-          { label: 'Höchster Punkt', value: meters(tour.max_ele) },
-          { label: 'Tiefster Punkt', value: meters(tour.min_ele) },
-        ]
-      : [
-          { label: 'Zeit', value: duration(tour.moving_time) },
-          { label: 'Distanz', value: kmExact(tour.distance) },
-          { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
-          { label: 'Max. Tempo', value: kmh(tour.max_speed) },
-        ];
+  const values = kind.id === 'hoehe'
+    ? elevationValues(profile, cursor, { ascent: tour.ascent, descent: tour.descent, max: tour.max_ele, min: tour.min_ele })
+    : speedValues(profile, cursor, tour);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -168,13 +145,14 @@ export default function ProfileView() {
         minRange={kind.minRange}
         decimals={kind.decimals}
         background={kind.id === 'tempo' ? elevations : undefined}
-        bands={kind.id === 'hoehe' ? grades : undefined}
+        bands={bands ?? undefined}
+        fill={kind.id === 'hoehe'}
         cursor={cursor}
         onCursor={setCursor}
         onRelease={releaseCursor}
         xRange={range}
         onZoom={setRange}
-        legend={kind.id === 'hoehe' ? <GradeLegend fixed /> : speeds && <SpeedLegend steps={speeds.steps} fixed />}
+        legend={kind.id === 'hoehe' ? <GradeLegend fixed /> : speeds && <SpeedLegend {...speeds} fixed />}
         zoomText={range ? `${km(range[1] - range[0])}${climbText(rangePts)}` : null}
         onReset={showAll}
       />

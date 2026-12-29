@@ -23,6 +23,8 @@ type Props = {
   label?: (index: number) => string;
   /** Farbe je Punkt für steile Abschnitte (null = normale Farbe) */
   bands?: (string | null)[];
+  /** Fläche unter der Linie, beim Tempo ohne (ruhiger) */
+  fill?: boolean;
   /** zweite, graue Kurve im Hintergrund (z. B. Höhe hinter der Geschwindigkeit), eigener Maßstab */
   background?: (number | null)[];
   /** zweite Kurve im selben Maßstab (z. B. Tempo der anderen Fahrt), gleiche Länge wie data */
@@ -41,7 +43,7 @@ type Props = {
 
 const PAD = { left: 50, right: 12, top: 12, bottom: 24 };
 
-export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background, bands, second, zero, xRange, onZoom, onHold, onRelease }: Props) {
+export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, height = 150, cursor, onCursor, onTap, label, background, bands, second, zero, xRange, onZoom, onHold, onRelease, fill = true }: Props) {
   const colors = useColors();
   const [w, setW] = useState(0);
   // Zwei-Finger-Zoom: Abstand und Ausschnitt beim Aufsetzen
@@ -286,8 +288,8 @@ export function ProfileChart({ data, unit, color, decimals = 0, minRange = 10, h
           ))}
           {bgPath ? <Path d={bgPath} stroke={colors.muted} strokeWidth={2} fill="none" strokeOpacity={0.7} /> : null}
           {zero && <Line x1={PAD.left} x2={w - PAD.right} y1={sy(0)} y2={sy(0)} stroke={colors.muted} strokeWidth={1} />}
-          <Path d={area} fill={color} fillOpacity={second ? 0.1 : 0.22} />
-          {bandPaths.map((b, k) => (
+          {fill && <Path d={area} fill={color} fillOpacity={second ? 0.1 : 0.22} />}
+          {fill && bandPaths.map((b, k) => (
             <Path key={`ba${k}`} d={b.area} fill={b.color} fillOpacity={0.45} />
           ))}
           <Path d={line} stroke={color} strokeWidth={2.5} fill="none" />

@@ -7,8 +7,8 @@ export type SortField = { id: string; label: string; dir: SortDir };
 export const TOUR_SORTS: readonly SortField[] = [
   { id: 'datum', label: 'Datum', dir: 'ab' },
   { id: 'name', label: 'Name', dir: 'auf' },
-  { id: 'distanz', label: 'Distanz', dir: 'auf' },
   { id: 'dauer', label: 'Dauer', dir: 'auf' },
+  { id: 'distanz', label: 'Distanz', dir: 'auf' },
   { id: 'aufstieg', label: 'Aufstieg', dir: 'auf' },
   { id: 'sterne', label: 'Sterne', dir: 'ab' },
 ];

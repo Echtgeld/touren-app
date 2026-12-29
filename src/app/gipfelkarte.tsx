@@ -1,6 +1,6 @@
 import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Check, ChevronRight, List, LocateFixed, Plus, Signpost, X } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronRight, List, LocateFixed, Map as MapIcon, Plus, Signpost, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,12 +10,12 @@ import { BottomSheet, SheetFooter } from '@/components/BottomSheet';
 import { MapCamera } from '@/components/MapCamera';
 import { MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { peakLabel, peakNameStyle, PeakPin } from '@/components/PeakLayer';
-import { ApplyPeaksButton, PeakListBar, peakListTitle, PeakRows } from '@/components/PeakList';
+import { ApplyPeaksButton, PEAK_BUTTON, PeakListBar, peakListTitle, PeakRows } from '@/components/PeakList';
 import { Button, Segmented } from '@/components/ui';
 import { dateLong, km, meters } from '@/lib/format';
 import { PEAK_SHOW, type PeakShow, type PeakView, usePeakChoice } from '@/lib/peakList';
 import { peakDist, thinPeaks } from '@/lib/peakMap';
-import { getHandover, handPeaks, NO_PLAN, type PeakHandover, samePeaks } from '@/lib/peakPick';
+import { getHandover, handPeaks, NO_PLAN, type PeakHandover } from '@/lib/peakPick';
 import type { Peak } from '@/lib/peaks';
 import { usePeakSwitch } from '@/lib/peakSwitch';
 import { NO_LOCATION, SCROLLBAR, usePcLayout } from '@/lib/platform';
@@ -139,8 +139,8 @@ export default function PeakMap() {
     cameraRef.current?.flyTo({ center: pos, zoom: 11, duration: 700 });
   }
 
-  /** Die angehakten Gipfel, sonst der gerade gewählte (in einer Planung zusätzlich zu ihren) */
-  const wanted = adding ? (samePeaks(chosen, planned.chosen) && picked && !isChosen(picked) ? [...chosen, picked] : chosen) : chosen.length ? chosen : picked ? [picked] : [];
+  /** Die angehakten Gipfel. Ohne Planung reicht auch der gerade gewählte, in einer Planung ändert nur „Auswählen“ etwas. */
+  const wanted = adding || chosen.length ? chosen : picked ? [picked] : [];
   function plan() {
     setListOpen(false);
     if (adding) {
@@ -156,8 +156,8 @@ export default function PeakMap() {
   const planTitle = chosen.length ? `Tour mit ${chosen.length} Gipfel${chosen.length > 1 ? 'n' : ''} planen` : 'Tour hierher planen';
   // In jedem Zustand an derselben Stelle, ohne Auswahl grau
   const planButton = adding
-    ? <ApplyPeaksButton planned={planned} chosen={chosen} wanted={wanted} onPress={plan} />
-    : <Button style={{ flex: 1 }} icon={wanted.length ? Signpost : Plus} title={wanted.length ? planTitle : 'Gipfel antippen oder anhaken'} disabled={!wanted.length} onPress={plan} />;
+    ? <ApplyPeaksButton planned={planned} chosen={chosen} onPress={plan} />
+    : <Button fixed style={{ flex: 1 }} icon={wanted.length ? Signpost : Plus} title={wanted.length ? planTitle : 'Gipfel antippen oder anhaken'} disabled={!wanted.length} onPress={plan} />;
 
   const back = <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} />;
   const filter = <Segmented options={PEAK_SHOW} value={show} onChange={setShow} />;
@@ -168,7 +168,10 @@ export default function PeakMap() {
     <View onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))} style={[styles.panel, { backgroundColor: c.surface }, shadow, pc && styles.pcPanel]}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>{picked ? picked.name : 'Gipfel in diesem Ausschnitt'}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {picked && isChosen(picked) && <View accessibilityLabel="Ausgewählt" style={[styles.chosen, { backgroundColor: c.accent }]}><Check size={14} color={c.onAccent} strokeWidth={3} /></View>}
+            <Text style={[styles.title, { flexShrink: 1, color: c.text }]} numberOfLines={1}>{picked ? picked.name : 'Gipfel in diesem Ausschnitt'}</Text>
+          </View>
           <Text style={{ fontSize: 15, lineHeight: 20, color: c.text }} numberOfLines={1}>
             {picked
               ? [meters(picked.ele), me && `${km(peakDist(me, picked))} von dir entfernt`].filter(Boolean).join(' · ')
@@ -190,17 +193,18 @@ export default function PeakMap() {
         )}
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {!pc && <Button style={{ flex: 1 }} icon={List} title={picked ? 'Zur Liste' : 'Als Liste zeigen'} variant="secondary" onPress={() => setListOpen(true)} />}
+        {!pc && <Button fixed style={{ flex: 1 }} icon={List} title={picked ? 'Zur Liste' : 'Als Liste zeigen'} variant="secondary" onPress={() => setListOpen(true)} />}
         {picked ? (
           <Button
-            style={[{ flex: 1 }, isChosen(picked) && { backgroundColor: c.accentSoft }]}
-            icon={isChosen(picked) ? Check : Plus}
-            title={isChosen(picked) ? 'Ausgewählt' : 'Auswählen'}
+            fixed
+            style={{ flex: 1 }}
+            icon={isChosen(picked) ? X : Plus}
+            title={isChosen(picked) ? 'Abwählen' : 'Auswählen'}
             variant="secondary"
             onPress={() => toggle(picked)}
           />
         ) : chosen.length > 0 && (
-          <Button style={{ flex: 1 }} icon={X} title="Auswahl löschen" variant="secondary" onPress={() => setChosen([])} />
+          <Button fixed style={{ flex: 1 }} icon={X} title="Auswahl löschen" variant="secondary" onPress={() => setChosen([])} />
         )}
       </View>
       {!pc && <View style={{ flexDirection: 'row' }}>{planButton}</View>}
@@ -307,7 +311,12 @@ export default function PeakMap() {
       ) : (
         <BottomSheet visible={listOpen} title={peakListTitle(show)} onClose={() => setListOpen(false)}
           fixed={<View style={{ paddingVertical: 6 }}>{bar}</View>}
-          footer={<SheetFooter>{planButton}</SheetFooter>}
+          footer={(
+            <SheetFooter>
+              <Button fixed style={PEAK_BUTTON} icon={MapIcon} title="Karte" variant="secondary" onPress={() => setListOpen(false)} />
+              {planButton}
+            </SheetFooter>
+          )}
           scrolled={scrolled}
         >
           {rows}
@@ -323,6 +332,7 @@ const styles = StyleSheet.create({
   pcPanel: { right: undefined, width: SIDE_WIDTH, borderRadius: radius.l },
   title: { fontSize: 17, lineHeight: 24, fontWeight: '800' },
   ring: { padding: 4, borderRadius: 22, borderWidth: 3, borderColor: '#E03131', backgroundColor: 'rgba(255,255,255,0.7)' },
+  chosen: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   tick: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   side: { width: SIDE_WIDTH, padding: 16, gap: 14 },
   // Scrollbalken am Rand neben den Höhenangaben

@@ -22,11 +22,11 @@ export function ChartLegend({ items, mark = 'linie', fixed }: { items: LegendIte
 }
 
 /** Legende zu den Tempofarben der Route: Stufen in km/h von langsam (grün) bis schnell (rot) */
-export function SpeedLegend({ steps, fixed }: { steps: number[]; fixed?: boolean }) {
+export function SpeedLegend({ steps, colors, fixed }: { steps: number[]; /** Farben der Route: Stufen, die nicht vorkommen, fehlen in der Legende */ colors?: (string | null)[]; fixed?: boolean }) {
   const c = useColors();
   const [a, b, d] = steps.map((v) => v.toLocaleString('de-DE'));
-  const labels = [`<${a}`, `${a}–${b}`, `${b}–${d}`, `>${d} km/h`];
-  return <ChartLegend mark="flaeche" fixed={fixed} items={labels.map((label, i) => ({ color: i ? SPEED_COLORS[i - 1] : c.elevation, label }))} />;
+  const labels = [`<${a}`, `${a}–${b}`, `${b}–${d}`, `>${d}`];
+  return <ChartLegend mark="flaeche" fixed={fixed} items={labels.map((label, i) => ({ color: i ? SPEED_COLORS[i - 1] : c.elevation, label })).filter((_, i) => !colors || colors.includes(i ? SPEED_COLORS[i - 1] : null)).map((x, i, list) => (i === list.length - 1 ? { ...x, label: `${x.label} km/h` } : x))} />;
 }
 
 /** Erklärt die graue Kurve hinter dem Tempo */

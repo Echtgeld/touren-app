@@ -585,8 +585,8 @@ export default function RecordScreen() {
     [
       { label: 'Höhe', parts: meterParts(stats?.currentEle ?? null) },
       { label: 'Ø-Tempo', parts: speedParts(stats && avgSpeedReady(stats) ? stats.avgSpeed : null) },
-      { label: 'Tiefster Punkt', parts: meterParts(stats?.minEle ?? null) },
       { label: 'Höchster Punkt', parts: meterParts(stats?.maxEle ?? null) },
+      { label: 'Tiefster Punkt', parts: meterParts(stats?.minEle ?? null) },
     ],
   ];
 

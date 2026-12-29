@@ -1,10 +1,10 @@
 import * as Sharing from 'expo-sharing';
 import { Star } from 'lucide-react-native';
-import type { RefObject } from 'react';
+import { type RefObject, useMemo } from 'react';
 import { Image, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
-import { HeightHint } from '@/components/ChartLegend';
+import { HeightHint, SpeedLegend } from '@/components/ChartLegend';
 import { GradeLegend } from '@/components/GradeLegend';
 import { PeakRow } from '@/components/TourCards';
 import { WayBar } from '@/components/WayBar';
@@ -12,11 +12,12 @@ import type { WayMix } from '@/lib/routing';
 import { ProfileChart } from '@/components/ProfileChart';
 import { RouteThumb } from '@/components/RouteThumb';
 import { Card, ValueGrid } from '@/components/ui';
-import { Tiles } from '@/components/Tiles';
+import { SixValues } from '@/components/Tiles';
 import type { Tour } from '@/lib/db';
 import { tourPlace } from '@/lib/places';
 import { dateLong, duration, kmh, meters, kmExact } from '@/lib/format';
-import type { ProfilePoint } from '@/lib/geo';
+import { type ProfilePoint, speedColors } from '@/lib/geo';
+import { elevationValues, speedValues } from '@/lib/profileValues';
 import { useColors } from '@/theme/colors';
 
 const W = 390;
@@ -50,6 +51,7 @@ export function ShareCard({
   } catch {
     ways = null;
   }
+  const speeds = useMemo(() => speedColors(profile), [profile]);
   const hasSpeed = profile.some((p) => p.speed != null);
   return (
     <View ref={ref} collapsable={false} style={{ width: W, backgroundColor: c.bg }}>
@@ -73,12 +75,14 @@ export function ShareCard({
           )}
         </View>
 
-        <Tiles
+        <SixValues
           items={[
             { label: 'Zeit', value: duration(tour.moving_time) },
             { label: 'Distanz', value: kmExact(tour.distance) },
             { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
             { label: 'Aufstieg', value: meters(tour.ascent) },
+            { label: 'Abstieg', value: meters(tour.descent) },
+            { label: 'Gipfel', value: String(peaks.length) },
           ]}
         />
 
@@ -100,39 +104,28 @@ export function ShareCard({
         {hasEle && (
           <Card style={{ gap: 12 }}>
             <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>Höhenprofil</Text>
+            <ValueGrid items={elevationValues(profile, null, { ascent: tour.ascent, descent: tour.descent, max: tour.max_ele, min: tour.min_ele })} columns={4} fixed />
             <ProfileChart unit="m" color={c.elevation} height={130} data={profile.map((p) => ({ x: p.d, y: p.ele }))} bands={grades} />
             <GradeLegend />
-            <ValueGrid
-              columns={2}
-              items={[
-                { label: 'Aufstieg', value: meters(tour.ascent) },
-                { label: 'Abstieg', value: meters(tour.descent) },
-                { label: 'Höchster Punkt', value: meters(tour.max_ele) },
-                { label: 'Tiefster Punkt', value: meters(tour.min_ele) },
-              ]}
-            />
           </Card>
         )}
 
         {hasSpeed && (
           <Card style={{ gap: 12 }}>
             <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>Tempo</Text>
+            <ValueGrid items={speedValues(profile, null, tour)} columns={4} fixed />
             <ProfileChart
               unit="km/h"
               color={c.elevation}
+              bands={speeds?.colors}
+              fill={false}
               minRange={5}
               height={110}
               data={profile.map((p) => ({ x: p.d, y: p.speed == null ? null : p.speed * 3.6 }))}
               background={profile.map((p) => p.ele)}
             />
+            {speeds && <SpeedLegend {...speeds} />}
             {hasEle && <HeightHint />}
-            <ValueGrid
-              columns={2}
-              items={[
-                { label: 'Ø-Tempo', value: kmh(tour.avg_speed) },
-                { label: 'Max. Tempo', value: kmh(tour.max_speed) },
-              ]}
-            />
           </Card>
         )}
 
