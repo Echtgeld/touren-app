@@ -161,7 +161,7 @@ Sollte expo-location künftig auch im Hintergrund die Höhe über dem Meer liefe
 - **Ø-Tempo beim Aufzeichnen:** erscheint erst ab 100 m Distanz, 60 s Bewegungszeit und 50 m Entfernung vom Start (`avgSpeedReady` in `geo.ts`). Kurz nach dem Start springt das GPS um einige Meter, bei wenigen Sekunden Bewegungszeit ergab das ein viel zu hohes Tempo. Steht man oder ist pausiert, zeigt „Tempo“ 0 statt des letzten GPS-Werts. Gespeicherte Touren sind davon nicht betroffen.
 - **Zoom auf die ganze Tour:** höchstens so nah, dass der Maßstab 100 m zeigt (`src/lib/mapFit.ts`).
 - **Höhenmeter:** Höhe über ±5 Punkte gemittelt, gezählt wird erst ab 4 m Änderung (filtert GPS-Rauschen).
-- **Steigung im Höhenprofil:** über ±40 m gemittelt, Farben ab 8 %, 12 % und 18 % wie bei Komoot.
+- **Steigung im Höhenprofil:** über ±40 m gemittelt, Farben ab 8 %, 12 % und 18 % wie bei Komoot. Dieselben Farben zeigt die Karte beim Planen („Auf Karte zeigen“) und in der großen Ansicht einer Tour (`GradeLayer.tsx`). Die Ebene ist immer eingebaut und nur leer, sonst läge sie am iPhone über Gipfeln und Cursor.
 - **Spur an Wege anpassen:** Nach dem Beenden geht die Spur an den Valhalla-Dienst der FOSSGIS (OpenStreetMap). Passen weniger als die Hälfte der Punkte, bleibt der Abschnitt wie aufgezeichnet. Eingefügte Wegpunkte bekommen eine Zeit, die zwischen den Nachbarpunkten interpoliert ist. Die Original-Spur bleibt gespeichert.
 
 ## Gleiche Strecken (Meine Strecken)
