@@ -6,10 +6,10 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
+import { FADED } from '@/components/GradeLayer';
 import { MapCamera } from '@/components/MapCamera';
 import { LocateButton, MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { PeakLayer } from '@/components/PeakLayer';
-import { ZOOM_COLOR } from '@/components/ZoomFoot';
 import { boxOf, fitBox } from '@/lib/mapFit';
 import type { PeakVisit } from '@/lib/peaks';
 import { usePcLayout } from '@/lib/platform';
@@ -38,7 +38,7 @@ function toShape(lines: MapLine[], opacity = 1): GeoJSON.FeatureCollection {
 }
 
 /** Karte mit mehreren Touren übereinander, spätere Linien liegen oben. Am iPhone oben fest, am PC groß daneben. */
-export function RoutesMap({ lines, dots = [], focus, onShowAll, height: wanted = 270 }: { lines: MapLine[]; dots?: MapDot[]; /** gezoomter Bereich: kräftig und lila unterlegt mit Punkten an Anfang und Ende, der Rest wird blass */ focus?: MapLine[] | null; /** „Ganze Strecke zeigen“ angetippt */ onShowAll?: () => void; /** Höhe am iPhone, ohne Statusleiste */ height?: number }) {
+export function RoutesMap({ lines, dots = [], focus, onShowAll, height: wanted = 270 }: { lines: MapLine[]; dots?: MapDot[]; /** gezoomter Bereich: behält seine Farben, der Rest wird blass */ focus?: MapLine[] | null; /** „Ganze Strecke zeigen“ angetippt */ onShowAll?: () => void; /** Höhe am iPhone, ohne Statusleiste */ height?: number }) {
   const c = useColors();
   const pc = usePcLayout();
   const insets = useSafeAreaInsets();
@@ -56,13 +56,8 @@ export function RoutesMap({ lines, dots = [], focus, onShowAll, height: wanted =
   const near = useNearPeaks(all, 'strecke');
   const view = box && fitBox(box, { width, height }, padding);
   const faded = !!focus?.length;
-  const shape = useMemo(() => toShape(lines, faded ? 0.3 : 1), [lines, faded]);
+  const shape = useMemo(() => toShape(lines, faded ? FADED : 1), [lines, faded]);
   const focusShape = useMemo(() => toShape(focus ?? []), [focus]);
-  const focusEnds = useMemo<GeoJSON.FeatureCollection>(() => {
-    const first = focus?.[0]?.lines[0] ?? [];
-    const ends = first.length > 1 ? [first[0], first[first.length - 1]] : [];
-    return { type: 'FeatureCollection', features: ends.map((at) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: at } })) };
-  }, [focus]);
   const showAll = () => view && cameraRef.current?.fitBounds(view, { padding, duration: 500 });
   useZoomFit(focus, () => {
     const part = focus && boxOf(focus.flatMap((l) => l.lines.flat()));
@@ -98,12 +93,8 @@ export function RoutesMap({ lines, dots = [], focus, onShowAll, height: wanted =
             <Layer id="fahrten-linie" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['get', 'opacity'] }} />
           </GeoJSONSource>
           <GeoJSONSource id="bereich" data={focusShape}>
-            <Layer id="bereich-grund" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ZOOM_COLOR, 'line-width': 18 }} />
             <Layer id="bereich-rand" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': ['+', ['get', 'width'], 3] }} />
             <Layer id="bereich-linie" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ['get', 'color'], 'line-width': ['get', 'width'] }} />
-          </GeoJSONSource>
-          <GeoJSONSource id="bereich-enden" data={focusEnds}>
-            <Layer id="bereich-ende" type="circle" paint={{ 'circle-radius': 7, 'circle-color': '#ffffff', 'circle-stroke-color': ZOOM_COLOR, 'circle-stroke-width': 4 }} />
           </GeoJSONSource>
           <GeoJSONSource id="stellen" data={dotShape}>
             <Layer id="stellen-punkt" type="circle" paint={{ 'circle-radius': 8, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 }} />

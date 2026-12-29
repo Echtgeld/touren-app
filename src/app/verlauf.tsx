@@ -13,23 +13,21 @@ import { OptionSheet } from '@/components/OptionSheet';
 import { HeightHint, SpeedLegend } from '@/components/ChartLegend';
 import { GradeLayer } from '@/components/GradeLayer';
 import { GradeLegend } from '@/components/GradeLegend';
-import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
+import { useFadingCursor } from '@/components/ProfileChart';
+import { gradeText, PROFILE_PANEL_HEIGHT, ProfilePanel } from '@/components/ProfilePanel';
 import { PeakLayer } from '@/components/PeakLayer';
 import { RouteLayer } from '@/components/RouteLayer';
-import { RoundButton, ValueGrid } from '@/components/ui';
+import { RoundButton } from '@/components/ui';
 import { getPoints, getTour, listTourPeaks, speedKindOf } from '@/lib/db';
 import { clock, duration, km, kmh, meters, kmExact } from '@/lib/format';
-import { ZOOM_COLOR, ZOOM_FOOT_HEIGHT, ZoomFoot } from '@/components/ZoomFoot';
 import { bounds, buildProfile, climbText, gradeColors, gradeAt, speedColors, toLineString } from '@/lib/geo';
 import { fitBox } from '@/lib/mapFit';
 import { PROFILE_KINDS } from '@/lib/profiles';
-import { FLOAT_GAP, floatPanel, mapTop, shadow, useColors } from '@/theme/colors';
+import { FLOAT_GAP, mapTop, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
 import { useZoomFit } from '@/lib/useZoomFit';
 import { useNearPeaks } from '@/lib/useNearPeaks';
-
-const NONE: (string | null)[] = [];
 
 /** Große Ansicht: Karte + Profil mit Cursor, die Position wird auf der Karte markiert */
 export default function ProfileView() {
@@ -59,18 +57,10 @@ export default function ProfileView() {
   const [range, setRange] = useState<[number, number] | null>(null);
   const cameraRef = useRef<CameraRef>(null);
   const [showMe, setShowMe] = useState(false);
-  const PADDING = { top: insets.top + 70, bottom: FLOAT_GAP + PANEL_HEIGHT + 24, left: 40, right: 70 };
+  const PADDING = { top: insets.top + 70, bottom: FLOAT_GAP + PROFILE_PANEL_HEIGHT + 24, left: 40, right: 70 };
   const win = useWindowDimensions();
 
   const rangePts = useMemo(() => (range ? profile.filter((q) => q.d >= range[0] && q.d <= range[1]) : []), [range, profile]);
-  const rangeShape = useMemo<GeoJSON.Feature | null>(
-    () =>
-      rangePts.length > 1
-        ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: rangePts.map((q) => [q.lon, q.lat]) } }
-        : null,
-    [rangePts],
-  );
-
   function showAll() {
     setRange(null);
     if (bbox) cameraRef.current?.fitBounds(fitBox(bbox, win, PADDING), { padding: PADDING, duration: 500 });
@@ -89,9 +79,9 @@ export default function ProfileView() {
   });
   const kind = PROFILE_KINDS[kindIdx];
   const color = c.elevation;
-  // Die Karte zeigt Steigung oder Tempo in denselben Farben wie das Diagramm
-  const bands = kind.id === 'hoehe' ? grades : speeds?.colors ?? NONE;
-  const colored = kind.id === 'hoehe' ? hasEle : !!speeds;
+  // Farben der Route: Steigung wie im Höhenprofil oder Tempo. Das Tempo-Diagramm selbst bleibt einfarbig
+  const bands = kind.id === 'hoehe' ? (hasEle ? grades : null) : (speeds?.colors ?? null);
+  const colored = !!bands || !!range;
 
   const p = cursor != null ? profile[cursor] : null;
   const marker = useMemo<GeoJSON.Feature | null>(
@@ -111,7 +101,7 @@ export default function ProfileView() {
           ? { label: 'Höhe', value: meters(p.ele) }
           : { label: 'Tempo', value: kmh(p.speed) },
         kind.id === 'hoehe'
-          ? { label: 'Steigung', value: fmtGrade(gradeAt(profile, cursor!)) }
+          ? { label: 'Steigung', value: gradeText(gradeAt(profile, cursor!)) }
           : { label: 'Höhe', value: meters(p.ele) },
       ]
     : kind.id === 'hoehe'
@@ -136,7 +126,7 @@ export default function ProfileView() {
         mapStyle={mapStyle}
         cameraRef={cameraRef}
         controlsTop={mapTop(insets.top)}
-        controlsBottom={FLOAT_GAP + PANEL_HEIGHT + 8}
+        controlsBottom={FLOAT_GAP + PROFILE_PANEL_HEIGHT + 8}
         controls={[
           <PeakButton key="gipfel" peaks={near} />,
           <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" onPress={showAll} />,
@@ -145,14 +135,8 @@ export default function ProfileView() {
         ]}
       >
         {bbox && <MapCamera ref={cameraRef} initialViewState={{ bounds: fitBox(bbox, win, PADDING), padding: PADDING }} />}
-        <RouteLayer shape={shape} />
-        <GradeLayer active={colored} points={profile} grades={bands} range={range} />
-        {rangeShape && !colored && (
-          <GeoJSONSource id="bereich" data={rangeShape}>
-            <Layer id="bereich-rand" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 10 }} />
-            <Layer id="bereich-linie" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ZOOM_COLOR, 'line-width': 6 }} />
-          </GeoJSONSource>
-        )}
+        <RouteLayer shape={shape} hidden={colored} />
+        <GradeLayer active={colored} points={profile} bands={bands} range={range} />
         <PeakLayer mode={near.mode} more={near.peaks} reached={reached} />
         {marker && (
           <GeoJSONSource id="cursor" data={marker}>
@@ -168,41 +152,32 @@ export default function ProfileView() {
       <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} style={{ position: 'absolute', top: mapTop(insets.top), left: FLOAT_GAP }} />
 
       {/* schwebendes Fenster wie bei Komoot */}
-      <View style={[styles.panel, { backgroundColor: c.surface, height: PANEL_HEIGHT }, shadow]}>
-        <View style={styles.head}>
-          <Chip fit small label={kind.label} onPress={() => setPick(true)} />
-          <View style={{ flex: 1 }}>{kind.id === 'tempo' && hasEle && <HeightHint size={12} />}</View>
-          <RoundButton icon={ChevronLeft} label="Vorheriges Diagramm" onPress={() => setKindIdx((k) => (k + PROFILE_KINDS.length - 1) % PROFILE_KINDS.length)} />
-          <RoundButton icon={ChevronRight} label="Nächstes Diagramm" onPress={() => setKindIdx((k) => (k + 1) % PROFILE_KINDS.length)} />
-        </View>
-
-        <View style={{ height: VALUES_HEIGHT }}>
-          <ValueGrid items={values} columns={4} fixed />
-        </View>
-
-        <ProfileChart
-          data={profile.map((q) => ({ x: q.d, y: kind.value(q) }))}
-          unit={kind.unit}
-          color={color}
-          minRange={kind.minRange}
-          decimals={kind.decimals}
-          height={CHART_HEIGHT}
-          background={kind.id === 'tempo' ? elevations : undefined}
-          bands={bands}
-          cursor={cursor}
-          onCursor={setCursor}
-          onRelease={releaseCursor}
-          xRange={range}
-          onZoom={setRange}
-        />
-        {/* Legende und Fußzeile haben eine feste Höhe: Das Fenster bleibt beim Umschalten und Zoomen gleich groß */}
-        <View style={styles.legend}>{kind.id === 'hoehe' ? <GradeLegend size={12} /> : speeds && <SpeedLegend steps={speeds.steps} size={12} />}</View>
-        <ZoomFoot
-          text={range ? `${km(range[1] - range[0])}${climbText(rangePts)}` : null}
-          hint="Ziehen zeigt die Stelle, zwei Finger zoomen"
-          onReset={showAll}
-        />
-      </View>
+      <ProfilePanel
+        head={(
+          <>
+            <Chip fit small label={kind.label} onPress={() => setPick(true)} />
+            <View style={{ flex: 1 }}>{kind.id === 'tempo' && hasEle && <HeightHint fixed />}</View>
+            <RoundButton icon={ChevronLeft} label="Vorheriges Diagramm" onPress={() => setKindIdx((k) => (k + PROFILE_KINDS.length - 1) % PROFILE_KINDS.length)} />
+            <RoundButton icon={ChevronRight} label="Nächstes Diagramm" onPress={() => setKindIdx((k) => (k + 1) % PROFILE_KINDS.length)} />
+          </>
+        )}
+        values={values}
+        data={profile.map((q) => ({ x: q.d, y: kind.value(q) }))}
+        unit={kind.unit}
+        color={color}
+        minRange={kind.minRange}
+        decimals={kind.decimals}
+        background={kind.id === 'tempo' ? elevations : undefined}
+        bands={kind.id === 'hoehe' ? grades : undefined}
+        cursor={cursor}
+        onCursor={setCursor}
+        onRelease={releaseCursor}
+        xRange={range}
+        onZoom={setRange}
+        legend={kind.id === 'hoehe' ? <GradeLegend fixed /> : speeds && <SpeedLegend steps={speeds.steps} fixed />}
+        zoomText={range ? `${km(range[1] - range[0])}${climbText(rangePts)}` : null}
+        onReset={showAll}
+      />
 
       <OptionSheet
         visible={pick}
@@ -215,22 +190,3 @@ export default function ProfileView() {
     </View>
   );
 }
-
-function fmtGrade(g: number | null) {
-  return g == null ? '–' : `${g.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
-}
-
-/** Schwebendes Fenster, immer gleich hoch */
-const PAD = 14;
-const ROW_GAP = 10;
-const HEAD_HEIGHT = 32;
-const VALUES_HEIGHT = 40;
-const CHART_HEIGHT = 130;
-const LEGEND_HEIGHT = 16;
-const PANEL_HEIGHT = 2 * PAD + HEAD_HEIGHT + VALUES_HEIGHT + CHART_HEIGHT + LEGEND_HEIGHT + ZOOM_FOOT_HEIGHT + 4 * ROW_GAP;
-
-const styles = StyleSheet.create({
-  panel: { ...floatPanel, padding: PAD, gap: ROW_GAP },
-  legend: { height: LEGEND_HEIGHT, justifyContent: 'center' },
-  head: { height: HEAD_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 8 },
-});

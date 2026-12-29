@@ -374,22 +374,49 @@ export function gradeColors(profile: ProfilePoint[]): (string | null)[] {
   });
 }
 
-/** Farben für das Tempo ab der zweiten Stufe: gelb, orange, rot = schnell. Langsam hat die normale (grüne) Farbe des Diagramms */
+/** Farben für das Tempo auf der Karte ab der zweiten Stufe: gelb, orange, rot = schnell. Langsam ist grün wie eine flache Steigung */
 export const SPEED_COLORS = ['#F2B705', '#F76707', '#C92A2A'];
 
+/** Tempo für die Farben: Mittel über so viele Meter, damit lange Abschnitte statt vieler Farbwechsel entstehen */
+const SPEED_WINDOW = 200;
+
+/** Tempo je Punkt (km/h), nach Strecke gewichtet gemittelt über ±die Hälfte von `SPEED_WINDOW` */
+function calmSpeeds(profile: ProfilePoint[]): (number | null)[] {
+  // Summen bis zu jedem Punkt, damit auch lange Touren schnell gehen
+  const way = [0];
+  const sum = [0];
+  for (let i = 1; i < profile.length; i++) {
+    const v = profile[i].speed;
+    const len = v == null ? 0 : Math.max(0, profile[i].d - profile[i - 1].d);
+    way.push(way[i - 1] + len);
+    sum.push(sum[i - 1] + len * (v ?? 0) * 3.6);
+  }
+  let from = 0;
+  let to = 0;
+  return profile.map((q, i) => {
+    while (profile[from].d < q.d - SPEED_WINDOW / 2) from++;
+    to = Math.max(to, i);
+    while (to < profile.length - 1 && profile[to + 1].d <= q.d + SPEED_WINDOW / 2) to++;
+    const len = way[to] - way[from];
+    return len > 0 ? (sum[to] - sum[from]) / len : q.speed == null ? null : q.speed * 3.6;
+  });
+}
+
 /**
- * Tempo in vier Stufen, passend zur Tour: Der Bereich vom langsamsten bis zum schnellsten Zwanzigstel der Strecke
- * wird gleichmäßig geteilt (Ausreißer verschieben die Stufen so nicht).
+ * Tempo in vier Stufen für die Farben der Route, passend zur Tour: Der Bereich vom langsamsten bis zum schnellsten
+ * Zwanzigstel der Strecke wird gleichmäßig geteilt (Ausreißer verschieben die Stufen so nicht), jede Stufe ist mindestens 1 km/h breit.
  * steps = die drei Grenzen in km/h, colors = Farbe je Punkt (null = langsam). null, wenn die Tour kein Tempo hat.
  */
 export function speedColors(profile: ProfilePoint[]): { steps: number[]; colors: (string | null)[] } | null {
+  if (profile.length < 2) return null;
+  const speeds = calmSpeeds(profile);
   const parts: { v: number; len: number }[] = [];
   let total = 0;
   for (let i = 1; i < profile.length; i++) {
-    const v = profile[i].speed;
+    const v = speeds[i];
     const len = profile[i].d - profile[i - 1].d;
     if (v == null || len <= 0) continue;
-    parts.push({ v: v * 3.6, len });
+    parts.push({ v, len });
     total += len;
   }
   if (!parts.length) return null;
@@ -401,24 +428,48 @@ export function speedColors(profile: ProfilePoint[]): { steps: number[]; colors:
   };
   const low = at(0.05);
   const high = at(0.95);
-  // Glatte Grenzen: ganze km/h, bei engem Bereich (z. B. Wandern) halbe. Nie enger, sonst färbt schon das Zittern des GPS
-  const unit = high - low >= 4 ? 1 : 0.5;
-  const width = Math.max(unit, (high - low) / 4);
-  const mid = Math.max(2 * unit, Math.round((low + high) / 2 / unit) * unit);
-  const side = Math.max(unit, Math.round(width / unit) * unit);
-  const steps = [Math.max(unit, mid - side), mid, mid + side];
+  const side = Math.max(1, Math.round((high - low) / 4));
+  const mid = Math.max(side + 1, Math.round((low + high) / 2));
+  const steps = [mid - side, mid, mid + side];
   // Stufe erst wechseln, wenn die Grenze klar überschritten ist, sonst flackern die Farben dicht an der Grenze
   const slack = side / 10;
   let level = -1;
-  const colors = profile.map((q) => {
-    if (q.speed == null) return null;
-    const v = q.speed * 3.6;
+  const levels = speeds.map((v) => {
+    if (v == null) return Math.max(0, level);
     if (level < 0) level = steps.filter((x) => v >= x).length;
     while (level < 3 && v >= steps[level] + slack) level++;
     while (level > 0 && v < steps[level - 1] - slack) level--;
-    return level ? SPEED_COLORS[level - 1] : null;
+    return level;
   });
-  return { steps, colors };
+  calmLevels(profile, levels, Math.max(SPEED_WINDOW, total / 100));
+  return { steps, colors: levels.map((x) => (x ? SPEED_COLORS[x - 1] : null)) };
+}
+
+/** Stücke unter `min` Metern bekommen die Stufe des Nachbarn, der ihrer am nächsten ist, das kürzeste zuerst */
+function calmLevels(profile: ProfilePoint[], levels: number[], min: number) {
+  const runs: { from: number; to: number; level: number; len: number }[] = [];
+  levels.forEach((level, i) => {
+    const last = runs[runs.length - 1];
+    const len = i ? Math.max(0, profile[i].d - profile[i - 1].d) : 0;
+    if (last?.level === level) {
+      last.to = i;
+      last.len += len;
+    } else runs.push({ from: i, to: i, level, len });
+  });
+  while (runs.length > 1) {
+    let k = 0;
+    for (let i = 1; i < runs.length; i++) if (runs[i].len < runs[k].len) k = i;
+    if (runs[k].len >= min) break;
+    const [prev, next] = [runs[k - 1], runs[k + 1]];
+    const gap = (r?: { level: number }) => (r ? Math.abs(r.level - runs[k].level) : Infinity);
+    runs[k].level = gap(prev) < gap(next) || (gap(prev) === gap(next) && prev.len >= next.len) ? prev.level : next.level;
+    // Mit gleichen Nachbarn zusammenlegen
+    for (const i of [k, k - 1]) {
+      if (i < 0 || !runs[i + 1] || runs[i].level !== runs[i + 1].level) continue;
+      runs.splice(i, 2, { from: runs[i].from, to: runs[i + 1].to, level: runs[i].level, len: runs[i].len + runs[i + 1].len });
+    }
+  }
+  for (const r of runs) levels.fill(r.level, r.from, r.to + 1);
 }
 
 /** Strecke in Stücken gleicher Steigungs- oder Tempofarbe (Eigenschaft „farbe“), flache Stücke in `flat`. An Pausen (gleiche Distanz) bleibt eine Lücke */
@@ -459,8 +510,8 @@ export function climbOf(pts: { ele: number | null }[]) {
   return { up: Math.round(up), down: Math.round(down) };
 }
 
-/** Auf- und Abstieg im gezoomten Bereich, z. B. „ · ↗ 120 m ↘ 40 m“ */
+/** Auf- und Abstieg im gezoomten Bereich, z. B. „ · ↗ 1.120 m ↘ 40 m“ */
 export function climbText(pts: { ele: number | null }[]) {
   const { up, down } = climbOf(pts);
-  return up || down ? ` · ↗ ${up} m ↘ ${down} m` : '';
+  return up || down ? ` · ↗ ${up.toLocaleString('de-DE')} m ↘ ${down.toLocaleString('de-DE')} m` : '';
 }

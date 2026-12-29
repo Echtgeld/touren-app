@@ -1,7 +1,7 @@
 import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, OfflineManager, UserLocation } from '@maplibre/maplibre-react-native';
 import { usePreventRemove } from '@react-navigation/native';
 import { router, Stack, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
-import { ArrowLeft, ArrowLeftRight, CalendarCheck, CalendarX, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, House, List, Redo2, Route as RouteIcon, Expand, LocateFixed, Map as MapIcon, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
+import { ArrowLeft, ArrowLeftRight, CalendarCheck, CalendarX, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, House, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,22 +12,23 @@ import { MapHint } from '@/components/MapHint';
 import { MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { GradeLayer } from '@/components/GradeLayer';
 import { GradeLegend } from '@/components/GradeLegend';
-import { Chip } from '@/components/Chip';
-import { WayBar } from '@/components/WayBar';
-import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
+import { PlanPeaksSheet } from '@/components/PeakList';
+import { useFadingCursor } from '@/components/ProfileChart';
+import { gradeText, PROFILE_PANEL_HEIGHT, ProfilePanel } from '@/components/ProfilePanel';
+import { ElevationCard, PeaksCard, WaysCard } from '@/components/TourCards';
 import { type PeakArea, peakArea, PeakLayer, PeakPin } from '@/components/PeakLayer';
 import { type RoundStart, RoundTripSheet } from '@/components/RoundTripSheet';
 import { DoneMark } from '@/components/TourRow';
 import { SportPicker } from '@/components/SportPicker';
 import { Button, RoundButton, ValueGrid } from '@/components/ui';
-import { ZOOM_COLOR, ZoomFoot } from '@/components/ZoomFoot';
 import { deletePlan, getLastSport, getPlan, getSetting, getSport, listTours, renamePlan, sportWord, savePlan, setPlanDone, setPlanRating, setSetting, speedKindOf, tourSports } from '@/lib/db';
 import { dateLong, duration, km, kmh, meters, kmExact } from '@/lib/format';
 import { climbText, gradeAt, gradeColors, haversine, type ProfilePoint } from '@/lib/geo';
 import { sharePlanGpx } from '@/lib/importExport';
 import { getHome, homePlace } from '@/lib/home';
 import { type Peak, peaksInBounds } from '@/lib/peaks';
-import { setPlannedPeaks, shortestOrder, takePeaks } from '@/lib/peakPick';
+import { type PeakView, viewAround } from '@/lib/peakList';
+import { planPeaks, type PlannedPeaks, setHandover, shortestOrder, takePeaks } from '@/lib/peakPick';
 import { usePeakSwitch } from '@/lib/peakSwitch';
 import { peaksOnLine } from '@/lib/planPeaks';
 import { type RoundTrip, sameTrip, suggestRoundTrips } from '@/lib/roundTrip';
@@ -42,7 +43,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { OptionSheet } from '@/components/OptionSheet';
 import { PlaceSheet } from '@/components/PlaceSheet';
 import { SheetHandle, useSwipe } from '@/components/SheetHandle';
-import { PlanSection, PlanSheet } from '@/components/PlanSheet';
+import { PlanSheet } from '@/components/PlanSheet';
 import { NameDialog } from '@/components/NameDialog';
 import { getDefault } from '@/lib/defaults';
 import { planAverage, planTime } from '@/lib/planTime';
@@ -217,9 +218,11 @@ export default function PlanEditor() {
   const [moving, setMoving] = useState<number | null>(null);
   // Stelle im Höhenprofil, die auf der Karte markiert wird
   const [cursor, setCursor, releaseCursor] = useFadingCursor<number>();
-  // Höhenprofil auf der Karte: Die Route trägt die Steigungsfarben, unten steht nur das Profil
+  // Große Ansicht wie bei gefahrenen Touren: Die Route trägt die Steigungsfarben, unten steht nur das Höhenprofil
   const [steep, setSteep] = useState(false);
-  // Gezoomter Bereich im Höhenprofil (Meter von–bis), auf der Karte lila
+  // Beim Ziehen im Höhenprofil rollt das Fenster nicht mit
+  const [holding, setHolding] = useState(false);
+  // Gezoomter Bereich im Höhenprofil der großen Ansicht (Meter von–bis), auf der Karte wird der Rest blass
   const [range, setRange] = useState<[number, number] | null>(null);
   // Vorhandene Planung: gespeicherte Linie zeigen, erst nach einer Änderung neu berechnen
   const keepStored = useRef(!!existing);
@@ -256,7 +259,7 @@ export default function PlanEditor() {
   const cameraRef = useRef<CameraRef>(null);
   const mapSize = { width: win.width, height: win.height };
   const top = mapTop(insets.top);
-  const fit = { top: top + MAP_BUTTON + (rounds && !rounds.folded ? 136 : 24), bottom: FLOAT_GAP + (pc ? 0 : Math.max(panelH, pinH)) + 30, left: 50, right: 70 };
+  const fit = { top: top + MAP_BUTTON + (rounds && !rounds.folded ? 136 : 24), bottom: FLOAT_GAP + (steep ? PROFILE_PANEL_HEIGHT : pc ? 0 : Math.max(panelH, pinH)) + 30, left: 50, right: 70 };
   const loop = isLoop(points);
   const noGoal = points.length > 1 && !loop && stops.has(pointKey(points[points.length - 1]));
   // Sichtbarer Ausschnitt, für die Suche nach nahen Treffern
@@ -384,11 +387,21 @@ export default function PlanEditor() {
     if (peaks) applyPeaksNow.current(peaks);
   }, []));
 
-  /** Zur Gipfelkarte, die Planung bleibt darunter offen */
+  // Gipfelliste über der Planung. Gemerkt wird beim Öffnen, was die Karte gerade zeigt
+  const [peakSheet, setPeakSheet] = useState<{ planned: PlannedPeaks; view: PeakView | null } | null>(null);
   const choosePeaks = () => {
-    setPlannedPeaks(planned(), routePeaks.map((x) => x.id));
-    router.push({ pathname: '/gipfelkarte', params: { planung: '1', ...(view && { mitte: [...view.center, Math.min(view.zoom, 12)].join(',') }) } });
+    const at = view ?? (center && { center, zoom: 12 });
+    const next = { planned: planPeaks(planned(), routePeaks.map((x) => x.id)), view: at && viewAround(at.center, Math.min(at.zoom, 12), win) };
+    // Am PC steht die Liste auf der Gipfelkarte neben der Karte
+    if (pc) openPeakMap(next);
+    else setPeakSheet(next);
   };
+  /** Zur Gipfelkarte, die Planung bleibt darunter offen */
+  function openPeakMap(from: { planned: PlannedPeaks; view: PeakView | null }, chosen?: Peak[], pick?: Peak) {
+    setHandover({ planned: from.planned, view: from.view ?? undefined, chosen, pick });
+    const at = pick ? [pick.lon, pick.lat, 13] : from.view && [...from.view.center, from.view.zoom];
+    router.push({ pathname: '/gipfelkarte', params: { planung: '1', ...(at && { mitte: at.join(',') }) } });
+  }
 
   /** Suchtreffer gewählt: Karte dorthin und gleich die rote Markierung setzen */
   function pick(p: Place, remember = true) {
@@ -747,18 +760,17 @@ export default function PlanEditor() {
   );
 
   const gradePoints = useMemo(() => profile.map((p) => ({ d: p.x, ele: p.y, speed: null, lat: 0, lon: 0, t: 0 }) as ProfilePoint), [profile]);
-  const highest = useMemo(() => Math.max(...profile.map((q) => q.y ?? -Infinity)), [profile]);
+  const eles = useMemo(() => profile.flatMap((q) => (q.y != null ? [q.y] : [])), [profile]);
+  const stats = { ascent: route?.ascent ?? null, descent: route?.descent ?? null, max: eles.length ? eles.reduce((a, b) => Math.max(a, b)) : null, min: eles.length ? eles.reduce((a, b) => Math.min(a, b)) : null };
   const steepPoints = useMemo(() => (route ? profile.map((q, i) => ({ d: q.x, lon: route.line[i][0], lat: route.line[i][1] })) : []), [route, profile]);
-  // Route in den Steigungsfarben des Höhenprofils
-  const steepLine = steep && profile.filter((q) => q.y != null).length > 1;
-  const steepView = steep && !pc && !pin && points.length > 1 && steepLine;
-  const closeSteep = () => { setSteep(false); setCursor(null); };
+  const steepView = steep && !pin && points.length > 1 && eles.length > 1;
+  const closeSteep = () => { setSteep(false); setCursor(null); setRange(null); };
   // Ganze Route zeigen, sobald das kleinere Fenster steht
   useEffect(() => {
     if (!steepView || !bbox) return;
     const t = setTimeout(() => cameraRef.current?.fitBounds(fitBox(bbox, mapSize, fit), { padding: fit, duration: 500 }), 60);
     return () => clearTimeout(t);
-  }, [steepView, panelH]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [steepView]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function addPoint(raw: LngLat) {
     if (pending.current) clearTimeout(pending.current);
@@ -1107,20 +1119,19 @@ export default function PlanEditor() {
     });
   }
 
-  /** Karte entlang der Route für unterwegs ohne Netz speichern (gleicher Kartentyp, sonst Standard) */
+  /** Karte „Standard“ entlang der Route für unterwegs ohne Netz speichern */
   async function saveOffline() {
     if (!bbox) return;
     const pad = 0.01;
-    const styleUrl = typeof mapStyle === 'string' ? mapStyle : (MAP_TYPES[0].style as string);
     try {
       OfflineManager.setTileCountLimit(200000);
       await waiting(OfflineManager.createPack(
         {
-          mapStyle: styleUrl,
+          mapStyle: MAP_TYPES[0].style as string,
           bounds: [bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad],
           minZoom: 10,
           maxZoom: 15,
-          metadata: { name: `Tour: ${name || 'Planung'}`, style: typeof mapStyle === 'string' ? 'Kartentyp der Planung' : 'Standard' },
+          metadata: { name: `Tour: ${name || 'Planung'}` },
         },
         () => {},
         (_p, err) => Alert.alert('Download-Fehler', err.message),
@@ -1257,9 +1268,9 @@ export default function PlanEditor() {
 
   const mapButtons = (
     <>
-      <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={steepView ? closeSteep : goBack} style={pc ? undefined : { position: 'absolute', top, left: FLOAT_GAP }} />
+      <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={steepView && !pc ? closeSteep : goBack} style={pc ? undefined : { position: 'absolute', top, left: FLOAT_GAP }} />
       {pc && <Text style={{ flex: 1, fontSize: 17, fontWeight: '800', color: c.text }} numberOfLines={1}>{name || 'Tour planen'}</Text>}
-      {!steepView && <MapRoundButton icon={Ellipsis} label="Mehr" onPress={() => setMenu(true)} style={pc ? undefined : { position: 'absolute', top, right: FLOAT_GAP }} />}
+      {(pc || !steepView) && <MapRoundButton icon={Ellipsis} label="Mehr" onPress={() => setMenu(true)} style={pc ? undefined : { position: 'absolute', top, right: FLOAT_GAP }} />}
     </>
   );
 
@@ -1316,6 +1327,8 @@ export default function PlanEditor() {
       ]}
     />
   );
+  // Im Fenster hebt sich eine Kachel dunkler (hell: getönt) ab, so wie sonst von der Seite
+  const card = { backgroundColor: c.bg, padding: 14, shadowOpacity: 0, elevation: 0 };
   const details = route && (
     <>
       {times && times.mode !== 'durchschnitt' && times.own == null && (
@@ -1330,65 +1343,46 @@ export default function PlanEditor() {
           {runs.length > 0 && <ChevronRight size={20} color={c.muted} />}
         </Pressable>
       )}
-      {profile.filter((p) => p.y != null).length > 1 && (
-        <PlanSection title="Höhenprofil" right={<Chip fit small label="Auf Karte zeigen" active={steep} icon={<MapIcon size={15} color={steep ? c.accentText : c.text} />} onPress={() => setSteep(!steep)} />}>
-          {/* Platz über dem Diagramm für die Werte am Cursor */}
-          <View style={{ paddingTop: 8 }}>
-            <ProfileChart data={profile} unit="m" color={c.elevation} height={144} bands={grades} cursor={cursor} onCursor={setCursor} onRelease={releaseCursor} xRange={range} onZoom={setRange} label={(i) => `${km(profile[i].x)} · ${profile[i].y != null ? meters(profile[i].y!) : '–'}`} />
-          </View>
-          <GradeLegend />
-          <ZoomFoot
-            text={range ? `${km(range[1] - range[0])}${rangeLine ? climbText(rangeLine.map((p) => ({ ele: p[2] ?? null }))) : ''}` : null}
-            hint="Ziehen zeigt die Stelle, zwei Finger zoomen"
-            onReset={showAll}
+      {/* Dieselben Kacheln wie auf der Seite einer gefahrenen Tour */}
+      <View style={{ gap: 12, paddingTop: 12 }}>
+        {eles.length > 1 && (
+          <ElevationCard
+            style={card}
+            data={profile}
+            grades={grades}
+            stats={stats}
+            cursor={cursor}
+            onCursor={setCursor}
+            onRelease={releaseCursor}
+            onHold={setHolding}
+            onOpen={() => (steepView ? closeSteep() : setSteep(true))}
           />
-        </PlanSection>
-      )}
-      {ways && <PlanSection title="Wegarten"><WayBar ways={ways} /></PlanSection>}
-      {routePeaks.length > 0 && (
-        <PlanSection title={routePeaks.length === 1 ? '1 Gipfel' : `${routePeaks.length} Gipfel`}>
-          <View>
-            {routePeaks.map((p, i) => (
-              <Pressable key={`${p.id}-${i}`} onPress={() => showPeak(p)} accessibilityRole="button" accessibilityHint="Zeigt den Gipfel auf der Karte" style={[styles.peakRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-                <PeakPin />
-                <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1}>{p.name}</Text>
-                <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>{meters(p.ele)}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </PlanSection>
-      )}
+        )}
+        {ways && <WaysCard style={card} ways={ways} />}
+        {routePeaks.length > 0 && <PeaksCard style={card} peaks={routePeaks} onPress={showPeak} />}
+      </View>
     </>
   );
   const at = cursor != null ? profile[cursor] : null;
-  const percent = (g: number | null) => (g == null ? '–' : `${Math.round(g).toLocaleString('de-DE').replace('-', '−')} %`);
   const steepPanel = route && (
-    <View onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))} style={[styles.panel, { backgroundColor: c.surface }, shadow]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', height: 28, paddingHorizontal: 6 }}>
-        <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }} allowFontScaling={false}>Höhenprofil</Text>
-        <Pressable hitSlop={10} onPress={closeSteep} accessibilityLabel="Zurück zur Planung">
-          <X size={24} color={c.text} />
-        </Pressable>
-      </View>
-      {/* Gleich hoch mit und ohne Cursor */}
-      <View style={{ height: 48 }}>
-      <ValueGrid
-        fixed
-        large
-        columns={3}
-        items={at
-          ? [{ label: 'Distanz', value: km(at.x) }, { label: 'Höhe', value: at.y != null ? meters(at.y) : '–' }, { label: 'Steigung', value: percent(gradeAt(gradePoints, cursor!, 60)) }]
-          : [{ label: 'Aufstieg', value: meters(route.ascent) }, { label: 'Abstieg', value: meters(route.descent) }, { label: 'Höchster Punkt', value: Number.isFinite(highest) ? meters(highest) : '–' }]}
-      />
-      </View>
-      <ProfileChart data={profile} unit="m" color={c.elevation} height={150} bands={grades} cursor={cursor} onCursor={setCursor} onRelease={releaseCursor} xRange={range} onZoom={setRange} />
-      <GradeLegend />
-      <ZoomFoot
-        text={range ? `${km(range[1] - range[0])}${rangeLine ? climbText(rangeLine.map((p) => ({ ele: p[2] ?? null }))) : ''}` : null}
-        hint="Ziehen zeigt die Stelle, zwei Finger zoomen"
-        onReset={showAll}
-      />
-    </View>
+    <ProfilePanel
+      head={<Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }} allowFontScaling={false}>Höhenprofil</Text>}
+      values={at
+        ? [{ label: `von ${kmExact(route.distance)}`, value: kmExact(at.x) }, { label: 'Höhe', value: meters(at.y) }, { label: 'Steigung', value: gradeText(gradeAt(gradePoints, cursor!)) }]
+        : [{ label: 'Aufstieg', value: meters(stats.ascent) }, { label: 'Abstieg', value: meters(stats.descent) }, { label: 'Höchster Punkt', value: meters(stats.max) }, { label: 'Tiefster Punkt', value: meters(stats.min) }]}
+      data={profile}
+      unit="m"
+      color={c.elevation}
+      bands={grades}
+      cursor={cursor}
+      onCursor={setCursor}
+      onRelease={releaseCursor}
+      xRange={range}
+      onZoom={setRange}
+      legend={<GradeLegend fixed />}
+      zoomText={range ? `${km(range[1] - range[0])}${rangeLine ? climbText(rangeLine.map((p) => ({ ele: p[2] ?? null }))) : ''}` : null}
+      onReset={showAll}
+    />
   );
   // Vier gleich breite Knöpfe, in jedem Zustand an derselben Stelle
   const tools = (
@@ -1419,7 +1413,7 @@ export default function PlanEditor() {
           cameraRef={cameraRef}
           controlsTop={top + MAP_BUTTON + 8}
           bare={sheetFull}
-          controlsBottom={FLOAT_GAP + (pin ? pinH + 8 : pc ? 0 : panelH + 8)}
+          controlsBottom={FLOAT_GAP + (pin ? pinH + 8 : steepView ? PROFILE_PANEL_HEIGHT + 8 : pc ? 0 : panelH + 8)}
           extras={[
             // Sportart als Knopf auf der Karte (spart die Zeile unten)
             <SportPicker key="sport" sports={sports} value={sport} onChange={(s) => { setSport(s); setDirty(true); }} mapButton />,
@@ -1458,24 +1452,18 @@ export default function PlanEditor() {
           )}
           {drawn && (
             <GeoJSONSource id="plan" data={partsFeature(drawn, true)}>
-              <Layer id="plan-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8 }} />
-              <Layer id="plan-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 5 }} />
+              <Layer id="plan-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': steepView ? 0 : 1 }} />
+              <Layer id="plan-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 5, 'line-opacity': steepView ? 0 : 1 }} />
             </GeoJSONSource>
           )}
           {drawn && (
             // Gerade Abschnitte (Wegen folgen aus) gestrichelt
             <GeoJSONSource id="plan-gerade" data={partsFeature(drawn, false)}>
-              <Layer id="plan-gerade-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.8 }} />
-              <Layer id="plan-gerade-line" type="line" layout={{ 'line-cap': 'butt', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 5, 'line-dasharray': [1.5, 1.2] }} />
+              <Layer id="plan-gerade-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': steepView ? 0 : 0.8 }} />
+              <Layer id="plan-gerade-line" type="line" layout={{ 'line-cap': 'butt', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 5, 'line-opacity': steepView ? 0 : 1, 'line-dasharray': [1.5, 1.2] }} />
             </GeoJSONSource>
           )}
-          <GradeLayer active={steepLine} points={steepPoints} grades={grades} range={range} />
-          {rangeLine && !steepLine && (
-            <GeoJSONSource id="bereich" data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: rangeLine.map((q) => [q[0], q[1]]) } }}>
-              <Layer id="bereich-rand" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 10 }} />
-              <Layer id="bereich-linie" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ZOOM_COLOR, 'line-width': 6 }} />
-            </GeoJSONSource>
-          )}
+          <GradeLayer active={steepView} points={steepPoints} bands={grades} range={range} />
           {openLines.length > 0 && (
             // Weg wird noch gesucht
             <GeoJSONSource id="offen" data={{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: openLines } }}>
@@ -1529,7 +1517,7 @@ export default function PlanEditor() {
           )}
           {cursor != null && route?.line[cursor] && (
             <MapMarker id="cursor" lngLat={[route.line[cursor][0], route.line[cursor][1]]}>
-              <View style={styles.cursorDot} />
+              <View style={[styles.cursorDot, { backgroundColor: c.elevation }]} />
             </MapMarker>
           )}
         </AppMap>
@@ -1540,6 +1528,7 @@ export default function PlanEditor() {
           </View>
         )}
         {!pc && mapButtons}
+        {pc && steepView && <MapRoundButton icon={ArrowLeft} label="Große Ansicht schließen" onPress={closeSteep} style={{ position: 'absolute', top, left: FLOAT_GAP }} />}
         {(moving != null || error || back || rounds || roundTap || ordered === points) && (
           <View style={[styles.notes, { top: top + MAP_BUTTON + 8 }]}>
             {moving != null && (
@@ -1652,12 +1641,14 @@ export default function PlanEditor() {
           </View>
         )}
         {/* Beim Setzen eines Punkts steht dessen Fenster an derselben Stelle */}
-        {!pc && !pin && (steepView ? steepPanel : points.length > 1 ? (
+        {steepView && steepPanel}
+        {!pc && !pin && !steepView && (points.length > 1 ? (
           <PlanSheet
             values={values}
             sections={details}
             open={profileOpen}
             onOpen={setProfileOpen}
+            still={holding}
             onHeight={setPanelH}
             maxHeight={mapSize.height - top - MAP_BUTTON - 8 - FLOAT_GAP}
           >
@@ -1685,7 +1676,7 @@ export default function PlanEditor() {
       {pc && (
         <View style={[styles.side, { backgroundColor: c.surface }, shadow]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{mapButtons}</View>
-          {points.length > 1 ? <ScrollView style={styles.sideList} contentContainerStyle={{ paddingRight: 16 - SCROLLBAR }}>{values}{details}</ScrollView> : intro}
+          {points.length > 1 ? <ScrollView scrollEnabled={!holding} style={styles.sideList} contentContainerStyle={{ paddingRight: 16 - SCROLLBAR }}>{values}{details}</ScrollView> : intro}
           {points.length < 2 && quick}
           {tools}
           {search}
@@ -1747,6 +1738,16 @@ export default function PlanEditor() {
         }}
         onClose={() => setRateOpen(false)}
       />
+
+      {peakSheet && (
+        <PlanPeaksSheet
+          {...peakSheet}
+          me={lastMe.current ?? null}
+          onApply={(peaks) => { setPeakSheet(null); applyPeaks(peaks); }}
+          onMap={(chosen, pick) => { setPeakSheet(null); openPeakMap(peakSheet, chosen, pick); }}
+          onClose={() => setPeakSheet(null)}
+        />
+      )}
 
       <RoundTripSheet
         visible={roundOpen}
@@ -1943,7 +1944,6 @@ const styles = StyleSheet.create({
   // Innenabstand wie beim Fenster der fertigen Route (PlanSheet), damit die Leiste unten immer an derselben Stelle steht
   panel: { ...floatPanel, padding: 10, paddingTop: 13, gap: 10 },
   sideList: { flexShrink: 1, flexGrow: 0, marginRight: -16 },
-  peakRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 4 },
   // Alle Knöpfe im Fenster eines neuen Punkts: gleich hoch, zwei je Zeile gleich breit
   half: { flexGrow: 1, flexShrink: 1, flexBasis: 0, height: 44, minHeight: 44, paddingVertical: 0, paddingHorizontal: 6 },
   tools: { flexDirection: 'row', gap: 8 },
@@ -1956,7 +1956,7 @@ const styles = StyleSheet.create({
   folded: { alignSelf: 'center', paddingHorizontal: 18, borderRadius: radius.l },
   foldedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 32, paddingBottom: 6 },
   movingPeak: { borderRadius: 18, borderWidth: 3, borderColor: '#FFD43B' },
-  cursorDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#2F6FDE', borderWidth: 3, borderColor: '#fff' },
+  cursorDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: '#fff' },
   wp: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
   wpText: { color: POINT.text, fontWeight: '800', fontSize: 13 },
   notes: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, gap: 8 },

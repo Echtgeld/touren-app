@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, type LayoutChangeEvent, PanResponder, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, type LayoutChangeEvent, PanResponder, ScrollView, StyleSheet, View } from 'react-native';
 
 import { HANDLE_HEIGHT, isVertical, SheetHandle } from '@/components/SheetHandle';
 import { dragTo } from '@/components/SwipeSheet';
@@ -7,7 +7,6 @@ import { IS_WEB, SCROLLBAR } from '@/lib/platform';
 import { FLOAT_GAP, floatPanel, shadow, useColors } from '@/theme/colors';
 
 const PAD = 10;
-const HEAD = 28;
 /** So weit (Punkte) über den Anfang hinaus nach unten gezogen, klappt das Fenster zu */
 const PULL = 36;
 
@@ -15,7 +14,7 @@ const PULL = 36;
  * Fenster der fertigen Planung: oben die Tourdaten, unten fest die Knöpfe. Zugeklappt sind nur die wichtigsten Werte
  * zu sehen, aufgeklappt rollen alle Bereiche über den Knöpfen, die dabei an ihrer Stelle bleiben.
  */
-export function PlanSheet({ values, sections, children, open, onOpen, maxHeight, onHeight }: {
+export function PlanSheet({ values, sections, children, open, onOpen, still, maxHeight, onHeight }: {
   /** immer zu sehen */
   values: ReactNode;
   /** nur aufgeklappt, unter den Werten */
@@ -24,6 +23,8 @@ export function PlanSheet({ values, sections, children, open, onOpen, maxHeight,
   children: ReactNode;
   open: boolean;
   onOpen: (open: boolean) => void;
+  /** Inhalt rollt gerade nicht, z. B. beim Ziehen im Höhenprofil */
+  still?: boolean;
   /** größte Höhe des ganzen Fensters */
   maxHeight: number;
   onHeight: (h: number) => void;
@@ -33,7 +34,7 @@ export function PlanSheet({ values, sections, children, open, onOpen, maxHeight,
   const [moreH, setMoreH] = useState(0);
   const [fixedH, setFixedH] = useState(0);
   const frame = HANDLE_HEIGHT + fixedH + 2 * PAD;
-  const full = Math.max(valuesH, Math.min(HEAD + valuesH + moreH, maxHeight - frame));
+  const full = Math.max(valuesH, Math.min(valuesH + moreH, maxHeight - frame));
   const [at] = useState(() => new Animated.Value(open ? 2 : 1));
   const list = useRef<ScrollView>(null);
   const ready = valuesH > 0 && fixedH > 0;
@@ -82,37 +83,17 @@ export function PlanSheet({ values, sections, children, open, onOpen, maxHeight,
       <Animated.View style={{ height: part(valuesH, full) }} onTouchStart={() => { inList.current = true; }} onTouchEnd={() => { inList.current = false; }} onTouchCancel={() => { inList.current = false; }}>
         <ScrollView
           ref={list}
-          scrollEnabled={open}
+          scrollEnabled={open && !still}
           showsVerticalScrollIndicator={open}
           onScrollEndDrag={(e) => { if (e.nativeEvent.contentOffset.y < -PULL) onOpen(false); }}
           style={styles.scroll}
           contentContainerStyle={{ paddingLeft: PAD, paddingRight: PAD - SCROLLBAR }}
         >
-          <Animated.View style={{ height: part(0, HEAD), opacity: part(0, 1), overflow: 'hidden' }} aria-hidden={!open}><SectionHead>Werte</SectionHead></Animated.View>
           <View onLayout={measure(setValuesH)}>{values}</View>
           <View onLayout={measure(setMoreH)} aria-hidden={!open}>{sections}</View>
         </ScrollView>
       </Animated.View>
       <View onLayout={measure(setFixedH)} style={[styles.fixed, open && { borderTopColor: c.line }]}>{children}</View>
-    </View>
-  );
-}
-
-function SectionHead({ children }: { children: string }) {
-  const c = useColors();
-  return <Text style={{ fontSize: 17, lineHeight: 24, fontWeight: '700', color: c.text, paddingHorizontal: 4 }} allowFontScaling={false}>{children}</Text>;
-}
-
-/** Bereich der Tourdaten: dünne Trennlinie, Überschrift, Inhalt */
-export function PlanSection({ title, right, children }: { title: string; /** neben der Überschrift, z. B. ein Knopf */ right?: ReactNode; children: ReactNode }) {
-  const c = useColors();
-  return (
-    <View style={{ gap: 8, marginTop: 12, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}>
-      <View style={{ minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <SectionHead>{title}</SectionHead>
-        {right}
-      </View>
-      {children}
     </View>
   );
 }

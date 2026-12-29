@@ -56,8 +56,8 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Pfeil oben links mit ungespeicherten Punkten: Die App fragt, ob du speichern, verwerfen oder weiter planen willst
 • Zeit: aus deinem eigenen Tempo berechnet, sobald du mit der Sportart mindestens 5 km aufgezeichnet hast. In den Einstellungen unter „Zeit beim Planen“ wählst du Durchschnitt, Persönlich oder Beides. In der Liste steht bei „Beides“ zuerst deine Zeit, dahinter mit Ø der Durchschnitt
 • Im Fenster stehen Zeit, Distanz, Gipfel, Aufstieg, Abstieg und Ø-Tempo
-• Strich oben am Fenster antippen oder nach oben wischen: Höhenprofil, Wegarten (z. B. Asphalt oder Schotter) und die Liste der Gipfel. Ein Tipp auf einen Gipfel zeigt ihn auf der Karte. Im Höhenprofil zoomst du mit zwei Fingern, der Bereich ist auf der Karte lila
-• „Auf Karte zeigen“ beim Höhenprofil: färbt die Route nach Steigung, von Grün (flach) über Gelb und Orange bis Rot (steil). Das Höhenprofil bleibt darunter stehen, das X führt zurück
+• Strich oben am Fenster antippen oder nach oben wischen: Höhenprofil, Wegarten (z. B. Asphalt oder Schotter) und Gipfel als Kacheln wie bei einer gefahrenen Tour. Ein Tipp auf einen Gipfel zeigt ihn auf der Karte
+• Überschrift „Höhenprofil“ antippen: große Ansicht mit der Route in den Farben der Steigung, von Grün (flach) über Gelb und Orange bis Rot (steil). Mit zwei Fingern zoomst du im Höhenprofil, der übrige Weg wird auf der Karte blass. Der Pfeil oben links führt zurück
 • Runder Knopf mit Sportart-Symbol: Sportart ändern. „Rennrad“ plant auf Asphalt
 • In der Liste stehen Ort und Land des Starts und die Anzahl der Gipfel als ▲. Suche und Filter funktionieren wie bei den Touren, im Filter-Fenster gibt es zusätzlich den Status „Offen“ oder „Gemacht“
 • Gemacht oder offen: Folgt eine Tour nach dem Planen deiner Planung, steht dort „Gemacht am …“ mit Link zur Tour. In der Liste trägt sie einen grünen Haken. Von Hand änderst du es bei den drei Punkten
@@ -73,7 +73,8 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Karten ohne Internet*
 • Entlang einer Route: beim Planen auf den Wolken-Knopf tippen
-• Für eine Gegend: Einstellungen → Karten → Offline-Karten verwalten
+• Für eine Gegend: Einstellungen → Karten → Offline-Karten verwalten. Karte auf die Region schieben, Namen eingeben, herunterladen. Der Knopf mit den vier Pfeilen zeigt alle gespeicherten Regionen
+• Gespeichert wird immer der Kartentyp „Standard“, auch beim Planen. Stell die Karte unterwegs auf „Standard“, wenn kein Netz da ist
 
 *Touren*
 • Nach Name oder Ort suchen. Darunter: Sportarten, Sortieren (der Pfeil dreht die Reihenfolge um) und Import
@@ -89,7 +90,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Eine Tour ansehen*
 • Ins Diagramm tippen: Wert an dieser Stelle. Überschrift antippen: große Karte mit Diagramm
-• Große Karte: im Diagramm mit zwei Fingern zoomen. Der Bereich bekommt auf der Karte einen lila Rand. „Ganze Tour“ zoomt zurück. Beim Höhenprofil zeigt die Route die Steigung in denselben Farben wie das Diagramm, beim Tempo die Geschwindigkeit: Grün ist langsam, Rot schnell. Die vier Stufen passen sich an die Tour an
+• Große Karte: im Diagramm mit zwei Fingern zoomen. Der Bereich behält auf der Karte seine Farben, der übrige Weg wird blass. „Ganze Tour“ zoomt zurück. Beim Höhenprofil zeigt der Weg die Steigung in denselben Farben wie das Diagramm, beim Tempo die Geschwindigkeit über etwa 200 m gemittelt. Die vier Stufen stehen unter dem Diagramm und passen sich an die Tour an
 • Berg-Knopf auf der Karte: Gipfel aus, ein oder mit Name und Höhe. Wie weit neben der Tour, stellst du unter Einstellungen → Karten ein
 • Zurück geht es hier nur mit dem Pfeil oben links, nicht durch Wischen
 • „Diese Strecke“: alle Fahrten auf derselben Strecke, die schnellste ist markiert. Überschrift antippen: alle auf einer Karte ansehen und vergleichen

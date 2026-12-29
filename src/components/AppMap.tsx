@@ -54,7 +54,7 @@ type ViewStore = ReturnType<typeof createView>;
 
 /** So weit auseinander, dass sich die Tippflächen der Knöpfe nicht überdecken */
 const GAP = 2 * MAP_BUTTON_SLOP;
-const SCALE_HEIGHT = 21;
+const SCALE_HEIGHT = 22;
 const INFO = 24;
 /** Mitte des i unter der Mitte des Zurück-Knopfs */
 const INFO_LEFT = FLOAT_GAP + (MAP_BUTTON - INFO) / 2;
@@ -149,10 +149,10 @@ function Compass({ view, onPress }: { view: ViewStore; onPress: () => void }) {
 }
 
 const SCALE_WIDTH = 92;
-/** Platz für „km“ neben der letzten Zahl */
+/** Platz rechts neben dem Balken: für „km“ und die rechte Hälfte der letzten Zahl */
 const UNIT_WIDTH = 19;
-/** Platz für den Umriss der Schrift am Rand */
-const EDGE = 2;
+/** Platz links neben dem Balken: für die linke Hälfte der 0 samt Umriss */
+const EDGE = 5;
 
 /** Größte runde Strecke, die in den Maßstab passt. Die Hälfte davon ist auch rund und steht in der Mitte. */
 function scaleFor({ center, zoom }: MapView) {
@@ -165,7 +165,10 @@ function scaleFor({ center, zoom }: MapView) {
   return [text(m / 2), text(m), km ? 'km' : 'm', Math.round(m / perPoint)].join('|');
 }
 
-/** Maßstab wie bei Komoot: ohne Kästchen, Schrift mit Umriss, Balken in zwei Hälften */
+/**
+ * Maßstab wie bei Komoot: ohne Kästchen, Schrift mit Umriss, Balken in zwei Hälften.
+ * Die Zahlen stehen genau mittig über Anfang, Mitte und Ende, die Einheit deshalb rechts neben dem Balken.
+ */
 function MapScale({ view }: { view: ViewStore }) {
   const c = useColors();
   const dark = useDark();
@@ -176,10 +179,8 @@ function MapScale({ view }: { view: ViewStore }) {
   if (!scale) return <View style={{ height: SCALE_HEIGHT }} />;
   const [half, full, unit, w] = scale.split('|');
   const width = Number(w);
-  // Einheit direkt neben der letzten Zahl, dafür ragt die Schrift über den Balken hinaus
-  const unitWidth = unit === 'km' ? UNIT_WIDTH : 13;
   const outline = dark ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.9)';
-  const label = (text: string, x: number, y: number, anchor: 'start' | 'middle' | 'end') => {
+  const label = (text: string, x: number, y: number, anchor: 'start' | 'middle') => {
     const at = { x, y, textAnchor: anchor, fontSize: 10.5, fontWeight: '600', fontFamily: IS_WEB ? 'system-ui, sans-serif' : undefined } as const;
     // Umriss zuerst, damit er die Schrift nicht dünner macht
     return (
@@ -190,14 +191,14 @@ function MapScale({ view }: { view: ViewStore }) {
     );
   };
   return (
-    <View pointerEvents="none" style={{ marginRight: -EDGE }}>
-      <Svg width={width + unitWidth + 2 * EDGE} height={SCALE_HEIGHT}>
-        {label('0', EDGE, 11, 'start')}
-        {label(half, EDGE + width / 2, 11, 'middle')}
-        {label(full, EDGE + width, 11, 'end')}
+    <View pointerEvents="none">
+      <Svg width={EDGE + width + UNIT_WIDTH} height={SCALE_HEIGHT}>
+        {label('0', EDGE, 10, 'middle')}
+        {label(half, EDGE + width / 2, 10, 'middle')}
+        {label(full, EDGE + width, 10, 'middle')}
         <Rect x={EDGE} y={15.5} width={width} height={3} rx={1.5} fill={outline} stroke={outline} strokeWidth={1.2} />
         <Path d={`M${EDGE + width / 2} 15.5 H${EDGE + 1.5} a1.5 1.5 0 0 0 0 3 H${EDGE + width / 2} Z`} fill={c.text} />
-        {label(unit, EDGE + width + 3, 11, 'start')}
+        {label(unit, EDGE + width + 4, 20.5, 'start')}
       </Svg>
     </View>
   );
