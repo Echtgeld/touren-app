@@ -1,24 +1,23 @@
 import { type CameraRef, GeoJSONSource, Layer, type MapRef, OfflineManager, type OfflinePack, UserLocation } from '@maplibre/maplibre-react-native';
 import { Stack, useFocusEffect } from 'expo-router';
-import { Download, HardDriveDownload, Trash } from 'lucide-react-native';
+import { Download, Expand, HardDriveDownload, Trash } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Keyboard, type KeyboardEvent, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { MapCamera } from '@/components/MapCamera';
 import { AppMap } from '@/components/AppMap';
-import { LocateButton, PeakButton } from '@/components/MapTypeButton';
+import { LocateButton, MapRoundButton, PeakButton } from '@/components/MapTypeButton';
 import { type PeakArea, peakArea, PeakLayer } from '@/components/PeakLayer';
-import { RegionThumb } from '@/components/RegionThumb';
-import { Button, Card, SectionTitle } from '@/components/ui';
+import { Button, BUTTON_HEIGHT, Card, SectionTitle } from '@/components/ui';
 import { type Box, boxOf } from '@/lib/mapFit';
 import { placeAt } from '@/lib/places';
 import { radius, useColors } from '@/theme/colors';
-import { MAP_TYPES, useMapType } from '@/theme/map';
+import { MAP_TYPES } from '@/theme/map';
 import { useAppActive } from '@/lib/useAppActive';
 import type { PeakVisit } from '@/lib/peaks';
 import { usePeakSwitch } from '@/lib/peakSwitch';
 
-type PackInfo = { id: string; name: string; percent: number; sizeMb: number; state: string; style: string; bounds: Box };
+type PackInfo = { id: string; name: string; percent: number; sizeMb: number; done: boolean; bounds: Box };
 
 /** Platz um die Rahmen, rechts stehen die Kartenknöpfe */
 const PADDING = { top: 30, bottom: 30, left: 30, right: 64 };
@@ -44,11 +43,18 @@ const frames = (list: PackInfo[]): GeoJSON.FeatureCollection => ({
 const NONE: PeakVisit[] = [];
 const MIN_ZOOM = 8;
 const MAX_ZOOM = 15;
+/** Offline gibt es nur „Standard“: Die Luftbilder darf man nicht speichern, bei „Topografisch“ ist es nicht geklärt */
+const STYLE_URL = MAP_TYPES[0].style as string;
+/** Größte Vergrößerung der Schrift, wie bei den Knöpfen. Sonst bliebe bei großer Systemschrift kaum Platz für die Karte */
+const FONT = 1.2;
+const GAP = 12;
+const PAD_TOP = 8;
+/** So viel schaut auf der ersten Seite unter dem Knopf hervor: Abstand und der Rand der gespeicherten Regionen */
+const PEEK = 34;
 
 export default function OfflineMaps() {
   const appActive = useAppActive();
   const c = useColors();
-  const { mapType } = useMapType();
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const [packs, setPacks] = useState<PackInfo[]>([]);
@@ -62,6 +68,32 @@ export default function OfflineMaps() {
   const [selected, setSelected] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const scroll = useRef<ScrollView>(null);
+
+  // Die Karte füllt den Platz, der neben Text, Feld und Knopf auf der ersten Seite übrig ist
+  const [pageH, setPageH] = useState(0);
+  const [introH, setIntroH] = useState(0);
+  const mapH = pageH && introH ? Math.max(260, pageH - PAD_TOP - introH - 2 * BUTTON_HEIGHT - 3 * GAP - PEEK) : 0;
+
+  // Tastatur: Die Seite rutscht hoch, bis Feld und Knopf darüber stehen. Die Karte bleibt gleich groß,
+  // sonst würde sich der Ausschnitt zum Herunterladen ändern.
+  const [keyboard, setKeyboard] = useState(0);
+  const typing = useRef(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardWillShow', (e: KeyboardEvent) => setKeyboard(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboard(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const buttonEnd = PAD_TOP + introH + mapH + 2 * BUTTON_HEIGHT + 3 * GAP;
+  useEffect(() => {
+    if (!keyboard && !typing.current) return;
+    typing.current = keyboard > 0;
+    // Erst wenn der Platz unter dem Inhalt da ist, lässt sich so weit rollen
+    const t = setTimeout(() => scroll.current?.scrollTo({ y: keyboard ? Math.max(0, buttonEnd + GAP - (pageH - keyboard)) : 0, animated: true }), 30);
+    return () => clearTimeout(t);
+  }, [keyboard]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Neue Objekte nur, wenn sich die Regionen ändern, nicht bei jedem Stand des Downloads
   const sig = packs.map((p) => `${p.id}|${p.name}|${p.bounds.join()}`).join('\n');
@@ -77,13 +109,17 @@ export default function OfflineMaps() {
     }
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Beim Öffnen alle gespeicherten Regionen zeigen
+  /** Karte so weit, dass alle gespeicherten Regionen zu sehen sind */
+  function showAll(duration = 700) {
+    const box = boxOf(packs.flatMap(({ bounds: [w, s, e, n] }) => [[w, s], [e, n]]));
+    if (box) cameraRef.current?.fitBounds(box, { padding: PADDING, duration });
+  }
+  // Beim Öffnen gleich alle zeigen
   const fitted = useRef(false);
   useEffect(() => {
     if (fitted.current || !mapReady || !packs.length) return;
     fitted.current = true;
-    const box = boxOf(packs.flatMap(({ bounds: [w, s, e, n] }) => [[w, s], [e, n]]));
-    if (box) cameraRef.current?.fitBounds(box, { padding: PADDING, duration: 0 });
+    showAll(0);
   }, [mapReady, sig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Eintrag angetippt: Karte oben zeigt die Region */
@@ -100,10 +136,6 @@ export default function OfflineMaps() {
     setSelected(hit?.id ?? null);
   }
 
-  // Offline speichern geht nur mit den Vektorkarten (nicht Topografisch/Satellit)
-  const styleUrl = typeof mapType.style === 'string' ? mapType.style : (MAP_TYPES[0].style as string);
-  const styleLabel = typeof mapType.style === 'string' ? mapType.label : MAP_TYPES[0].label;
-
   const reload = useCallback(async () => {
     const list: OfflinePack[] = await OfflineManager.getPacks();
     const infos = await Promise.all(
@@ -112,10 +144,9 @@ export default function OfflineMaps() {
         return {
           id: p.id,
           name: String(p.metadata?.name ?? 'Region'),
-          style: String(p.metadata?.style ?? ''),
-          percent: Math.round(st.percentage),
+          percent: Math.min(99, Math.floor(st.percentage)),
           sizeMb: st.completedResourceSize / 1024 / 1024,
-          state: st.state,
+          done: st.state === 'complete' || st.percentage >= 100,
           bounds: p.bounds as Box,
         };
       }),
@@ -133,16 +164,17 @@ export default function OfflineMaps() {
   );
 
   async function download() {
+    Keyboard.dismiss();
     const bounds = await mapRef.current?.getBounds();
     const zoom = (await mapRef.current?.getZoom()) ?? 0;
     if (!bounds) return;
-    if (zoom < 8) {
+    if (zoom < MIN_ZOOM) {
       Alert.alert('Ausschnitt zu groß', 'Bitte zoome weiter hinein, etwa auf die Größe eines Landkreises.');
       return;
     }
     const label = name.trim() || `Region ${new Date().toLocaleDateString('de-DE')}`;
     await OfflineManager.createPack(
-      { mapStyle: styleUrl, bounds, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM, metadata: { name: label, style: styleLabel } },
+      { mapStyle: STYLE_URL, bounds, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM, metadata: { name: label } },
       () => {},
       (_p, err) => Alert.alert('Download-Fehler', err.message),
     );
@@ -158,20 +190,31 @@ export default function OfflineMaps() {
   }
 
   return (
-    <ScrollView ref={scroll} style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+    <ScrollView
+      ref={scroll}
+      style={{ backgroundColor: c.bg }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: PAD_TOP, gap: GAP, paddingBottom: 40 + keyboard }}
+      contentInsetAdjustmentBehavior="never"
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      onLayout={(e) => setPageH(Math.round(e.nativeEvent.layout.height))}
+    >
       <Stack.Screen options={{ headerShown: true, title: 'Offline-Karten' }} />
-      <Text style={{ color: c.muted, fontSize: 15, lineHeight: 21 }}>
-        Schieb die Karte auf die Region, die du ohne Internet brauchst, und lade sie herunter. Gespeichert wird die Karte
-        „{styleLabel}“ in allen Zoomstufen bis Wegdetails. Topografisch und Satellit lassen sich nicht offline speichern.
+      <Text onLayout={(e) => setIntroH(Math.round(e.nativeEvent.layout.height))} maxFontSizeMultiplier={FONT} style={{ color: c.muted, fontSize: 13, lineHeight: 18 }}>
+        Karte auf die Region schieben und herunterladen. Offline gibt es nur die Karte „Standard“.
       </Text>
-      <View style={[styles.mapBox, { borderColor: c.line }]}>
-        {appActive && (
+      <View style={[styles.mapBox, { height: mapH, borderColor: c.line }]}>
+        {appActive && mapH > 0 && (
         <AppMap
           ref={mapRef}
           style={StyleSheet.absoluteFill}
-          mapStyle={styleUrl}
+          mapStyle={STYLE_URL}
           cameraRef={cameraRef}
-          controls={[<PeakButton key="gipfel" peaks={peaks} />, <LocateButton key="ort" cameraRef={cameraRef} onShow={() => {}} />]}
+          controls={[
+            <PeakButton key="gipfel" peaks={peaks} />,
+            <MapRoundButton key="alles" icon={Expand} label="Alle gespeicherten Regionen zeigen" disabled={!packs.length} onPress={() => showAll()} />,
+            <LocateButton key="ort" cameraRef={cameraRef} onShow={() => {}} />,
+          ]}
           onDidFinishLoadingMap={() => setMapReady(true)}
           onPress={(e) => onMapPress(e.nativeEvent.lngLat as [number, number])}
           onRegionDidChange={(e) => {
@@ -201,44 +244,50 @@ export default function OfflineMaps() {
         onChangeText={setName}
         placeholder="Name der Region, z. B. Allgäu"
         placeholderTextColor={c.muted}
+        accessibilityLabel="Name der Region"
+        returnKeyType="done"
+        maxFontSizeMultiplier={FONT}
         style={[styles.input, { backgroundColor: c.surface2, color: c.text }]}
       />
       <Button icon={Download} title="Diesen Ausschnitt herunterladen" onPress={download} />
 
       <Card style={{ gap: 4 }}>
         <SectionTitle icon={HardDriveDownload}>Gespeicherte Regionen</SectionTitle>
-        {packs.length === 0 && <Text style={{ fontSize: 15, color: c.muted, paddingVertical: 8 }}>Noch keine Regionen gespeichert.</Text>}
-        {packs.length > 0 && <Text style={{ fontSize: 13, lineHeight: 18, color: c.muted, paddingVertical: 4 }}>Antippen zeigt die Region oben auf der Karte.</Text>}
-        {packs.map((p) => (
-          <Pressable key={p.id} onPress={() => showPack(p)} accessibilityRole="button" accessibilityState={{ selected: selected === p.id }} style={[styles.row, { borderBottomColor: c.line }, selected === p.id && { backgroundColor: c.accentSoft, borderRadius: radius.m }]}>
-            <RegionThumb bounds={p.bounds} />
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={{ fontSize: 17, fontWeight: '600', color: selected === p.id ? c.accentText : c.text }} numberOfLines={2}>{p.name}</Text>
-              <Text style={{ fontSize: 13, color: c.text }} numberOfLines={1}>{[places[p.id], sizeText(p.bounds)].filter(Boolean).join(' · ')}</Text>
-              <Text style={{ fontSize: 13, color: c.muted }}>
-                {p.style ? `${p.style} · ` : ''}{p.sizeMb.toLocaleString('de-DE', { maximumFractionDigits: 0 })} MB ·{' '}
-                {p.state === 'complete' || p.percent >= 100 ? 'fertig' : `${p.percent} %`}
-              </Text>
-              {p.percent < 100 && (
-                <View style={[styles.bar, { backgroundColor: c.surface2 }]}>
-                  <View style={{ width: `${p.percent}%`, height: '100%', backgroundColor: c.accent, borderRadius: 3 }} />
-                </View>
-              )}
-            </View>
-            <Pressable hitSlop={8} onPress={() => remove(p)}>
-              <Trash size={20} color={c.danger} />
+        <Text maxFontSizeMultiplier={FONT} style={{ fontSize: 13, lineHeight: 18, color: c.muted, paddingVertical: 4 }}>
+          {packs.length ? 'Antippen zeigt die Region auf der Karte.' : 'Noch keine Regionen gespeichert.'}
+        </Text>
+        {packs.map((p, i) => {
+          const on = selected === p.id;
+          const size = p.done ? `${p.sizeMb.toLocaleString('de-DE', { maximumFractionDigits: 0 })} MB` : `lädt, ${p.percent} %`;
+          return (
+            <Pressable key={p.id} onPress={() => showPack(p)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.row, { borderTopColor: c.line }, i > 0 && !on && styles.line, on && { backgroundColor: c.accentSoft, borderRadius: radius.m }]}>
+              {/* Volle Breite für den Text, lange Namen gehen in die nächste Zeile */}
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text maxFontSizeMultiplier={FONT} style={{ fontSize: 17, fontWeight: '600', color: on ? c.accentText : c.text }}>{p.name}</Text>
+                {!!places[p.id] && <Text maxFontSizeMultiplier={FONT} style={{ fontSize: 13, lineHeight: 18, color: c.text }}>{places[p.id]}</Text>}
+                <Text maxFontSizeMultiplier={FONT} style={{ fontSize: 13, lineHeight: 18, color: c.muted }}>{sizeText(p.bounds)} · {size}</Text>
+                {!p.done && (
+                  <View style={[styles.bar, { backgroundColor: c.surface2 }]}>
+                    <View style={{ width: `${p.percent}%`, height: '100%', backgroundColor: c.accent, borderRadius: 3 }} />
+                  </View>
+                )}
+              </View>
+              <Pressable hitSlop={12} onPress={() => remove(p)} accessibilityRole="button" accessibilityLabel={`${p.name} löschen`}>
+                <Trash size={20} color={c.danger} />
+              </Pressable>
             </Pressable>
-          </Pressable>
-        ))}
+          );
+        })}
       </Card>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  mapBox: { height: 320, borderRadius: radius.card, overflow: 'hidden', borderWidth: 1 },
-  input: { borderRadius: radius.l, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
-  // Bis fast an den Rand der Karte, damit die Hervorhebung nicht am Bild klebt
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  mapBox: { borderRadius: radius.card, overflow: 'hidden', borderWidth: 1 },
+  // Gleich hoch und rund wie der Knopf darunter
+  input: { height: BUTTON_HEIGHT, borderRadius: BUTTON_HEIGHT / 2, paddingHorizontal: 16, paddingVertical: 0, fontSize: 15 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 10 },
+  line: { borderTopWidth: StyleSheet.hairlineWidth },
+  bar: { marginTop: 4, height: 6, borderRadius: 3, overflow: 'hidden' },
 });

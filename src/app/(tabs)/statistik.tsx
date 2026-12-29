@@ -5,11 +5,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
+import { PeakRow } from '@/components/TourCards';
 import { Card, RoundButton, SectionTitle } from '@/components/ui';
 import { Chip, ChipRow, ChipScroll } from '@/components/Chip';
 import { OptionSheet } from '@/components/OptionSheet';
 import { CollectionFilterSheet, collectionLabel } from '@/components/CollectionFilterSheet';
-import { PeakPin } from '@/components/PeakLayer';
 import { SportFilterSheet } from '@/components/SportFilterSheet';
 import { SportSymbol } from '@/components/SportSymbol';
 import { defaultsVersion, getDefault, STATS_METRICS } from '@/lib/defaults';
@@ -497,11 +497,7 @@ export default function StatsScreen() {
             <View style={{ gap: 14 }}>
               <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }}>Höchste Gipfel</Text>
               {peaks.list.slice(0, 3).map((x, i) => (
-                <Pressable key={x.id} onPress={() => router.push(`/tour/${x.lastTour}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <PeakPin />
-                  <Text style={{ flex: 1, fontSize: 15, color: c.text }} numberOfLines={1}>{i + 1}. {x.name}</Text>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }}>{meters(x.ele)}</Text>
-                </Pressable>
+                <PeakRow key={x.id} name={`${i + 1}. ${x.name}`} ele={x.ele} onPress={() => router.push(`/tour/${x.lastTour}`)} />
               ))}
             </View>
             <Pressable

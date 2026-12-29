@@ -1,4 +1,5 @@
 import { peakDist } from './peakMap';
+import type { PeakView } from './peakList';
 import type { Peak } from './peaks';
 
 type At = readonly [number, number];
@@ -53,12 +54,24 @@ export function shortestOrder(start: At, peaks: Peak[]): Peak[] {
   return order;
 }
 
-/** Gipfel der Planung, aus der die Gipfelkarte geöffnet wurde: Wegpunkte (dort schon angehakt) und was sonst an der Route liegt */
-let plan: { chosen: Peak[]; passed: ReadonlySet<number> } = { chosen: [], passed: new Set() };
-export const setPlannedPeaks = (chosen: Peak[], passed: Iterable<number>) => {
-  plan = { chosen: chosen.filter((p, i) => chosen.findIndex((x) => x.id === p.id) === i), passed: new Set(passed) };
+/** Gipfel einer Planung: Wegpunkte (in der Liste schon angehakt) und was sonst an der Route liegt */
+export type PlannedPeaks = { chosen: Peak[]; passed: ReadonlySet<number> };
+export const NO_PLAN: PlannedPeaks = { chosen: [], passed: new Set() };
+export const planPeaks = (chosen: Peak[], passed: Iterable<number>): PlannedPeaks => ({
+  chosen: chosen.filter((p, i) => chosen.findIndex((x) => x.id === p.id) === i),
+  passed: new Set(passed),
+});
+
+/**
+ * Was die Gipfelkarte aus der Planung mitbekommt: ihre Gipfel, dazu aus der Gipfelliste die bisherige Auswahl,
+ * den angetippten Gipfel und den Ausschnitt der Liste
+ */
+export type PeakHandover = { planned: PlannedPeaks; chosen?: Peak[]; pick?: Peak; view?: PeakView };
+let handover: PeakHandover = { planned: NO_PLAN };
+export const setHandover = (h: PeakHandover) => {
+  handover = h;
 };
-export const plannedPeaks = () => plan;
+export const getHandover = () => handover;
 
 /** Gleiche Gipfel, egal in welcher Reihenfolge angehakt */
 export const samePeaks = (a: Peak[], b: Peak[]) => a.length === b.length && a.every((p) => b.some((x) => x.id === p.id));

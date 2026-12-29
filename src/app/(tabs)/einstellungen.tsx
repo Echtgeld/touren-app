@@ -134,7 +134,7 @@ export default function SettingsScreen() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[{ padding: 16, gap: 12, paddingBottom: barSpace + 24 }, PAGE]}>
+    <ScrollView style={{ backgroundColor: c.bg }} automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[{ padding: 16, gap: 12, paddingBottom: barSpace + 24 }, PAGE]}>
       <GroupTitle first>Du</GroupTitle>
       <Section
         lead={<Avatar emoji={avatar} size={44} />}

@@ -1,11 +1,12 @@
 import * as Sharing from 'expo-sharing';
-import { Mountain, Star } from 'lucide-react-native';
+import { Star } from 'lucide-react-native';
 import type { RefObject } from 'react';
 import { Image, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
-import { SpeedLegendBlock } from '@/components/ChartLegend';
+import { HeightHint } from '@/components/ChartLegend';
 import { GradeLegend } from '@/components/GradeLegend';
+import { PeakRow } from '@/components/TourCards';
 import { WayBar } from '@/components/WayBar';
 import type { WayMix } from '@/lib/routing';
 import { ProfileChart } from '@/components/ProfileChart';
@@ -14,8 +15,8 @@ import { Card, ValueGrid } from '@/components/ui';
 import { Tiles } from '@/components/Tiles';
 import type { Tour } from '@/lib/db';
 import { tourPlace } from '@/lib/places';
-import { dateLong, duration, km, kmh, meters, kmExact } from '@/lib/format';
-import type { ProfilePoint, speedColors } from '@/lib/geo';
+import { dateLong, duration, kmh, meters, kmExact } from '@/lib/format';
+import type { ProfilePoint } from '@/lib/geo';
 import { useColors } from '@/theme/colors';
 
 const W = 390;
@@ -32,7 +33,6 @@ export function ShareCard({
   peaks,
   profile,
   grades,
-  speeds,
 }: {
   ref: RefObject<View | null>;
   tour: Tour;
@@ -41,7 +41,6 @@ export function ShareCard({
   peaks: { id: number; name: string; ele: number | null }[];
   profile: ProfilePoint[];
   grades: (string | null)[];
-  speeds: ReturnType<typeof speedColors>;
 }) {
   const c = useColors();
   const hasEle = profile.some((p) => p.ele != null);
@@ -93,13 +92,7 @@ export function ShareCard({
           <Card style={{ gap: 8 }}>
             <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>{peaks.length === 1 ? '1 Gipfel' : `${peaks.length} Gipfel`}</Text>
             {peaks.map((p) => (
-              <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#8A5A2B', alignItems: 'center', justifyContent: 'center' }}>
-                  <Mountain size={14} color="#fff" />
-                </View>
-                <Text style={{ flex: 1, fontSize: 15, color: c.text }}>{p.name}</Text>
-                {p.ele != null && <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }}>{meters(p.ele)}</Text>}
-              </View>
+              <PeakRow key={p.id} name={p.name} ele={p.ele} />
             ))}
           </Card>
         )}
@@ -127,13 +120,12 @@ export function ShareCard({
             <ProfileChart
               unit="km/h"
               color={c.elevation}
-              bands={speeds?.colors}
               minRange={5}
               height={110}
               data={profile.map((p) => ({ x: p.d, y: p.speed == null ? null : p.speed * 3.6 }))}
               background={profile.map((p) => p.ele)}
             />
-            {speeds && <SpeedLegendBlock steps={speeds.steps} height={hasEle} />}
+            {hasEle && <HeightHint />}
             <ValueGrid
               columns={2}
               items={[

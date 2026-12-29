@@ -1,6 +1,6 @@
 import { type CameraRef, type MapRef, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Check, ChevronRight, Ellipsis, Expand, Film, Image as ImageIcon, Images, Mic, Mountain, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, TrendingUp, Scissors, Share2, Signpost, Star, Trash } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronRight, Ellipsis, Expand, Film, Image as ImageIcon, Images, Mic, Navigation, Gauge, MapPin, NotebookPen, Pencil, Repeat, Route as RouteIcon, Scissors, Share2, Signpost, Star, Trash } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,10 +11,9 @@ import { Chip } from '@/components/Chip';
 import { LocateButton, MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { MarkerLayer } from '@/components/MarkerLayer';
 import { OptionSheet } from '@/components/OptionSheet';
-import { SpeedLegendBlock } from '@/components/ChartLegend';
-import { GradeLegend } from '@/components/GradeLegend';
+import { HeightHint } from '@/components/ChartLegend';
 import { NameDialog } from '@/components/NameDialog';
-import { WayBar } from '@/components/WayBar';
+import { CardHead, ElevationCard, PeaksCard, WaysCard } from '@/components/TourCards';
 import { fetchTourWays } from '@/lib/tourWays';
 import { tourMatchesPlan } from '@/lib/planLink';
 import { fastest, routeOf, sameText } from '@/lib/sameRoute';
@@ -22,7 +21,7 @@ import type { WayMix } from '@/lib/routing';
 import { ShareCard, shareTourImage } from '@/components/ShareCard';
 import { ProfileChart, useFadingCursor } from '@/components/ProfileChart';
 import { RouteLayer } from '@/components/RouteLayer';
-import { PeakLayer, PeakPin } from '@/components/PeakLayer';
+import { PeakLayer } from '@/components/PeakLayer';
 import { PhotoViewer } from '@/components/PhotoViewer';
 import { SportPicker } from '@/components/SportPicker';
 import { Button, Card, KEYBOARD_DONE_ID, KeyboardDoneBar, RoundButton, ValueGrid, SectionTitle } from '@/components/ui';
@@ -33,7 +32,7 @@ import { markerEmoji, markerLabel } from '@/lib/markers';
 import { useTourPhotos } from '@/lib/photos';
 import { tourPlace } from '@/lib/places';
 import { dateLong, duration, durationExact, km, kmh, meters, time, kmExact } from '@/lib/format';
-import { bounds, buildProfile, gradeColors, speedColors, toLineString } from '@/lib/geo';
+import { bounds, buildProfile, gradeColors, toLineString } from '@/lib/geo';
 import { planFromTour, shareTourGpx } from '@/lib/importExport';
 import { BottomSheet } from '@/components/BottomSheet';
 import { SportSymbol } from '@/components/SportSymbol';
@@ -71,7 +70,7 @@ export default function TourDetail() {
     };
   }, [tourId]);
   const grades = useMemo(() => gradeColors(profile), [profile]);
-  const speeds = useMemo(() => speedColors(profile), [profile]);
+  const elevation = useMemo(() => profile.map((p) => ({ x: p.d, y: p.ele })), [profile]);
   // Cursor verschwindet ein paar Sekunden nach dem Loslassen
   const [cur, setCur, releaseCur] = useFadingCursor<{ art: string; i: number }>();
   const [edit, setEdit] = useState<{ name: string; notes: string; rating: number | null; sport: string; cols: number[] } | null>(null);
@@ -154,24 +153,11 @@ export default function TourDetail() {
     router.navigate('/');
   }
 
-  function openProfile(art: string, i?: number) {
-    router.push({ pathname: '/verlauf', params: { id: String(tourId), art, ...(i != null ? { i: String(i) } : {}) } });
+  /** Große Ansicht mit Karte, eine gerade angetippte Stelle bleibt markiert */
+  function openProfile(art: string) {
+    const i = cur?.art === art ? cur.i : null;
+    router.push({ pathname: '/verlauf', params: { id: String(tourId), art, ...(i != null && { i: String(i) }) } });
   }
-
-  function ChartHead({ title, art, icon: Icon }: { title: string; art: string; icon: typeof Mountain }) {
-    return (
-      <Pressable
-        onPress={() => openProfile(art, cur?.art === art ? cur.i : undefined)}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1, marginBottom: 10 })}
-      >
-        <Icon size={20} color={c.accent} />
-        <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }}>{title}</Text>
-        <ChevronRight size={20} color={c.muted} />
-      </Pressable>
-    );
-  }
-
-
 
   async function onShareImage() {
     setSharing(true);
@@ -316,50 +302,25 @@ export default function TourDetail() {
           ) : null}
 
           {peaks.length > 0 && (
-            <Card style={{ gap: 4 }}>
-              <SectionTitle icon={Mountain}>{peaks.length === 1 ? '1 Gipfel' : `${peaks.length} Gipfel`}</SectionTitle>
-              {peaks.map((p) => (
-                <View key={p.id} style={[styles.markerRow, { borderBottomColor: c.line }]}>
-                  <PeakPin />
-                  <Text style={{ flex: 1, fontSize: 17, color: c.text }} numberOfLines={1}>{p.name}</Text>
-                  {p.ele != null && <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }}>{meters(p.ele)}</Text>}
-                  <Text style={{ fontSize: 13, color: c.muted }}>{time(p.t)}</Text>
-                </View>
-              ))}
-            </Card>
+            <PeaksCard peaks={peaks} note={(p) => time(p.t)} />
           )}
 
-          <Card style={{ gap: 14 }}>
-            <ChartHead title="Höhenprofil" art="hoehe" icon={TrendingUp} />
-            <ProfileChart
-              unit="m"
-              color={c.elevation}
-              data={profile.map((p) => ({ x: p.d, y: p.ele }))}
-              bands={grades}
-              cursor={cur?.art === 'hoehe' ? cur.i : null}
-              onCursor={(i) => setCur({ art: 'hoehe', i })}
-              onRelease={releaseCur}
-              onHold={setHolding}
-              label={(i) => `${meters(profile[i].ele)} · ${km(profile[i].d)}`}
-            />
-            <GradeLegend />
-            <ValueGrid
-              columns={2}
-              items={[
-                { label: 'Aufstieg', value: meters(tour.ascent) },
-                { label: 'Abstieg', value: meters(tour.descent) },
-                { label: 'Höchster Punkt', value: meters(tour.max_ele) },
-                { label: 'Tiefster Punkt', value: meters(tour.min_ele) },
-              ]}
-            />
-          </Card>
+          <ElevationCard
+            data={elevation}
+            grades={grades}
+            stats={{ ascent: tour.ascent, descent: tour.descent, max: tour.max_ele, min: tour.min_ele }}
+            cursor={cur?.art === 'hoehe' ? cur.i : null}
+            onCursor={(i) => setCur({ art: 'hoehe', i })}
+            onRelease={releaseCur}
+            onHold={setHolding}
+            onOpen={() => openProfile('hoehe')}
+          />
 
           <Card style={{ gap: 14 }}>
-            <ChartHead title="Tempo" art="tempo" icon={Gauge} />
+            <CardHead title="Tempo" icon={Gauge} onPress={() => openProfile('tempo')} />
             <ProfileChart
               unit="km/h"
               color={c.elevation}
-              bands={speeds?.colors}
               minRange={5}
               data={profile.map((p) => ({ x: p.d, y: p.speed == null ? null : p.speed * 3.6 }))}
               background={profile.map((p) => p.ele)}
@@ -369,7 +330,7 @@ export default function TourDetail() {
               onHold={setHolding}
               label={(i) => `${kmh(profile[i].speed)} · ${km(profile[i].d)}`}
             />
-            {speeds && <SpeedLegendBlock steps={speeds.steps} height={profile.some((p) => p.ele != null)} />}
+            {profile.some((p) => p.ele != null) && <HeightHint />}
             <ValueGrid
               columns={2}
               items={[
@@ -381,35 +342,30 @@ export default function TourDetail() {
             />
           </Card>
 
-          {!ride && <Card style={{ gap: 10 }}>
-            <SectionTitle icon={RouteIcon}>Wegarten</SectionTitle>
-            {tourWays ? (
-              <WayBar ways={tourWays} />
-            ) : (
-              <>
-                <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
-                  Asphalt, Schotter oder Pfad: Dafür schickt die App vereinfachte Punkte dieser Strecke (etwa alle 300 m) an den Routendienst BRouter. Bei nachgefahrenen Planungen geht das automatisch ohne Internet.
-                </Text>
-                <Button
-                  variant="secondary"
-                  icon={RouteIcon}
-                  title={waysBusy ? 'Wird ermittelt …' : 'Wegarten ermitteln'}
-                  onPress={async () => {
-                    if (waysBusy) return;
-                    setWaysBusy(true);
-                    try {
-                      await fetchTourWays(tourId);
-                      setVersion((v) => v + 1);
-                    } catch (e) {
-                      Alert.alert('Wegarten nicht ermittelt', `Keine Verbindung oder kein Weg gefunden.\n${String(e).slice(0, 120)}`);
-                    } finally {
-                      setWaysBusy(false);
-                    }
-                  }}
-                />
-              </>
-            )}
-          </Card>}
+          {!ride && (
+            <WaysCard ways={tourWays}>
+              <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
+                Asphalt, Schotter oder Pfad: Dafür schickt die App vereinfachte Punkte dieser Strecke (etwa alle 300 m) an den Routendienst BRouter. Bei nachgefahrenen Planungen geht das automatisch ohne Internet.
+              </Text>
+              <Button
+                variant="secondary"
+                icon={RouteIcon}
+                title={waysBusy ? 'Wird ermittelt …' : 'Wegarten ermitteln'}
+                onPress={async () => {
+                  if (waysBusy) return;
+                  setWaysBusy(true);
+                  try {
+                    await fetchTourWays(tourId);
+                    setVersion((v) => v + 1);
+                  } catch (e) {
+                    Alert.alert('Wegarten nicht ermittelt', `Keine Verbindung oder kein Weg gefunden.\n${String(e).slice(0, 120)}`);
+                  } finally {
+                    setWaysBusy(false);
+                  }
+                }}
+              />
+            </WaysCard>
+          )}
 
           {sameRuns.length > 1 && (
             <Card style={{ gap: 4 }}>
@@ -599,7 +555,7 @@ export default function TourDetail() {
       <PhotoViewer photos={photos} index={photo} onClose={() => setPhoto(null)} />
 
       <View style={{ position: 'absolute', left: -2000, top: 0 }} pointerEvents="none">
-        <ShareCard ref={shareRef} tour={tour} sportName={sport?.name ?? 'Tour'} mapImage={snap} peaks={peaks} profile={profile} grades={grades} speeds={speeds} />
+        <ShareCard ref={shareRef} tour={tour} sportName={sport?.name ?? 'Tour'} mapImage={snap} peaks={peaks} profile={profile} grades={grades} />
       </View>
       <OptionSheet
         visible={menu}
