@@ -746,8 +746,7 @@ export default function PlanEditor() {
   );
 
   const gradePoints = useMemo(() => profile.map((p) => ({ d: p.x, ele: p.y, speed: null, lat: 0, lon: 0, t: 0 }) as ProfilePoint), [profile]);
-  /** Steilste Stelle bergauf in %, gemittelt wie die Farben */
-  const steepest = useMemo(() => (steep ? Math.max(0, ...gradePoints.map((_, i) => gradeAt(gradePoints, i, 60) ?? 0)) : 0), [steep, gradePoints]);
+  const highest = useMemo(() => Math.max(...profile.map((q) => q.y ?? -Infinity)), [profile]);
   // Route in Stücken gleicher Steigungsfarbe, flache Stücke grün wie im Höhenprofil
   const steepLine = useMemo<GeoJSON.FeatureCollection | null>(() => {
     if (!steep || !route || !grades.length) return null;
@@ -1371,24 +1370,26 @@ export default function PlanEditor() {
     </>
   );
   const at = cursor != null ? profile[cursor] : null;
-  const percent = (g: number | null) => (g == null ? '–' : `${Math.round(g).toLocaleString('de-DE')} %`);
+  const percent = (g: number | null) => (g == null ? '–' : `${Math.round(g).toLocaleString('de-DE').replace('-', '−')} %`);
   const steepPanel = route && (
-    <View onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))} style={[styles.panel, { backgroundColor: c.surface, padding: 14 }, shadow]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', height: 28 }}>
+    <View onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))} style={[styles.panel, { backgroundColor: c.surface }, shadow]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', height: 28, paddingHorizontal: 6 }}>
         <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }} allowFontScaling={false}>Höhenprofil</Text>
         <Pressable hitSlop={10} onPress={closeSteep} accessibilityLabel="Zurück zur Planung">
           <X size={24} color={c.text} />
         </Pressable>
       </View>
       {/* Gleich hoch mit und ohne Cursor */}
+      <View style={{ height: 48 }}>
       <ValueGrid
         fixed
         large
         columns={3}
         items={at
           ? [{ label: 'Distanz', value: km(at.x) }, { label: 'Höhe', value: at.y != null ? meters(at.y) : '–' }, { label: 'Steigung', value: percent(gradeAt(gradePoints, cursor!, 60)) }]
-          : [{ label: 'Aufstieg', value: meters(route.ascent) }, { label: 'Abstieg', value: meters(route.descent) }, { label: 'Steilste Stelle', value: percent(steepest) }]}
+          : [{ label: 'Aufstieg', value: meters(route.ascent) }, { label: 'Abstieg', value: meters(route.descent) }, { label: 'Höchster Punkt', value: Number.isFinite(highest) ? meters(highest) : '–' }]}
       />
+      </View>
       <ProfileChart data={profile} unit="m" color={c.elevation} height={150} bands={grades} cursor={cursor} onCursor={setCursor} onRelease={releaseCursor} xRange={range} onZoom={setRange} />
       <GradeLegend />
       <ZoomFoot
@@ -1479,7 +1480,8 @@ export default function PlanEditor() {
           )}
           {steepLine && (
             <GeoJSONSource id="steigung" data={steepLine}>
-              <Layer id="steigung-linie" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ['get', 'farbe'], 'line-width': 6 }} />
+              <Layer id="steigung-rand" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#ffffff', 'line-width': 10 }} />
+              <Layer id="steigung-linie" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': ['get', 'farbe'], 'line-width': 5 }} />
             </GeoJSONSource>
           )}
           {rangeLine && !steepLine && (
