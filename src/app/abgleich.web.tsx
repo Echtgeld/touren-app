@@ -74,5 +74,5 @@ export default function SyncScreen() {
 const styles = StyleSheet.create({
   text: { fontSize: 15, lineHeight: 22 },
   label: { fontSize: 15, fontWeight: '600' },
-  input: { borderRadius: radius.m, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
+  input: { borderRadius: radius.l, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
 });

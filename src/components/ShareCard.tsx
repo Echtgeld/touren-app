@@ -12,6 +12,7 @@ import { RouteThumb } from '@/components/RouteThumb';
 import { Card, ValueGrid } from '@/components/ui';
 import { Tiles } from '@/components/Tiles';
 import type { Tour } from '@/lib/db';
+import { tourPlace } from '@/lib/places';
 import { dateLong, duration, km, kmh, meters, kmExact } from '@/lib/format';
 import type { ProfilePoint } from '@/lib/geo';
 import { useColors } from '@/theme/colors';
@@ -59,7 +60,7 @@ export function ShareCard({
           <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }}>{tour.name}</Text>
           <Text style={{ fontSize: 13, color: c.muted }}>
             {sportName} · {dateLong(tour.started_at)}
-            {tour.place ? ` · ${tour.place}` : ''}
+            {tourPlace(tour) ? ` · ${tourPlace(tour)}` : ''}
           </Text>
           {tour.rating != null && tour.rating > 0 && (
             <View style={{ flexDirection: 'row', gap: 2, marginTop: 2 }}>

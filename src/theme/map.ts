@@ -26,7 +26,8 @@ const openTopoMap: StyleSpecification = {
   layers: [{ id: 'otm', type: 'raster', source: 'otm' }],
 };
 
-const satellite: StyleSpecification = {
+/** Luftbilder ohne Beschriftung, z. B. für die kleinen Vorschaubilder */
+const aerial: StyleSpecification = {
   version: 8,
   glyphs: GLYPHS,
   sources: {
@@ -39,6 +40,41 @@ const satellite: StyleSpecification = {
     },
   },
   layers: [{ id: 'esri', type: 'raster', source: 'esri' }],
+};
+
+/** Ortsnamen aus OpenStreetMap über dem Luftbild, größere Orte schon von weiter weg */
+function placeNames(id: string, classes: string[], minzoom: number, size: [number, number], font = 'Noto Sans Regular') {
+  return {
+    id: `ort-${id}`,
+    type: 'symbol',
+    source: 'osm',
+    'source-layer': 'place',
+    minzoom,
+    filter: ['match', ['get', 'class'], classes, true, false],
+    layout: {
+      'text-field': ['coalesce', ['get', 'name:de'], ['get', 'name:latin'], ['get', 'name']],
+      'text-font': [font],
+      'text-size': ['interpolate', ['linear'], ['zoom'], minzoom, size[0], 14, size[1]],
+      'text-max-width': 8,
+      'symbol-sort-key': ['get', 'rank'],
+    },
+    paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,0.75)', 'text-halo-width': 1.4 },
+  } as StyleSpecification['layers'][number];
+}
+
+const satellite: StyleSpecification = {
+  ...aerial,
+  sources: {
+    ...aerial.sources,
+    osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: '© OpenStreetMap-Mitwirkende, OpenMapTiles, OpenFreeMap' },
+  },
+  layers: [
+    ...aerial.layers,
+    placeNames('klein', ['hamlet', 'suburb', 'quarter', 'neighbourhood', 'isolated_dwelling'], 12, [11, 13]),
+    placeNames('dorf', ['village'], 9.5, [11, 15]),
+    placeNames('stadt', ['town'], 7, [12, 18]),
+    placeNames('grossstadt', ['city'], 4, [12, 21], 'Noto Sans Bold'),
+  ],
 };
 
 export const MAP_TYPES = [
@@ -96,5 +132,5 @@ export function useMapType(scope?: MapScope) {
     [scope],
   );
   const type = MAP_TYPES.find((m) => m.id === id) ?? MAP_TYPES[0];
-  return { mapType: type, mapStyle: type.style as string | StyleSpecification, setMapType: set };
+  return { mapType: type, mapStyle: type.style as string | StyleSpecification, thumbStyle: (type.id === 'satellit' ? aerial : type.style) as string | StyleSpecification, setMapType: set };
 }

@@ -155,5 +155,5 @@ export function NameDialog({
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 20 },
   box: { borderRadius: radius.l, padding: 18, gap: 12 },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: radius.m, paddingLeft: 12, paddingRight: 6 },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: radius.l, paddingLeft: 14, paddingRight: 6 },
 });

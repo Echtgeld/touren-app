@@ -46,7 +46,7 @@ export function DefaultsSection({ sports }: { sports: Sport[] }) {
       title: 'Planen',
       rows: [
         { key: 'planSport', label: 'Sportart', options: lastOrSport },
-        { key: 'planFollow', label: 'Wegen folgen', options: [{ id: 'an', label: 'An' }, { id: 'aus', label: 'Aus' }] },
+        { key: 'planFollow', label: 'Neue Punkte', options: [{ id: 'an', label: 'Wegen folgen' }, { id: 'aus', label: 'Gerade Linie' }] },
       ],
     },
   ];

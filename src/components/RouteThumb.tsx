@@ -12,7 +12,7 @@ import { useMapType } from '@/theme/map';
  */
 export function RouteThumb({ line, size = 72, id }: { line: string | null; size?: number; id?: number }) {
   const c = useColors();
-  const { mapType, mapStyle } = useMapType();
+  const { mapType, thumbStyle } = useMapType();
   let pts: [number, number][] = [];
   try {
     pts = line ? JSON.parse(line) : [];
@@ -20,7 +20,7 @@ export function RouteThumb({ line, size = 72, id }: { line: string | null; size?
     pts = [];
   }
   const view = thumbView(pts, size);
-  const uri = useMapThumb(id ?? -1, id != null ? line : null, mapType.id, mapStyle, id != null ? view : null);
+  const uri = useMapThumb(id ?? -1, id != null ? line : null, mapType.id, thumbStyle, id != null ? view : null);
 
   let path = '';
   let start: [number, number] | null = null;

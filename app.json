@@ -11,8 +11,8 @@
       "supportsTablet": false,
       "bundleIdentifier": "app.touren.privat",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Summit zeigt deinen Standort auf der Karte und zeichnet deine Touren auf. Die Daten bleiben auf deinem iPhone.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Damit die Aufzeichnung auch bei gesperrtem Bildschirm weiterläuft, braucht Summit Zugriff auf deinen Standort im Hintergrund. Die Daten bleiben auf deinem iPhone.",
+        "NSLocationWhenInUseUsageDescription": "Summit zeigt deinen Standort auf der Karte und zeichnet deine Touren auf. Gespeichert wird nur auf deinen Geräten. Für Wege, Höhen und Orte fragt Summit Dienste im Internet.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Damit die Aufzeichnung auch bei gesperrtem Bildschirm weiterläuft, braucht Summit Zugriff auf deinen Standort im Hintergrund. Gespeichert wird nur auf deinen Geräten. Für Wege, Höhen und Orte fragt Summit Dienste im Internet.",
         "ITSAppUsesNonExemptEncryption": false,
         "UIFileSharingEnabled": true,
         "LSSupportsOpeningDocumentsInPlace": true,

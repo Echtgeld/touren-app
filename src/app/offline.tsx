@@ -97,7 +97,18 @@ export default function OfflineMaps() {
       </Text>
       <View style={[styles.mapBox, { borderColor: c.line }]}>
         {appActive && (
-        <AppMap ref={mapRef} style={StyleSheet.absoluteFill} mapStyle={styleUrl} cameraRef={cameraRef} controls={[<PeakButton key="gipfel" peaks={peaks} />, <LocateButton key="ort" cameraRef={cameraRef} onShow={() => {}} />]} onRegionDidChange={(e) => setArea((prev) => peakArea(prev, e.nativeEvent.bounds as PeakArea['bounds'], e.nativeEvent.zoom))}>
+        <AppMap
+          ref={mapRef}
+          style={StyleSheet.absoluteFill}
+          mapStyle={styleUrl}
+          cameraRef={cameraRef}
+          controls={[<PeakButton key="gipfel" peaks={peaks} />, <LocateButton key="ort" cameraRef={cameraRef} onShow={() => {}} />]}
+          onRegionDidChange={(e) => {
+            // Vorher auslesen: Am iPhone ist e.nativeEvent schon leer, wenn setArea rechnet
+            const { bounds, zoom } = e.nativeEvent;
+            setArea((prev) => peakArea(prev, bounds as PeakArea['bounds'], zoom));
+          }}
+        >
           <PeakLayer mode={peaks.mode} area={area} reached={NONE} />
           <MapCamera ref={cameraRef} initialViewState={{ center: [10.45, 51.16], zoom: 5 }} trackUserLocation="default" />
           <UserLocation />
@@ -142,7 +153,7 @@ export default function OfflineMaps() {
 
 const styles = StyleSheet.create({
   mapBox: { height: 320, borderRadius: radius.card, overflow: 'hidden', borderWidth: 1 },
-  input: { borderRadius: radius.m, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
+  input: { borderRadius: radius.l, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden' },
 });

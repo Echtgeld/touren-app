@@ -1,11 +1,11 @@
 import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
-import { ChevronRight, FolderHeart, LocateFixed, Map as MapIcon, MapPin, X } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, FolderHeart, LocateFixed, Map as MapIcon, MapPin, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, PanResponder, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { AppMap } from '@/components/AppMap';
 import { BottomSheet, CheckBox, SheetButton, SheetFooter, SheetRow } from '@/components/BottomSheet';
-import { type ActiveFilter, Chip } from '@/components/Chip';
+import { type ActiveFilter, Chip, CHIP_HEIGHT } from '@/components/Chip';
 import { collectionLabel } from '@/components/CollectionFilterSheet';
 import { MapCamera } from '@/components/MapCamera';
 import { LocateButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
@@ -13,7 +13,7 @@ import { type PeakArea, peakArea, PeakLayer } from '@/components/PeakLayer';
 import { MonthCalendar } from '@/components/MonthCalendar';
 import { PlaceSearch } from '@/components/PlaceSheet';
 import { RangeSlider } from '@/components/RangeSlider';
-import { KEYBOARD_DONE_ID, KeyboardDoneBar } from '@/components/ui';
+import { KEYBOARD_DONE_ID, KeyboardDoneBar, RoundButton } from '@/components/ui';
 import { type Box, boxOf } from '@/lib/mapFit';
 import type { Collection } from '@/lib/db';
 import { NO_LOCATION, SWITCH } from '@/lib/platform';
@@ -21,7 +21,7 @@ import type { PeakVisit } from '@/lib/peaks';
 import { usePeakSwitch } from '@/lib/peakSwitch';
 import { currentPosition, startCenter } from '@/lib/position';
 import type { LngLat } from '@/lib/routing';
-import { ASCENT_STOPS, type DateFilter, dateRange, DISTANCE_STOPS, filterLabels, NO_FILTER, type PlaceFilter, RADIUS_STOPS, radiusText, type Span, TIME_STOPS, type TourFilter } from '@/lib/tourFilter';
+import { CLIMB_STOPS, type DateFilter, dateRange, de, DISTANCE_STOPS, type Filterable, filterLabels, NO_FILTER, periodStart, periodText, type PlaceFilter, RADIUS_STOPS, radiusText, type Span, stopsFor, TIME_STOPS, type TourFilter } from '@/lib/tourFilter';
 import { radius, useColors } from '@/theme/colors';
 import { useMapType } from '@/theme/map';
 
@@ -33,7 +33,7 @@ export type PlanStatus = 'alle' | 'offen' | 'gemacht';
 export const NO_LIST_FILTER: ListFilter = { filter: NO_FILTER, cols: [], rides: false, status: 'alle' };
 
 type Page = 'status' | keyof TourFilter | 'cols';
-const TITLE: Record<Page, string> = { status: 'Status', date: 'Zeitraum', time: 'Dauer', distance: 'Distanz', ascent: 'Höhenmeter', place: 'Ort', cols: 'Sammlungen' };
+const TITLE: Record<Page, string> = { status: 'Status', date: 'Zeitraum', time: 'Dauer', distance: 'Distanz', ascent: 'Bergauf', descent: 'Bergab', place: 'Ort', cols: 'Sammlungen' };
 const STATUS: { id: PlanStatus; label: string }[] = [{ id: 'alle', label: 'Alle' }, { id: 'offen', label: 'Offen' }, { id: 'gemacht', label: 'Gemacht' }];
 const NO_DAYS: ReadonlySet<string> = new Set();
 
@@ -64,12 +64,14 @@ function without(v: ListFilter, page: Page): ListFilter {
  * Filter-Fenster hinter den drei Punkten von „Touren“ und „Planen“: eine Zeile je Filter, Antippen öffnet ihn im selben Fenster.
  * Erst der Knopf mit der Anzahl übernimmt die Auswahl.
  */
-export function ListFilterSheet({ visible, plans, value, count, days = NO_DAYS, collections = [], onApply, onClose }: {
+export function ListFilterSheet({ visible, plans, value, count, pool, days = NO_DAYS, collections = [], onApply, onClose }: {
   visible: boolean;
   /** Planungen statt Touren */
   plans?: boolean;
   value: ListFilter;
   count: (v: ListFilter) => number;
+  /** Alle Touren oder Planungen der gewählten Sportarten. Ihr kleinster und größter Wert sind die Enden der Schieberegler. */
+  pool: (v: ListFilter) => Filterable[];
   /** Tage mit Tour (`toDateString`), im Kalender mit einem Punkt */
   days?: ReadonlySet<string>;
   collections?: Collection[];
@@ -87,11 +89,13 @@ export function ListFilterSheet({ visible, plans, value, count, days = NO_DAYS, 
   const set = (p: Partial<TourFilter>) => setDraft((d) => ({ ...d, filter: { ...d.filter, ...p } }));
   const f = draft.filter;
   const labels = labelsOf(draft, collections);
-  const pages: Page[] = plans ? ['status', 'time', 'distance', 'ascent', 'place'] : ['date', 'time', 'distance', 'ascent', 'place', ...(collections.length ? ['cols' as const] : [])];
+  const pages: Page[] = plans ? ['status', 'time', 'distance', 'ascent', 'descent', 'place'] : ['date', 'time', 'distance', 'ascent', 'descent', 'place', ...(collections.length ? ['cols' as const] : [])];
   // Nur im offenen Fenster zählen
   const n = visible ? count(draft) : 0;
   const word = plans ? (n === 1 ? 'Planung' : 'Planungen') : draft.rides ? (n === 1 ? 'Fahrt' : 'Fahrten') : n === 1 ? 'Tour' : 'Touren';
-  const whole = plans ? 'der ganzen Planung' : 'der ganzen Tour';
+  const own = useMemo(() => (visible ? pool(draft) : []), [visible, draft.rides]); // eslint-disable-line react-hooks/exhaustive-deps
+  const things = plans ? 'Planungen' : draft.rides ? 'Fahrten' : 'Touren';
+  const ends = `Links und rechts stehen der kleinste und der größte Wert deiner ${things}.`;
 
   return (
     <BottomSheet
@@ -141,20 +145,20 @@ export function ListFilterSheet({ visible, plans, value, count, days = NO_DAYS, 
       {page === 'date' && <DatePage value={f.date} days={days} onChange={(date) => set({ date })} />}
       {page === 'time' && (
         <View style={styles.page}>
-          <SpanInput label="Dauer" unit="h" stops={TIME_STOPS} value={f.time} onChange={(time) => set({ time })} />
-          <Hint>{plans ? 'Es zählt die Zeit, die in der Liste zuerst steht.' : 'Es zählt die Zeit in Bewegung, ohne Pausen.'}</Hint>
+          <SpanInput label="Dauer" unit="h" stops={stopsFor(own.map((t) => t.moving_time / 3600), TIME_STOPS, 0.1)} value={f.time} onChange={(time) => set({ time })} />
+          <Hint>{`${plans ? 'Es zählt die Zeit, die in der Liste zuerst steht.' : 'Es zählt die Zeit in Bewegung, ohne Pausen.'} ${ends}`}</Hint>
         </View>
       )}
       {page === 'distance' && (
         <View style={styles.page}>
-          <SpanInput label="Distanz" unit="km" stops={DISTANCE_STOPS} value={f.distance} onChange={(distance) => set({ distance })} />
-          <Hint>{`Es zählt die Distanz ${whole}.`}</Hint>
+          <SpanInput label="Distanz" unit="km" stops={stopsFor(own.map((t) => t.distance / 1000), DISTANCE_STOPS, 0.1)} value={f.distance} onChange={(distance) => set({ distance })} />
+          <Hint>{ends}</Hint>
         </View>
       )}
-      {page === 'ascent' && (
+      {(page === 'ascent' || page === 'descent') && (
         <View style={styles.page}>
-          <SpanInput label="Aufstieg" unit="hm" stops={ASCENT_STOPS} value={f.ascent} onChange={(ascent) => set({ ascent })} />
-          <Hint>{`Es zählt der Aufstieg ${whole}.`}</Hint>
+          <SpanInput key={page} label={TITLE[page]} unit="hm" stops={stopsFor(own.map((t) => t[page]), CLIMB_STOPS, 1)} value={f[page]} onChange={(v) => set({ [page]: v })} />
+          <Hint>{ends}</Hint>
         </View>
       )}
       {page === 'place' && <PlacePage plans={plans} value={f.place} onChange={(place) => set({ place })} />}
@@ -162,32 +166,86 @@ export function ListFilterSheet({ visible, plans, value, count, days = NO_DAYS, 
   );
 }
 
+/** Seitlich wischen: nach rechts zurück, nach links weiter */
+function useSideSwipe(onBack: () => void, onNext: () => void) {
+  const now = useRef({ onBack, onNext });
+  now.current = { onBack, onNext };
+  const [pan] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > 1.5 * Math.abs(g.dy),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderRelease: (_, g) => {
+        if (Math.abs(g.dx) > 24) (g.dx > 0 ? now.current.onBack : now.current.onNext)();
+      },
+    }),
+  );
+  return pan.panHandlers;
+}
+
 function DatePage({ value: d, days, onChange }: { value: DateFilter | null; days: ReadonlySet<string>; onChange: (d: DateFilter | null) => void }) {
+  const c = useColors();
   const range = d && dateRange(d);
   // Der Kalender kennt nur ganze Tage, das Ende des Zeitraums gehört dort dazu
   const last = range && new Date(range.to - 1);
   const shown = range && last ? { from: range.from, to: +new Date(last.getFullYear(), last.getMonth(), last.getDate()) } : null;
-  const quick = (kind: 'monat' | 'jahr' | 'zwoelf', label: string) => <Chip fill plain label={label} active={d?.kind === kind} onPress={() => onChange(d?.kind === kind ? null : { kind })} />;
+  // Monate und Jahre mit Tour. Leere werden beim Blättern übersprungen.
+  const filled = useMemo(() => {
+    const times = [...days].map((x) => +new Date(x));
+    const starts = (kind: 'monat' | 'jahr') => [...new Set(times.map((t) => periodStart(kind, t)))].sort((a, b) => a - b);
+    return { monat: starts('monat'), jahr: starts('jahr') };
+  }, [days]);
+  const paged = d?.kind === 'monat' || d?.kind === 'jahr' ? d : null;
+  const before = paged && filled[paged.kind].findLast((t) => t < paged.at);
+  const after = paged && filled[paged.kind].find((t) => t > paged.at);
+  const go = (at?: number | null) => paged && at != null && onChange({ kind: paged.kind, at });
+  const swipe = useSideSwipe(() => go(before), () => go(after));
+  const period = (kind: 'monat' | 'jahr', now: string, other: string) => {
+    const at = periodStart(kind, Date.now());
+    const isNow = d?.kind === kind && d.at === at;
+    return <Chip fill plain label={d?.kind === kind && !isNow ? other : now} active={d?.kind === kind} onPress={() => onChange(isNow ? null : { kind, at })} />;
+  };
+  // Der Kalender springt mit: im gewählten Jahr zum letzten Monat mit Tour
+  const month = paged?.kind === 'monat' ? paged.at : paged && range ? filled.monat.findLast((t) => t >= range.from && t < range.to) ?? paged.at : d?.kind === 'tage' ? d.to : Date.now();
   return (
     <View style={styles.page}>
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {quick('monat', 'Dieser Monat')}
-        {quick('jahr', 'Dieses Jahr')}
-        {quick('zwoelf', 'Letzte 12 Monate')}
+        {period('monat', 'Dieser Monat', 'Monat')}
+        {period('jahr', 'Dieses Jahr', 'Jahr')}
+        <Chip fill plain label="Letzte 12 Monate" active={d?.kind === 'zwoelf'} onPress={() => onChange(d?.kind === 'zwoelf' ? null : { kind: 'zwoelf' })} />
       </View>
-      <MonthCalendar value={shown} marked={days} start={d?.kind === 'tage' ? d.to : Date.now()} onChange={(v) => onChange({ kind: 'tage', ...v })} />
+      {/* Immer da, damit das Fenster beim Umschalten gleich hoch bleibt */}
+      <View {...swipe} style={[styles.period, { backgroundColor: c.surface2 }]}>
+        {paged && <RoundButton icon={ChevronLeft} variant="surface" style={styles.step} label={paged.kind === 'monat' ? 'Voriger Monat mit Tour' : 'Voriges Jahr mit Tour'} disabled={before == null} onPress={() => go(before)} />}
+        <Text style={{ flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700', color: d ? c.text : c.muted }} numberOfLines={1}>
+          {!d ? 'Alle Zeiträume' : d.kind === 'tage' ? filterLabels({ ...NO_FILTER, date: d }).date : periodText(d)}
+        </Text>
+        {paged && <RoundButton icon={ChevronRight} variant="surface" style={styles.step} label={paged.kind === 'monat' ? 'Nächster Monat mit Tour' : 'Nächstes Jahr mit Tour'} disabled={after == null} onPress={() => go(after)} />}
+      </View>
+      <MonthCalendar key={paged ? month : 'frei'} value={shown} marked={days} start={month} onChange={(v) => onChange({ kind: 'tage', ...v })} />
       <Hint>Tippe einen Tag an, für einen Zeitraum danach einen zweiten. Punkte zeigen Tage mit Tour.</Hint>
     </View>
   );
 }
 
-/** Schieberegler mit zwei Griffen und darunter zwei Felder zum Eintippen */
+/** Schieberegler mit zwei Griffen vom kleinsten bis zum größten Wert, darunter zwei Felder zum Eintippen */
 function SpanInput({ label, unit, stops, value, onChange }: { label: string; unit: string; stops: readonly number[]; value: Span | null; onChange: (v: Span | null) => void }) {
+  const c = useColors();
   const v = value ?? { min: 0, max: null };
-  const change = (s: Span) => onChange(s.min <= 0 && s.max == null ? null : s);
+  // Ganz links und ganz rechts heißt: keine Grenze
+  const change = (s: Span) => {
+    const next = { min: s.min <= stops[0] ? 0 : s.min, max: s.max != null && s.max >= stops[stops.length - 1] ? null : s.max };
+    onChange(next.min === 0 && next.max == null ? null : next);
+  };
+  const end = { fontSize: 13, color: c.muted };
   return (
     <View style={{ gap: 10 }}>
-      <RangeSlider label={label} stops={stops} value={v} onChange={change} />
+      <View>
+        <RangeSlider label={label} stops={stops} value={v} onChange={change} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}>
+          <Text style={end}>{`${de(stops[0])} ${unit}`}</Text>
+          <Text style={end}>{`${de(stops[stops.length - 1])} ${unit}`}</Text>
+        </View>
+      </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <NumberField label="Von" unit={unit} value={v.min || null} onChange={(n) => change({ min: n ?? 0, max: v.max })} />
         <NumberField label="Bis" unit={unit} value={v.max} onChange={(n) => change({ min: v.min, max: n || null })} />
@@ -240,6 +298,7 @@ function circleOf(p: { lon: number; lat: number; radius: number }): GeoJSON.Feat
 }
 
 const START_RADIUS = 500;
+const PLACE_FIRST = 'Wähle zuerst einen Ort, danach stellst du den Radius ein.';
 const MAP_PADDING = { top: 24, bottom: 24, left: 24, right: 60 };
 
 function PlacePage({ plans, value: place, onChange }: { plans?: boolean; value: PlaceFilter | null; onChange: (p: PlaceFilter | null) => void }) {
@@ -276,6 +335,7 @@ function PlacePage({ plans, value: place, onChange }: { plans?: boolean; value: 
           <PlaceSearch
             quiet
             near={near}
+            hint={PLACE_FIRST}
             quick={[
               { key: 'hier', icon: LocateFixed, name: 'Mein Standort', detail: '', onPress: here },
               { key: 'karte', icon: MapIcon, name: 'Auf der Karte auswählen', detail: '', onPress: () => setOnMap(true) },
@@ -284,7 +344,7 @@ function PlacePage({ plans, value: place, onChange }: { plans?: boolean; value: 
           />
         ) : (
           <>
-            <View style={[styles.field, { backgroundColor: c.surface2 }]}>
+            <View style={[styles.field, styles.place, { backgroundColor: c.surface2 }]}>
               <MapPin size={18} color={c.accent} />
               <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: place ? c.text : c.muted }} numberOfLines={1}>{place?.name ?? 'Tippe auf die Karte'}</Text>
               <Pressable hitSlop={10} accessibilityLabel="Ort entfernen" onPress={() => { onChange(null); setOnMap(false); }}>
@@ -297,7 +357,11 @@ function PlacePage({ plans, value: place, onChange }: { plans?: boolean; value: 
                   style={StyleSheet.absoluteFill}
                   mapStyle={mapStyle}
                   cameraRef={cameraRef}
-                  onRegionDidChange={(e) => setArea((prev) => peakArea(prev, e.nativeEvent.bounds as PeakArea['bounds'], e.nativeEvent.zoom))}
+                  onRegionDidChange={(e) => {
+                    // Vorher auslesen: Am iPhone ist e.nativeEvent schon leer, wenn setArea rechnet
+                    const { bounds, zoom } = e.nativeEvent;
+                    setArea((prev) => peakArea(prev, bounds as PeakArea['bounds'], zoom));
+                  }}
                   controls={[
                     <PeakButton key="gipfel" peaks={peaks} />,
                     <LocateButton key="ort" cameraRef={cameraRef} onShow={() => setShowMe(true)} />,
@@ -337,7 +401,7 @@ function PlacePage({ plans, value: place, onChange }: { plans?: boolean; value: 
             </View>
           </>
         )}
-        <Hint>{`${plans ? 'Planungen' : 'Touren'}, die innerhalb des gewählten Radius (Luftlinie) starten.`}</Hint>
+        {(place || onMap) && <Hint>{place ? `${plans ? 'Planungen' : 'Touren'}, die innerhalb des gewählten Radius starten.` : PLACE_FIRST}</Hint>}
       </View>
   );
 }
@@ -349,6 +413,10 @@ function Hint({ children }: { children: string }) {
 
 const styles = StyleSheet.create({
   page: { gap: 14, paddingVertical: 8 },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: radius.m, paddingHorizontal: 14 },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: radius.l, paddingHorizontal: 14 },
+  // wie das Suchfeld, das vorher an dieser Stelle steht
+  place: { height: CHIP_HEIGHT, borderRadius: CHIP_HEIGHT / 2 },
+  period: { flexDirection: 'row', alignItems: 'center', height: 44, borderRadius: 22, paddingHorizontal: 6 },
+  step: { width: 32, height: 32, borderRadius: 16 },
   map: { height: 250, borderRadius: radius.m, overflow: 'hidden' },
 });

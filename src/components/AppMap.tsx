@@ -12,10 +12,12 @@ type Props = Omit<MapProps, 'ref' | 'logo' | 'compass' | 'compassPosition' | 'co
   ref?: Ref<MapRef>;
   cameraRef: RefObject<CameraRef | null>;
   /**
-   * Runde Knöpfe dieser Karte von oben nach unten, sie stehen unten rechts zwischen Kompass und Maßstab.
-   * Auf jeder Karte gleich, von unten: Kartentyp, Mein Standort, Ganze Tour, Gipfel, darüber Zusätze nur dieser Karte.
+   * Runde Knöpfe von oben nach unten, sie stehen unten rechts zwischen Kompass und Maßstab.
+   * Auf jeder Karte gleich, von unten: Kartentyp, Mein Standort, Ganze Tour, Gipfel, Kompass, darüber `extras`.
    */
   controls?: ReactNode;
+  /** Zusätze nur dieser Karte, sie stehen über dem Kompass */
+  extras?: ReactNode;
   /** Abstand der Knöpfe zum unteren Rand, z. B. über einem schwebenden Fenster */
   controlsBottom?: number;
   /** Platz, der oben frei bleibt. Reicht die Höhe nicht für alle Knöpfe, stehen sie in zwei Spalten */
@@ -60,7 +62,7 @@ const INFO_LEFT = FLOAT_GAP + (MAP_BUTTON - INFO) / 2;
  * die Quellenangabe (i) unten links. Kompass und i sind eigene Knöpfe, weil MapLibre seine eigenen
  * am sicheren Bereich des iPhones ausrichtet und sie sonst verschoben zu den anderen stehen.
  */
-export function AppMap({ ref, cameraRef, controls, controlsBottom = FLOAT_GAP, controlsTop = GAP, onNorth, onMove, onRegionDidChange, ...props }: Props) {
+export function AppMap({ ref, cameraRef, controls, extras, controlsBottom = FLOAT_GAP, controlsTop = GAP, onNorth, onMove, onRegionDidChange, ...props }: Props) {
   const c = useColors();
   const pc = usePcLayout();
   const map = useRef<MapRef>(null);
@@ -71,6 +73,7 @@ export function AppMap({ ref, cameraRef, controls, controlsBottom = FLOAT_GAP, c
   const north = () => cameraRef.current?.setStop({ bearing: 0, duration: 300, easing: 'ease' });
   const zoomBy = (d: number) => cameraRef.current?.zoomTo((view.get()?.zoom ?? 10) + d, { duration: 250 });
   const items: ReactNode[] = [
+    ...Children.toArray(extras),
     <Compass key="kompass" view={view} onPress={() => (onNorth ? onNorth(north) : north())} />,
     ...Children.toArray(controls),
     // Mit der Maus gibt es kein Zoomen mit zwei Fingern

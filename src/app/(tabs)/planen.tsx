@@ -19,7 +19,7 @@ import { dateLong, duration, km, meters } from '@/lib/format';
 import { type OwnPace, ownPace, planAverage, planTime, type PlanTime } from '@/lib/planTime';
 import { IS_WEB, PAGE } from '@/lib/platform';
 import { parseSort, sorter, type Sorting, sortText, TOUR_SORTS } from '@/lib/sort';
-import { fillPlanPlaces, planPlace, shortPlace } from '@/lib/places';
+import { fillPlanPlaces, planPlace } from '@/lib/places';
 import { doneAt, linkPlans } from '@/lib/planLink';
 import { planPeaks } from '@/lib/planPeaks';
 import { tourMatcher } from '@/lib/tourFilter';
@@ -64,13 +64,14 @@ export default function PlansScreen() {
   }, [plans, sports]);
   const activeSel = useMemo(() => sportSel.filter((id) => usedSports.some((s) => s.id === id)), [sportSel, usedSports]);
   // Suche und Filter-Fenster, darauf wirkt der Sportart-Filter
+  const asTour = (p: Plan) => ({ started_at: p.created_at, moving_time: shownTime(times.get(p.id)!), distance: p.distance, ascent: p.ascent, descent: p.descent, line: p.line });
   const find = (f: ListFilter) => {
     const q = query.trim().toLowerCase();
     const fits = tourMatcher(f.filter);
     return plans.filter((p) =>
       (f.status === 'alle' || !doneAt(p, runs.get(p.id) ?? []) === (f.status === 'offen'))
       && (!q || p.name.toLowerCase().includes(q) || (planPlace(p.line) ?? '').toLowerCase().includes(q))
-      && fits({ started_at: p.created_at, moving_time: shownTime(times.get(p.id)!), distance: p.distance, ascent: p.ascent, line: p.line }));
+      && fits(asTour(p)));
   };
   const found = useMemo(() => find(filter), [plans, runs, times, filter, query, places]); // eslint-disable-line react-hooks/exhaustive-deps
   const bySport = (list: Plan[], sel: string[]) => (sel.length ? list.filter((p) => sel.includes(p.sport)) : list);
@@ -120,7 +121,7 @@ export default function PlansScreen() {
             <Chip label="Import" icon={<CloudUpload size={15} color={c.text} />} onPress={() => setSheet('import')} />
           </View>
           <ActiveFilters items={activeFilters(filter, [], setFilter)} />
-          <ListFilterSheet visible={sheet === 'filter'} plans value={filter} count={(f) => bySport(find(f), activeSel).length} onApply={setFilter} onClose={() => setSheet(null)} />
+          <ListFilterSheet visible={sheet === 'filter'} plans value={filter} count={(f) => bySport(find(f), activeSel).length} pool={() => bySport(plans, activeSel).map(asTour)} onApply={setFilter} onClose={() => setSheet(null)} />
           <SportFilterSheet
             visible={sheet === 'sport'}
             plans
@@ -145,7 +146,7 @@ export default function PlansScreen() {
         </View>
       }
       ListEmptyComponent={
-        !plans.length ? <EmptyState icon={Signpost} title="Noch keine Planungen" text={IS_WEB ? 'Plane hier deine nächste Tour. Nach dem Abgleich kannst du sie am iPhone nachfahren.' : 'Plane deine nächste Tour und lass sie dir beim Aufzeichnen als Linie anzeigen.'} />
+        !plans.length ? <EmptyState icon={Signpost} title="Noch keine Planungen" text={IS_WEB ? 'Plane hier deine nächste Tour. Nach dem Abgleich kannst du sie am iPhone nachfahren.' : 'Plane deine nächste Tour und fahre sie beim Aufzeichnen nach, mit Abbiegehinweisen.'} />
           : filter.status === 'gemacht' && !plans.some((p) => doneAt(p, runs.get(p.id) ?? [])) ? <EmptyState icon={Signpost} title="Noch keine gemacht" text="Sobald eine aufgezeichnete Tour einer Planung folgt, steht sie hier." />
             : <EmptyState icon={Signpost} title="Keine Planungen gefunden" text="Zu dieser Suche oder diesen Filtern gibt es keine Planung." />
       }
@@ -170,7 +171,8 @@ export default function PlansScreen() {
               peaks > 0 && `▲ ${peaks}`,
             ]}
             done={done ? `Gemacht am ${dateLong(done)}` : null}
-            info={[!done && `Geplant am ${dateLong(item.created_at)}`, shortPlace(planPlace(item.line))]}
+            info={[!done && `Geplant am ${dateLong(item.created_at)}`]}
+            place={planPlace(item.line)}
             onPress={() => router.push(`/plan/${item.id}?from=planen`)}
           />
         );

@@ -13,7 +13,7 @@ export const FILM_LENGTHS = [20, 40, 60] as const;
 
 const SOURCES: Partial<Record<MapTypeId, string>> = {
   topo: '© OpenStreetMap-Mitwirkende, SRTM · © OpenTopoMap (CC-BY-SA)',
-  satellit: 'Bilder © Esri, Maxar, Earthstar Geographics',
+  satellit: 'Bilder © Esri, Maxar, Earthstar Geographics · Orte © OpenStreetMap-Mitwirkende',
 };
 
 function buildTrack(profile: ProfilePoint[]): FilmPoint[] {

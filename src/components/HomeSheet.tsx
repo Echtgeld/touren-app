@@ -32,7 +32,7 @@ export function HomeSheet({ visible, near, onClose, onSaved }: {
       initial={home?.name}
       near={near}
       onHere={useHere}
-      hint={home ? `Zurzeit: ${home.name}` : 'Ändern oder entfernen kannst du es in den Einstellungen unter „Zuhause“.'}
+      hint={home ? `Zurzeit: ${home.name}` : 'Ändern oder entfernen kannst du es in den Einstellungen unter „Profil“.'}
       onPick={(p) => {
         setHome({ name: p.address ?? p.name, lon: p.lon, lat: p.lat });
         onSaved();

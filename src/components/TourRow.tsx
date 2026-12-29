@@ -6,8 +6,8 @@ import { SportSymbol } from '@/components/SportSymbol';
 import { Stars } from '@/components/Stars';
 import { shadow, useColors } from '@/theme/colors';
 
-/** Eine Zeile in den Listen „Touren“ und „Planen“, dort überall gleich: Karte mit Sportart, Name, Sterne, Werte, Datum und Ort */
-export function TourRow({ id, line, icon, name, rating, values, info, done, onPress }: {
+/** Eine Zeile in den Listen „Touren“ und „Planen“, dort überall gleich: Karte mit Sportart, Name, Sterne, Werte, Datum, Ort und Land */
+export function TourRow({ id, line, icon, name, rating, values, info, place, done, onPress }: {
   /** Kennung fürs Kartenbild, bei Planungen negativ, null = nur die Linie */
   id: number | null;
   line: string | null;
@@ -17,8 +17,10 @@ export function TourRow({ id, line, icon, name, rating, values, info, done, onPr
   rating: number | null;
   /** Zeit, Distanz, Aufstieg, Gipfel */
   values: (string | null | false)[];
-  /** Datum und Ort */
+  /** Datum */
   info: (string | null | false)[];
+  /** Ort und Land am Start, in der letzten Zeile */
+  place?: string | null;
   /** Planung, die schon gemacht ist, z. B. „Gemacht am …“: Haken auf dem Kartenbild und grün vor den übrigen Angaben */
   done?: string | null;
   onPress: () => void;
@@ -43,12 +45,26 @@ export function TourRow({ id, line, icon, name, rating, values, info, done, onPr
             {values.filter(Boolean).join(' · ')}
           </Text>
         </View>
-        <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={2}>
+        <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
           {done && <Text style={{ fontWeight: '700', color: c.accentText }}>{done}</Text>}
           {[done && '', ...info].filter((x) => x != null && x !== false).join(' · ')}
         </Text>
+        {place && <PlaceLine place={place} />}
       </View>
     </Pressable>
+  );
+}
+
+/** „Sonthofen, Deutschland“ in einer Zeile. Reicht der Platz nicht, wird der Ort gekürzt, das Land bleibt lesbar. */
+export function PlaceLine({ place, size = 13 }: { place: string; size?: number }) {
+  const c = useColors();
+  const at = place.lastIndexOf(', ');
+  const text = { fontSize: size, color: c.muted };
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      <Text style={[text, { flexShrink: 1 }]} numberOfLines={1}>{at < 0 ? place : place.slice(0, at)}</Text>
+      {at >= 0 && <Text style={[text, { flexShrink: 0 }]} numberOfLines={1}>{place.slice(at)}</Text>}
+    </View>
   );
 }
 

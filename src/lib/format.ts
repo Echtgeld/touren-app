@@ -19,6 +19,9 @@ export function durationExact(seconds: number) {
   return s < 3600 ? duration(s) : `${clock(s)} h`;
 }
 
+/** Wie `durationExact`, aber ohne Einheit: „1:02:10“, „0:57“ */
+export const timeOnly = (seconds: number) => durationExact(seconds).replace(/ \D+$/, '');
+
 /** Zeitunterschied mit Vorzeichen: „+2:10 min“, „−0:45 min“ */
 export function timeDiff(seconds: number) {
   const s = Math.round(seconds);

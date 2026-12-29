@@ -1,13 +1,14 @@
 import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, OfflineManager, UserLocation } from '@maplibre/maplibre-react-native';
 import { usePreventRemove } from '@react-navigation/native';
-import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
-import { ArrowLeft, ArrowLeftRight, CalendarCheck, CalendarX, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, House, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { router, Stack, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
+import { ArrowLeft, ArrowLeftRight, CalendarCheck, CalendarX, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CloudDownload, Copy, Ellipsis, Eye, EyeOff, House, List, Redo2, Route as RouteIcon, Expand, LocateFixed, MapPin, Mountain, Navigation, Pencil, Plus, Repeat, Save, Search, Share2, Star, Trash, Undo2, X } from 'lucide-react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppMap } from '@/components/AppMap';
 import { MapCamera } from '@/components/MapCamera';
+import { MapHint } from '@/components/MapHint';
 import { MapRoundButton, MapTypeButton, PeakButton } from '@/components/MapTypeButton';
 import { GradeLegend } from '@/components/GradeLegend';
 import { WayBar } from '@/components/WayBar';
@@ -24,6 +25,7 @@ import { climbText, gradeColors, haversine, type ProfilePoint } from '@/lib/geo'
 import { sharePlanGpx } from '@/lib/importExport';
 import { getHome, homePlace } from '@/lib/home';
 import { type Peak, peaksInBounds } from '@/lib/peaks';
+import { shortestOrder, takePeaks } from '@/lib/peakPick';
 import { usePeakSwitch } from '@/lib/peakSwitch';
 import { peaksOnLine } from '@/lib/planPeaks';
 import { type RoundTrip, sameTrip, suggestRoundTrips } from '@/lib/roundTrip';
@@ -37,6 +39,7 @@ import { MAP_TYPES, useMapType } from '@/theme/map';
 import { BottomSheet } from '@/components/BottomSheet';
 import { OptionSheet } from '@/components/OptionSheet';
 import { PlaceSheet } from '@/components/PlaceSheet';
+import { SheetHandle, useSwipe } from '@/components/SheetHandle';
 import { SwipeSheet } from '@/components/SwipeSheet';
 import { NameDialog } from '@/components/NameDialog';
 import { getDefault } from '@/lib/defaults';
@@ -156,7 +159,7 @@ export default function PlanEditor() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { mapStyle } = useMapType('planen');
-  const { id, from, ziel, zielName, rundtour } = useLocalSearchParams<{ id: string; from?: string; ziel?: string; zielName?: string; rundtour?: string }>();
+  const { id, from, ziel, zielName, gipfel, rundtour } = useLocalSearchParams<{ id: string; from?: string; ziel?: string; zielName?: string; gipfel?: string; rundtour?: string }>();
   // aus dem Aufzeichnen-Bildschirm geöffnet („Route anpassen“): Speichern führt zurück
   const fromRecording = from === 'aufzeichnen';
   const existing = useMemo(() => (id && id !== 'neu' ? getPlan(Number(id)) : null), [id]);
@@ -187,7 +190,10 @@ export default function PlanEditor() {
   // Als Zwischenstopp gesetzte Punkte (pointKey): Steht einer am Ende, fehlt das Ziel noch
   const [stops, setStops] = useState<ReadonlySet<string>>(new Set());
   // Vorgegebenes Ziel, z. B. aus „Gipfel in deiner Nähe“ (ziel=lon,lat). Der Start ist der Standort oder wird danach gewählt.
-  const [goal, setGoal] = useState<{ p: LngLat; title: string } | null>(() => {
+  // Mehrere Gipfel (gipfel=lon,lat;lon,lat): Erst mit dem Start steht die kürzeste Reihenfolge fest.
+  const [goal, setGoal] = useState<{ p: LngLat; title: string; peaks?: Peak[] } | null>(() => {
+    const peaks = (id === 'neu' && gipfel ? gipfel.split(';') : []).map((x) => peakAt(x.split(',').map(Number) as LngLat)).filter((x): x is Peak => !!x);
+    if (peaks.length) return peaksGoal(peaks);
     const [lon, lat] = (ziel ?? '').split(',').map(Number);
     return id === 'neu' && lon && lat ? { p: [lon, lat], title: zielName || 'Ziel' } : null;
   });
@@ -224,6 +230,8 @@ export default function PlanEditor() {
   const pointsRef = useRef(points);
   pointsRef.current = points;
   const [, setHist] = useState(0);
+  // Hinweis, solange die vorgeschlagene Reihenfolge der Gipfel gilt
+  const [ordered, setOrdered] = useState<LngLat[] | null>(null);
   const [menu, setMenu] = useState(false);
   const [rateOpen, setRateOpen] = useState(false);
   const [roundOpen, setRoundOpen] = useState(rundtour === '1');
@@ -244,7 +252,7 @@ export default function PlanEditor() {
   const cameraRef = useRef<CameraRef>(null);
   const mapSize = { width: win.width, height: win.height };
   const top = mapTop(insets.top);
-  const fit = { top: top + MAP_BUTTON + (rounds && !rounds.folded ? 124 : 24), bottom: FLOAT_GAP + (pc ? 0 : Math.max(panelH, pinH)) + 30, left: 50, right: 70 };
+  const fit = { top: top + MAP_BUTTON + (rounds && !rounds.folded ? 136 : 24), bottom: FLOAT_GAP + (pc ? 0 : Math.max(panelH, pinH)) + 30, left: 50, right: 70 };
   const loop = isLoop(points);
   const noGoal = points.length > 1 && !loop && stops.has(pointKey(points[points.length - 1]));
   // Sichtbarer Ausschnitt, für die Suche nach nahen Treffern
@@ -257,6 +265,11 @@ export default function PlanEditor() {
   // Startansicht: vorhandene Planung, sonst aktueller Standort, sonst Start der letzten Tour
   useEffect(() => {
     if (existing) return;
+    if (goal?.peaks) {
+      setCenter(goal.p);
+      locateMe();
+      return;
+    }
     if (goal) {
       setCenter(goal.p);
       openPin(goal.p, null, goal.title, true);
@@ -278,9 +291,11 @@ export default function PlanEditor() {
   /** Start zum vorgegebenen Ziel setzen und beides zeigen */
   function setStart(p: LngLat) {
     if (!goal) return;
-    change(() => [p, goal.p]);
+    const next: LngLat[] = [p, ...(goal.peaks ? shortestOrder(p, goal.peaks).map((x): LngLat => [x.lon, x.lat]) : [goal.p])];
+    change(() => next);
+    if (next.length > 2) setOrdered(next);
     fitNext.current = true;
-    const box = boxOf([p, goal.p]);
+    const box = boxOf(next);
     if (box) cameraRef.current?.fitBounds(fitBox(box, mapSize, fit), { padding: fit, duration: 700 });
   }
 
@@ -296,6 +311,50 @@ export default function PlanEditor() {
 
   // Zuhause als schneller Vorschlag, beim Öffnen der Suche frisch gelesen
   const home = useMemo(() => (searchOpen || roundOpen ? getHome() : null), [searchOpen, roundOpen]);
+
+  /** Gipfel von der Gipfelkarte in die offene Planung übernehmen, jeder an der Stelle mit dem kleinsten Umweg */
+  function addPeaks(peaks: Peak[]) {
+    const now = pointsRef.current;
+    const fresh = peaks.filter((x) => !now.some((q) => flatDist(q, [x.lon, x.lat]) < 30));
+    if (!fresh.length) return;
+    if (!now.length) {
+      setPin(null);
+      setPreview(null);
+      setGoal(peaksGoal(fresh));
+      const box = boxOf(fresh.map((x): LngLat => [x.lon, x.lat]));
+      if (box) cameraRef.current?.fitBounds(fitBox(box, mapSize, fit), { padding: fit, duration: 700 });
+      return;
+    }
+    let next: LngLat[] = now;
+    if (now.length === 1 || noGoal) {
+      // Noch kein Ziel: hinten weiter
+      next = [...now, ...shortestOrder(now[now.length - 1], fresh).map((x): LngLat => [x.lon, x.lat])];
+      if (noGoal) setStops(new Set([...stops, ...next.slice(now.length).map(pointKey)]));
+    } else {
+      const left = fresh.map((x): LngLat => [x.lon, x.lat]);
+      while (left.length) {
+        const cost = left.map((p) => {
+          const i = cheapestInsert(next, p);
+          return { p, i, extra: flatDist(next[i - 1], p) + flatDist(p, next[i]) - flatDist(next[i - 1], next[i]) };
+        });
+        const { p, i } = cost.reduce((a, b) => (b.extra < a.extra ? b : a));
+        next = [...next.slice(0, i), p, ...next.slice(i)];
+        left.splice(left.indexOf(p), 1);
+      }
+    }
+    fitNext.current = true;
+    change(() => next);
+    if (next.length > 2) setOrdered(next);
+  }
+  const addPeaksNow = useRef(addPeaks);
+  addPeaksNow.current = addPeaks;
+  useFocusEffect(useCallback(() => {
+    const peaks = takePeaks();
+    if (peaks.length) addPeaksNow.current(peaks);
+  }, []));
+
+  /** Zur Gipfelkarte, die Planung bleibt darunter offen */
+  const choosePeaks = () => router.push({ pathname: '/gipfelkarte', params: { planung: '1', ...(view && { mitte: [...view.center, Math.min(view.zoom, 12)].join(',') }) } });
 
   /** Suchtreffer gewählt: Karte dorthin und gleich die rote Markierung setzen */
   function pick(p: Place, remember = true) {
@@ -514,6 +573,7 @@ export default function PlanEditor() {
 
   const bbox = useMemo(() => boxOf(route?.line ?? points), [route, points]);
   // Beim Öffnen zählt die ganze gespeicherte Linie: Eine Rundtour reicht oft weit über ihre Wegpunkte hinaus
+  const peaksBox = useMemo(() => (goal?.peaks ? boxOf(goal.peaks.map((x): LngLat => [x.lon, x.lat])) : null), [goal]);
   const savedBox = useMemo(() => (existing ? boxOf(JSON.parse(existing.line) as RoutePoint[]) : null), [existing]);
 
   const profile = useMemo(() => {
@@ -862,6 +922,10 @@ export default function PlanEditor() {
     setRounds((r) => (r?.trips.length ? { ...r, part: 1 } : null));
   }
 
+  const foldRounds = (folded: boolean) => setRounds((r) => r && { ...r, folded });
+  const toggleRounds = () => foldRounds(!rounds?.folded);
+  const foldSwipe = useSwipe(toggleRounds, toggleRounds);
+
   function closeRounds() {
     roundCtrl.current?.abort();
     setRounds(null);
@@ -1079,11 +1143,11 @@ export default function PlanEditor() {
     ...(points.length ? [{ id: 'a', label: 'Punkt A der Planung', p: points[0] }] : []),
     ...(pin && !points.length ? [{ id: 'pin', label: pin.title === 'Wegpunkt' ? 'Markierung auf der Karte' : pin.title, p: pin.p }] : []),
     { id: 'ich', label: 'Mein Standort' },
-    { id: 'zuhause', label: 'Zuhause', detail: home?.name ?? 'In den Einstellungen festlegen', p: home ? [home.lon, home.lat] : undefined, off: !home },
+    { id: 'zuhause', label: 'Zuhause', detail: home?.name ?? 'In den Einstellungen unter „Profil“ festlegen', p: home ? [home.lon, home.lat] : undefined, off: !home },
     ...(roundPlace ? [{ id: 'ort', label: roundPlace.name, p: roundPlace.p }] : []),
   ];
   const roundStart = roundStarts.find((x) => x.id === roundFrom && !x.off) ?? roundStarts[0];
-  const roundTitle = rounds ? (rounds.part < 1 ? `Rundtour ${Math.min(4, Math.max(rounds.trips.length, Math.floor(rounds.part * 4)) + 1)} von 4 wird gesucht` : `Rundtour ${rounds.at + 1} von ${rounds.trips.length}`) : '';
+  const roundTitle = rounds ? (rounds.part < 1 ? `Suche Rundtour ${Math.min(4, Math.max(rounds.trips.length, Math.floor(rounds.part * 4)) + 1)} von 4` : `Rundtour ${rounds.at + 1} von ${rounds.trips.length}`) : '';
 
   const pinIsStart = !!pin && points.length === 0 && pinMode === 'start';
   // Vorgegebenes Ziel: Der Weg dorthin braucht den Standort als Start
@@ -1152,7 +1216,7 @@ export default function PlanEditor() {
   const intro = (
     <Text style={{ fontSize: 17, lineHeight: 24, fontWeight: '600', color: c.text, paddingHorizontal: 4 }} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
       {needStart
-        ? `Wo beginnt die Tour zu „${goal.title}“? Tippe auf die Karte oder suche einen Ort.`
+        ? `Wo beginnt die Tour zu ${goal.peaks && goal.peaks.length > 1 ? goal.title : `„${goal.title}“`}? Tippe auf die Karte oder suche einen Ort.`
         : points.length === 0
         ? 'Wo beginnt deine Tour? Tippe auf die Karte oder wähle hier den Start.'
         : 'Der Start steht. Tippe jetzt auf die Karte oder suche den nächsten Punkt.'}
@@ -1160,10 +1224,16 @@ export default function PlanEditor() {
   );
   const search = (
     <View style={{ gap: 10 }}>
-      <Pressable accessibilityRole="search" onPress={() => setSearchOpen(true)} style={[styles.searchBox, { backgroundColor: c.surface2 }]}>
-        <Search size={18} color={c.muted} />
-        <Text style={{ flex: 1, fontSize: 17, color: c.muted }} numberOfLines={1} allowFontScaling={false}>Ort oder Gipfel suchen</Text>
-      </Pressable>
+      <View style={styles.tools}>
+        <Pressable accessibilityRole="search" onPress={() => setSearchOpen(true)} style={[styles.searchBox, { flex: 1, backgroundColor: c.surface2 }]}>
+          <Search size={18} color={c.muted} />
+          <Text style={{ flex: 1, fontSize: 17, color: c.muted }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>Ort oder Gipfel suchen</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Gipfel hinzufügen" onPress={choosePeaks} style={[styles.searchBox, { gap: 6, backgroundColor: c.surface2 }]}>
+          <Mountain size={18} color={c.accent} />
+          <Text style={{ fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1} allowFontScaling={false}>Gipfel</Text>
+        </Pressable>
+      </View>
       {points.length === 0 ? (
         <Pressable onPress={startHere} style={[styles.searchBox, { backgroundColor: c.surface2 }]}>
           <LocateFixed size={18} color={c.accent} />
@@ -1276,10 +1346,12 @@ export default function PlanEditor() {
           cameraRef={cameraRef}
           controlsTop={top + MAP_BUTTON + 8}
           controlsBottom={FLOAT_GAP + (pin ? pinH + 8 : pc ? 0 : panelH + 8)}
-          controls={[
+          extras={[
             // Sportart als Knopf auf der Karte (spart die Zeile unten)
             <SportPicker key="sport" sports={sports} value={sport} onChange={(s) => { setSport(s); setDirty(true); }} mapButton />,
             route && !IS_WEB && <MapRoundButton key="offline" icon={CloudDownload} label="Karte offline speichern" onPress={saveOffline} />,
+          ]}
+          controls={[
             <PeakButton key="gipfel" peaks={peakSwitch} />,
             <MapRoundButton key="alles" icon={Expand} label="Ganze Tour zeigen" disabled={!bbox} onPress={showAll} />,
             <MapRoundButton key="ort" icon={LocateFixed} label="Mein Standort" onPress={locate} />,
@@ -1297,6 +1369,8 @@ export default function PlanEditor() {
         >
           {savedBox ? (
             <MapCamera ref={cameraRef} initialViewState={{ bounds: fitBox(savedBox, mapSize, fit), padding: fit }} />
+          ) : goal?.peaks && points.length === 0 && peaksBox ? (
+            <MapCamera ref={cameraRef} initialViewState={{ bounds: fitBox(peaksBox, mapSize, fit), padding: fit }} />
           ) : (
             <MapCamera ref={cameraRef} initialViewState={{ center: center ?? FALLBACK, zoom: 13 }} />
           )}
@@ -1345,7 +1419,12 @@ export default function PlanEditor() {
               <MapPin size={36} color="#E03131" fill="#E03131" strokeWidth={1.5} />
             </MapMarker>
           )}
-          {needStart && (
+          {needStart && goal.peaks?.map((x) => (
+            <MapMarker key={x.id} id={`gipfel${x.id}`} lngLat={[x.lon, x.lat]}>
+              <PeakPin />
+            </MapMarker>
+          ))}
+          {needStart && !goal.peaks && (
             <MapMarker id="ziel" lngLat={goal.p} anchor="bottom">
               <MapPin size={36} color="#E03131" fill="#E03131" strokeWidth={1.5} />
             </MapMarker>
@@ -1385,30 +1464,35 @@ export default function PlanEditor() {
           </View>
         )}
         {!pc && mapButtons}
-        {(moving != null || error || back || rounds || roundTap) && (
+        {(moving != null || error || back || rounds || roundTap || ordered === points) && (
           <View style={[styles.notes, { top: top + MAP_BUTTON + 8 }]}>
             {moving != null && (
-              <Pressable onPress={() => setMoving(null)} style={[styles.hintRow, { backgroundColor: '#FFD43B' }, shadow]}>
-                <Text style={{ flex: 1, fontSize: 15, fontWeight: '700', color: '#222' }}>Tippe auf die neue Stelle für {pointName(moving)}</Text>
-                <X size={18} color="#222" />
-              </Pressable>
+              <MapHint ask text={`Tippe auf die neue Stelle für ${pointName(moving)}`} onClose={() => setMoving(null)} />
             )}
             {roundTap && (
-              <Pressable onPress={() => setRoundTap(false)} style={[styles.hintRow, { backgroundColor: '#FFD43B' }, shadow]}>
-                <Text style={{ flex: 1, fontSize: 15, fontWeight: '700', color: '#222' }}>Tippe auf den Start der Rundtour</Text>
-                <X size={20} color="#222" />
-              </Pressable>
+              <MapHint ask text="Tippe auf den Start der Rundtour" onClose={() => setRoundTap(false)} />
+            )}
+            {ordered === points && moving == null && (
+              <MapHint
+                icon={<List size={18} color={c.accent} />}
+                text="Kürzeste Reihenfolge, hier ändern"
+                onPress={() => setListOpen(true)}
+                onClose={() => setOrdered(null)}
+              />
             )}
             {rounds && (rounds.folded ? (
-              <Pressable onPress={() => setRounds({ ...rounds, folded: false })} accessibilityRole="button" style={[styles.folded, { backgroundColor: c.surface }, shadow]}>
-                <Repeat size={18} color={c.accent} />
-                <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }} allowFontScaling={false}>{roundTitle}</Text>
-                <ChevronDown size={18} color={c.muted} />
-              </Pressable>
+              <View {...foldSwipe} style={[styles.folded, { backgroundColor: c.surface }, shadow]}>
+                <SheetHandle label="Vorschläge aufklappen" onPress={() => foldRounds(false)} />
+                <Pressable onPress={() => foldRounds(false)} accessibilityRole="button" style={styles.foldedRow}>
+                  <Repeat size={18} color={c.accent} />
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }} allowFontScaling={false}>{roundTitle}</Text>
+                </Pressable>
+              </View>
             ) : (
-              <View style={[styles.hintRow, { backgroundColor: c.surface }, pc && { alignSelf: 'flex-start', width: 420 }, shadow]}>
+              <View {...(rounds.text ? {} : foldSwipe)} style={[styles.noteCard, { backgroundColor: c.surface }, pc && { width: 420 }, shadow]}>
+                <SheetHandle label="Vorschläge einklappen" onPress={rounds.text ? undefined : () => foldRounds(true)} />
                 {/* Zwei gleich hohe Zeilen, ob gesucht wird oder nicht */}
-                <View style={{ flex: 1 }}>
+                <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}>
                   <View style={styles.roundRow}>
                     <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>{rounds.text ? 'Rundtour vorschlagen' : roundTitle}</Text>
                     {rounds.trips.length > 1 && (
@@ -1435,7 +1519,7 @@ export default function PlanEditor() {
               </View>
             ))}
             {back && (
-              <View style={[styles.hintRow, { backgroundColor: c.surface }, pc && { alignSelf: 'flex-start', width: 420 }, shadow]}>
+              <View style={[styles.noteCard, styles.backCard, { backgroundColor: c.surface }, pc && { width: 420 }, shadow]}>
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text style={{ fontSize: 15, fontWeight: '600', color: c.text }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>{back.text}</Text>
                   {/* Gleich hoch, ob noch gesucht wird oder nicht */}
@@ -1453,7 +1537,7 @@ export default function PlanEditor() {
                 </Pressable>
               </View>
             )}
-            {error && <Text style={[styles.note, { backgroundColor: c.surface, color: c.danger }, shadow]}>{error}</Text>}
+            {error && <MapHint danger text={error} />}
           </View>
         )}
         {pin && (
@@ -1538,6 +1622,7 @@ export default function PlanEditor() {
           { id: 'follow', label: follow ? 'Neue Punkte mit gerader Linie' : 'Neue Punkte folgen Wegen', icon: <RouteIcon size={22} color={c.text} /> },
           ...(points.length > 1 && straightKeys.size > 0 ? [{ id: 'allFollow', label: 'Ganze Route Wegen folgen lassen', icon: <RouteIcon size={22} color={c.text} /> }] : []),
           ...(points.length > 1 && route?.routed ? [{ id: 'allStraight', label: 'Ganze Route als gerade Linien', icon: <RouteIcon size={22} color={c.text} /> }] : []),
+          { id: 'peaks', label: 'Gipfel hinzufügen', icon: <Mountain size={22} color={c.text} /> },
           { id: 'round', label: 'Rundtour vorschlagen', icon: <Repeat size={22} color={c.text} /> },
           ...(planId ? [done ? { id: 'open', label: 'Als offen markieren', icon: <CalendarX size={22} color={c.text} /> } : { id: 'done', label: 'Als gemacht markieren', icon: <CalendarCheck size={22} color={c.text} /> }] : []),
           { id: 'list', label: 'Wegpunkte als Liste', icon: <List size={22} color={c.text} /> },
@@ -1555,6 +1640,7 @@ export default function PlanEditor() {
             if (id === 'allFollow') setAllStraight(false);
             if (id === 'allStraight') setAllStraight(true);
             if (id === 'round') openRounds();
+            if (id === 'peaks') choosePeaks();
             if (id === 'done' || id === 'open') markDone(id === 'done');
             if (id === 'list') setListOpen(true);
             if (id === 'mine') toggleMine();
@@ -1728,6 +1814,9 @@ function PointList({
   );
 }
 
+/** Vorgegebene Gipfel, für die noch der Start fehlt */
+const peaksGoal = (peaks: Peak[]) => ({ p: [peaks[0].lon, peaks[0].lat] as LngLat, title: peaks.length > 1 ? `den ${peaks.length} Gipfeln` : peaks[0].name, peaks });
+
 /** Gipfel an dieser Stelle (bis 35 m daneben) */
 function peakAt([lon, lat]: LngLat): Peak | null {
   const dLat = 35 / 110_574;
@@ -1777,16 +1866,17 @@ const styles = StyleSheet.create({
   tools: { flexDirection: 'row', gap: 8 },
   choice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
   tool: { flexGrow: 1, flexShrink: 1, flexBasis: 0, alignItems: 'center', justifyContent: 'center', gap: 2, height: 52, borderRadius: radius.m },
-  hintRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.m },
+  noteCard: { alignSelf: 'center', width: '100%', borderRadius: radius.l },
+  backCard: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
   roundRow: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 34 },
   stop: { height: 30, justifyContent: 'center', paddingHorizontal: 12, borderRadius: radius.pill },
-  folded: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 14, borderRadius: radius.pill },
+  folded: { alignSelf: 'center', paddingHorizontal: 18, borderRadius: radius.l },
+  foldedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 32, paddingBottom: 6 },
   movingPeak: { borderRadius: 18, borderWidth: 3, borderColor: '#FFD43B' },
   cursorDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#2F6FDE', borderWidth: 3, borderColor: '#fff' },
   wp: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
   wpText: { color: POINT.text, fontWeight: '800', fontSize: 13 },
   notes: { position: 'absolute', left: FLOAT_GAP, right: FLOAT_GAP, gap: 8 },
-  note: { fontSize: 15, fontWeight: '600', paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.m, overflow: 'hidden' },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 44, borderRadius: 22, paddingHorizontal: 14 },
   side: { width: SIDE_WIDTH, padding: 16, gap: 14 },
   busy: { position: 'absolute', alignSelf: 'center', padding: 10, borderRadius: 20 },

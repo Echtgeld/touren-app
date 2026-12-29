@@ -4,26 +4,27 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Aufbau*
 • Unten wechselst du zwischen Touren, Planen, Aufzeichnen, Statistik und Einstellungen
-• Drei Punkte oben rechts: weitere Funktionen zur geöffneten Tour oder Planung
+• Drei Punkte oben rechts: bei Touren und Planen alle Filter, in einer geöffneten Tour oder Planung weitere Funktionen
+• Fenster mit einem Strich oben in der Mitte: Strich antippen oder nach oben und unten wischen öffnet und schließt sie
 
 *Knöpfe auf den Karten*
-• Ebenen: Kartentyp wechseln, z. B. Satellit oder Topografisch. Gilt nur für diese Karte
+• Ebenen: Kartentyp wechseln, z. B. Satellit (mit Ortsnamen) oder Topografisch. Gilt nur für diese Karte
 • Vier Pfeile: ganze Tour oder Route zeigen
 • Fadenkreuz: dein Standort
 • Kompass: zeigt nach Norden. Antippen dreht die Karte wieder nach Norden
 • Berg: Gipfel in drei Stufen: aus, ein, ein mit Name und Höhe. Jeder Tipp schaltet eine Stufe weiter, das Symbol zeigt sie an, jede Karte merkt sich die Wahl. Auf der Karte einer Tour sind erreichte Gipfel braun, andere grau
-• Alle Knöpfe stehen auf jeder Karte in derselben Reihenfolge unten rechts, darunter der Maßstab. Das kleine i unten links nennt die Quellen der Karte
+• Alle Knöpfe stehen auf jeder Karte in derselben Reihenfolge unten rechts, von unten: Kartentyp, Standort, Ganze Tour, Gipfel, Kompass. Darüber stehen Zusätze wie die Sportart beim Planen, ganz unten der Maßstab. Das kleine i unten links nennt die Quellen der Karte
 
 *Aufzeichnen*
 1. „Aufzeichnen“ öffnen und Sportart wählen. Vorausgewählt ist die letzte
 2. „Starten“ tippen und beim ersten Mal den Standort erlauben. Stelle ihn auf „Immer“, sonst stoppt die Aufzeichnung bei gesperrtem iPhone
 3. „Beenden“ tippen und bestätigen, die Tour ist gespeichert
 • Werte nach links wischen: Höhe und Ø-Tempo, danach ein kleines Höhenprofil
-• Unteres Fenster nach unten wischen: nur noch die Zeiten, die Karte wird größer. Der Pfeil neben der Zeit macht dasselbe
+• Unteres Fenster nach unten wischen: nur noch die Zeiten, die Karte wird größer
 • „Pause“ hält die Aufzeichnung an, „Fortsetzen“ macht weiter
 • Das Ø-Tempo erscheint nach etwa 100 m und einer Minute Bewegung, vorher wäre es zu ungenau
 • „Auto-Pause“ erscheint, wenn du stehst. Die Bewegungszeit hält dann von selbst an
-• Unteres Fenster nach oben wischen oder den Griff antippen: Menü mit Tour verwalten, Ziel, Mein Standort, Markierung (z. B. Aussicht oder Einkehr), Erreichte Gipfel und „Ansagen und Hinweise“
+• Unteres Fenster nach oben wischen oder den Strich antippen: Menü mit Tour verwalten, Ziel, Mein Standort, Markierung (z. B. Aussicht oder Einkehr), Erreichte Gipfel und „Ansagen und Hinweise“. Solange es offen ist, sind Distanz, Tempo, Aufstieg und Abstieg ausgeblendet, damit mehr Karte zu sehen ist
 • Gipfel stehen auf der Karte. Kommst du näher als 50 m heran, meldet die App ihn und er steht mit Uhrzeit unter „Erreichte Gipfel“, auch ohne Netz. Genau diese Gipfel stehen später in der Tour
 • Knopf mit dem Fadenkreuz: Ist er blau, folgt die Karte deinem Standort. Verschiebst du die Karte, hört das auf, ein Tipp darauf schaltet es wieder ein
 • „Mein Standort“ im Menü zeigt Koordinaten und Höhe, auch ohne Netz. „Standort teilen“ schickt beides mit einem Kartenlink, z. B. per WhatsApp
@@ -33,7 +34,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 *Zu einem Ziel führen lassen*
 • Beim Aufzeichnen lange auf die Karte drücken oder im Menü „Ziel hinzufügen“ wählen. Die App zeigt den Weg vom Standort dorthin
 • Ganz oben in diesem Fenster: „Zurück zum Startpunkt“ mit Distanz und geschätzter Ankunft. Ohne Netz gilt der Weg, den du gekommen bist
-• Darunter „Zuhause“. Die Adresse legst du dort oder unter Einstellungen → Zuhause einmal fest, sie steht auch beim Planen in der Suche
+• Darunter „Zuhause“. Die Adresse legst du dort oder unter Einstellungen → Profil einmal fest. Beim Planen steht sie in der Suche und als Start für eine Rundtour
 
 *Planen*
 1. „Planen“ öffnen und „Neue Tour planen“ tippen
@@ -42,6 +43,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 4. Weitere Punkte: „Zwischenstopp“ fügt den Punkt dazwischen ein, „Neues Ziel“ verlängert die Route. Solange es kein Ziel gibt, hängt auch ein Zwischenstopp hinten an
 5. „Speichern“ tippen
 • Auf die Route tippen: Zwischenstopp genau dort
+• „Gipfel“ neben der Suche: Gipfel in Liste oder Karte anhaken und zur Planung hinzufügen. Die Planung bleibt dabei erhalten
 • Punkt antippen: verschieben, entfernen oder den Weg bis dorthin umstellen. Beim Startpunkt auch Rundtour
 • Liegt ein Punkt auf einem Gipfel, steht dort das Berg-Symbol statt einer Zahl. „Wegpunkte als Liste“ bei den drei Punkten zeigt Name und Höhe
 • „Wegen folgen“ und „Gerade Linie“: Mit „Gerade Linie“ geht es ohne eingezeichneten Weg weiter, z. B. quer über ein Feld, auch ohne Internet. Das gilt nur für diesen Abschnitt. Endet der gefundene Weg vor deinem Punkt, steht es im Fenster
@@ -49,23 +51,23 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Rundtour auf demselben Weg zurück: Ein Hinweis erscheint. Gibt es ohne großen Umweg einen anderen Rückweg, kannst du ihn dort übernehmen
 • Rundtour vorschlagen („Rundtour“ auf der Seite Planen, in der Planung bei den drei Punkten): Start und Distanz wählen, auf Wunsch „Viele Gipfel einbinden“. Der Start ist dein Standort, Zuhause, ein gesuchter Ort oder ein Punkt auf der Karte
 • Summit sucht bis zu vier Runden. Die erste siehst du sofort, die weiteren kommen nach, mit den Pfeilen blätterst du sie durch. „Suche beenden“ behält die gefundenen Runden. Die Suche braucht Internet und kann über eine Minute dauern
-• Das X klappt die Vorschläge zu einem kleinen Knopf ein, ein Tipp darauf öffnet sie wieder. Sie bleiben bis zum Speichern oder Verlassen. Hast du eine Runde geändert und wählst eine andere, holt „Zurück“ deine Änderung wieder
+• Das X, der Strich oben oder ein Wisch klappt die Vorschläge klein zusammen, ein Tipp darauf öffnet sie wieder. Sie bleiben bis zum Speichern oder Verlassen. Hast du eine Runde geändert und wählst eine andere, holt „Zurück“ deine Änderung wieder
 • Dünne gestrichelte Linie: Der Weg wird noch gesucht
 • Pfeil oben links mit ungespeicherten Punkten: Die App fragt, ob du speichern, verwerfen oder weiter planen willst
 • Zeit: aus deinem eigenen Tempo berechnet, sobald du mit der Sportart mindestens 5 km aufgezeichnet hast. In den Einstellungen unter „Zeit beim Planen“ wählst du Durchschnitt, Persönlich oder Beides. In der Liste steht bei „Beides“ zuerst deine Zeit, dahinter mit Ø der Durchschnitt
 • Im Fenster stehen Zeit, Distanz, Gipfel, Aufstieg, Abstieg und höchster Punkt
 • Strich oben am Fenster antippen oder nach oben wischen: Höhenprofil, Wegarten (z. B. Asphalt oder Schotter), tiefster Punkt und Ø-Tempo. Im Höhenprofil zoomst du mit zwei Fingern, der Bereich ist auf der Karte lila
 • Runder Knopf mit Sportart-Symbol: Sportart ändern. „Rennrad“ plant auf Asphalt
-• In der Liste steht die Anzahl der Gipfel als ▲. Suche und Filter funktionieren wie bei den Touren, im Filter-Fenster gibt es zusätzlich den Status „Offen“ oder „Gemacht“
+• In der Liste stehen Ort und Land des Starts und die Anzahl der Gipfel als ▲. Suche und Filter funktionieren wie bei den Touren, im Filter-Fenster gibt es zusätzlich den Status „Offen“ oder „Gemacht“
 • Gemacht oder offen: Folgt eine Tour nach dem Planen deiner Planung, steht dort „Gemacht am …“ mit Link zur Tour. In der Liste trägt sie einen grünen Haken. Von Hand änderst du es bei den drei Punkten
-• Drei Punkte: Umbenennen, Bewerten, Rundtour vorschlagen, Als gemacht markieren, Wegpunkte als Liste, Meine Touren einblenden, GPX teilen, Löschen
+• Drei Punkte: Umbenennen, Bewerten, Gipfel hinzufügen, Rundtour vorschlagen, Als gemacht markieren, Wegpunkte als Liste, Meine Touren einblenden, GPX teilen, Löschen
 • „Import“ in der Liste: fertige Routen (GPX) übernehmen, z. B. aus Komoot. Einzelne Dateien oder alle Dateien eines Ordners auf einmal
 
 *Nachfahren*
 • In einer Planung oder bei den drei Punkten einer Tour „Nachfahren“ tippen, danach „Starten“
 • Oben stehen Restweg, Aufstieg und geschätzte Ankunft
 • Diese Anzeige antippen: Route anpassen, Ab hier neu berechnen, Zurück zum Start, Vorlage entfernen
-• Mehr als 50 m neben der Route: Das iPhone vibriert und sagt es an. Abschaltbar in den Einstellungen
+• Mehr als 50 m neben der Route: Das iPhone vibriert und sagt es an. Abschaltbar unter „Ansagen und Hinweise“
 • Abbiegehinweise etwa 60 m vor jeder Abzweigung, gesprochen und im Display. Abschaltbar unter „Ansagen und Hinweise“
 
 *Karten ohne Internet*
@@ -74,14 +76,14 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Touren*
 • Nach Name oder Ort suchen. Darunter: Sportarten, Sortieren (der Pfeil dreht die Reihenfolge um) und Import
-• Drei Punkte oben rechts: alle übrigen Filter, also Zeitraum, Dauer, Distanz, Höhenmeter, Ort, Sammlungen und Fahrten. Auf dem Knopf unten steht, wie viele Touren übrig bleiben. Beim Ort zählt der Startpunkt der Tour
+• Drei Punkte oben rechts: alle übrigen Filter, also Zeitraum, Dauer, Distanz, Bergauf, Bergab, Ort, Sammlungen und Fahrten. Die Regler reichen vom kleinsten bis zum größten Wert deiner Touren. Beim Zeitraum blätterst du mit den Pfeilen oder durch Wischen. Auf dem Knopf unten steht, wie viele Touren übrig bleiben. Beim Ort zählt der Startpunkt der Tour
 • Eingeschaltete Filter stehen in einer grünen Zeile über der Liste, ein Tipp darauf entfernt sie. Beim Profil steht, wie viele Touren gerade zu sehen sind
 • „Fahrten zeigen“ zeigt Bus- und Autofahrten. Sie haben die Sportart „Fahrt“ und zählen nirgends mit. Passt das Tempo dazu, fragt die App nach dem Aufzeichnen, ob sie die Tour als Fahrt speichern soll
 • Ist eine Tour doppelt vorhanden, steht über der Suche ein Hinweis. Du entscheidest, welche bleibt
-• ▲ in der Liste: Anzahl der Gipfel auf dieser Tour
-• „Kartenansicht“: Die Zahlen zeigen, wie viele Touren dort starten. Ein Tipp auf eine Zahl zoomt hinein, bis einzelne Sportart-Symbole zu sehen sind. Symbol antippen: Strecke und Fenster der Tour erscheinen, ein Tipp auf das Fenster öffnet sie. Ein Tipp auf die freie Karte hebt die Auswahl auf
-• Zahl mit kleinem Karten-Symbol: Diese Touren starten am selben Platz (höchstens 100 m auseinander). Im Fenster wischst du nach links und rechts durch, die neueste zuerst, die Karte zeigt jeweils die Strecke. Am PC blätterst du mit den Pfeilen. „3 von 8“ öffnet alle als Liste
-• „Heatmap“ in der Kartenansicht: alle gefahrenen Wege auf einen Blick. Ausschnitt und Zoom bleiben beim Wechsel erhalten
+• In der vierten Zeile stehen Ort und Land des Starts. ▲ ist die Anzahl der Gipfel auf dieser Tour
+• „Kartenansicht“: Die Zahlen zeigen, wie viele Touren dort starten. Ein Tipp auf eine Zahl zoomt hinein, bis einzelne Sportart-Symbole zu sehen sind. Symbol antippen: Die Karte zeigt nur noch diese Tour, darunter ihr Fenster. Ein Tipp auf das Fenster öffnet sie. Das X oder ein Tipp auf die freie Karte zeigt wieder alle
+• Zahl mit kleinem Karten-Symbol: Diese Touren starten am selben Platz (höchstens 100 m auseinander). Im Fenster wischst du nach links und rechts durch, die neueste zuerst, die Karte zeigt jeweils die Strecke. Am PC blätterst du mit den Pfeilen. Der Strich oben am Fenster oder ein Wisch nach oben öffnet alle als Liste
+• „Heatmap“ in der Kartenansicht: alle gefahrenen Wege auf einen Blick. Ausschnitt und Zoom bleiben beim Wechsel erhalten, auch wenn du zwischendurch zur Liste gehst
 • „Import“: einzelne GPX-Dateien oder alle Dateien eines Ordners auf einmal laden. Schon vorhandene Touren überspringt die App
 
 *Eine Tour ansehen*
@@ -127,17 +129,25 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Weißer Kreis mit orangem Rand: Der Gipfel fehlt dir noch. Brauner Kreis mit Berg: schon erreicht. Oben wählst du, welche zu sehen sind
 • Weit herausgezoomt erscheinen nur die höchsten Gipfel. Näher heranzoomen zeigt alle
 • „Als Liste zeigen“: Gipfel im Ausschnitt nach Distanz oder Höhe. Verschiebst du die Karte, ändert sich auch die Liste
-• Gipfel antippen, dann „Tour hierher planen“: Die App sucht den Weg von deinem Standort. Mit „Anderer Start“ beginnt die Tour woanders, z. B. an einem Parkplatz
+• Gipfel in der Liste antippen: Die Karte zeigt ihn. „Zur Liste“ führt zurück an dieselbe Stelle der Liste
+• „Tour hierher planen“: Die App sucht den Weg von deinem Standort. Mit „Anderer Start“ beginnt die Tour woanders, z. B. an einem Parkplatz
+• Mehrere Gipfel: in der Liste anhaken oder auf der Karte antippen und „Auswählen“, danach „Tour mit 3 Gipfeln planen“. Nach der Wahl des Starts ordnet Summit sie so, dass der Weg kurz wird (nach Luftlinie). Ändern kannst du das über den Hinweis oben oder bei den drei Punkten unter „Wegpunkte als Liste“
 
 *Namen per Sprache*
 • Beim Namen auf das Mikrofon tippen und sprechen
-• Befehle: „fertig“, „löschen“, „zurück“, „abbrechen“ und „heute“ (setzt das Datum ein). Die Wörter kannst du in den Einstellungen ändern
+• Befehle: „fertig“, „löschen“, „zurück“, „abbrechen“ und „heute“ (setzt das Datum ein). Die Wörter änderst du unter Einstellungen → Spracheingabe
 
 *Einstellungen*
-• Profil, Sportarten, Sammlungen, Ziele und Darstellung (hell oder dunkel)
-• Karten: Kartentyp für alle Karten und Gipfel neben der Tour. Planen beginnt immer mit „Standard“
-• Voreinstellungen: womit Statistik, Touren, Aufzeichnen und Planen starten
+• Du: Profil mit Name, Bild, Zuhause und Zielen, dazu Sportarten und Sammlungen
+• Aufzeichnung: Ansagen und Hinweise, Akku-Sparmodus und Spur an Wege anpassen
 • Zeit beim Planen: welche Zeit angezeigt wird, dazu dein Tempo je Sportart in der Ebene, bergauf und bergab
+• Gleiche Strecke: ab wann zwei Touren als dieselbe Strecke gelten
+• Spracheingabe: die Wörter für die Befehle
+• Darstellung: hell oder dunkel, dazu Ort und Land bei Touren und Planungen
+• Karten: Kartentyp und Gipfel neben der Tour. Eine Änderung hier gilt wieder für alle Karten. Nur Planen hat einen eigenen Kartentyp, am Anfang „Standard“
+• Voreinstellungen: womit Statistik, Touren, Aufzeichnen und Planen starten
+• Daten sichern: Mit PC abgleichen, Sicherung und Papierkorb, am PC auch der Ordner für die Touren
+• Hilfe: diese Anleitung und „Daten und Dienste“
 • Papierkorb: Gelöschte Touren und Planungen bleiben 30 Tage auf diesem Gerät und lassen sich wiederherstellen, auch nach einem Abgleich
 • Ganz unten steht die Version
 
@@ -177,7 +187,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Deine Daten*
 • Gespeichert wird nur auf deinen Geräten. Es gibt kein Konto
-• Für Karten, Wegsuche, Höhen und Ortsnamen fragt die App Dienste im Internet. Welche Daten dabei hinausgehen, steht unter Einstellungen → Verwendete Apps und Dienste`;
+• Für Wege, Höhen und Orte fragt Summit Dienste im Internet. Welche Daten dabei hinausgehen, steht unter Einstellungen → Daten und Dienste`;
 
 export type Service = { name: string; what: string; data: string };
 
@@ -188,12 +198,12 @@ export const SERVICES: Service[] = [
   { name: 'Apple-ID (kostenlos)', what: 'Signiert die App, damit das iPhone sie startet. Gilt 7 Tage.', data: 'Keine Touren.' },
   { name: 'Summit am PC', what: 'Dieselben Touren im Browser ansehen, bearbeiten und planen.', data: 'Bleibt im Browser. Der Abgleich läuft direkt zwischen PC und iPhone im WLAN.' },
   { name: 'iTunes (PC)', what: 'Dateifreigabe: GPX-Dateien vom PC in die App ziehen.', data: 'Bleibt zwischen PC und iPhone.' },
-  { name: 'OpenFreeMap / OpenStreetMap', what: 'Karten Standard, Hell, Bunt und Dunkel. Die Gipfel-Liste stammt ebenfalls aus OpenStreetMap und liegt in der App.', data: 'Lädt nur Kartenkacheln, keine Touren.' },
+  { name: 'OpenFreeMap / OpenStreetMap', what: 'Karten Standard, Hell, Bunt und Dunkel, dazu die Ortsnamen auf „Satellit“. Die Gipfel-Liste stammt ebenfalls aus OpenStreetMap und liegt in der App.', data: 'Lädt nur Kartenkacheln, keine Touren.' },
   { name: 'OpenTopoMap', what: 'Topografische Karte mit Höhenlinien.', data: 'Lädt nur Kartenkacheln.' },
   { name: 'Esri World Imagery', what: 'Satellitenbilder.', data: 'Lädt nur Kartenkacheln.' },
   { name: 'BRouter (brouter.de)', what: 'Sucht beim Planen den Weg zwischen deinen Punkten (kostenlos).', data: 'Die gesetzten Wegpunkte einer Planung, bei „Rundtour vorschlagen“ der Start und Punkte im Umkreis. Beim Aufzeichnen im Ziel-Fenster dein Standort und der Startpunkt oder das Ziel. Bei „Wegarten ermitteln“ vereinfachte Punkte der Tour (nur auf Knopfdruck).' },
   { name: 'Valhalla (FOSSGIS, OpenStreetMap)', what: 'Passt die Spur nach der Tour an die Wege an und liefert die Höhen des Geländes (kostenlos).', data: 'Die Punkte der Tour mit Uhrzeit. Das Anpassen an die Wege ist abschaltbar (Einstellungen → Aufzeichnung), die Höhen werden immer abgefragt.' },
-  { name: 'Photon (photon.komoot.io)', what: 'Findet beim Planen Orte, Hütten und Straßen über das Suchfeld (kostenlos, OpenStreetMap). Am PC auch der Ortsname am Start einer Tour oder Planung.', data: 'Der Suchbegriff und die ungefähre Kartenmitte, am PC auch der Startpunkt der Tour oder Planung.' },
+  { name: 'Photon (photon.komoot.io)', what: 'Findet Orte, Hütten und Straßen über das Suchfeld: beim Planen, für ein Ziel beim Aufzeichnen, für Zuhause und im Ort-Filter (kostenlos, OpenStreetMap). Am PC auch Ort und Land am Start einer Tour oder Planung.', data: 'Der Suchbegriff und die ungefähre Kartenmitte. Am PC auch der Startpunkt der Tour oder Planung und dein Standort, wenn du ihn als Zuhause festlegst.' },
   { name: 'Apple Spracherkennung', what: 'Namen per Sprache eingeben.', data: 'Läuft nur auf dem iPhone, es geht nichts ins Internet.' },
-  { name: 'Apple Kartendienst', what: 'Ortsname am Start einer Tour oder Planung am iPhone, abschaltbar.', data: 'Nur der Startpunkt.' },
+  { name: 'Apple Kartendienst', what: 'Ort und Land am Start einer Tour oder Planung am iPhone, abschaltbar unter Einstellungen → Darstellung.', data: 'Der Startpunkt der Tour oder Planung, dazu dein Standort, wenn du ihn als Zuhause festlegst.' },
 ];

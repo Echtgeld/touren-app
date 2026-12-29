@@ -1,0 +1,64 @@
+name: Absturz beim Ort-Filter nachstellen
+
+# Startet die App in einem iPhone-Simulator, öffnet den Ort-Filter und sammelt den Absturzbericht.
+# Nur für die Fehlersuche, baut keine Version fürs iPhone.
+on:
+  push:
+    branches: [claude/project-thread-minrba]
+    paths: ['.github/workflows/ios-absturz-*.yml', '.maestro/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-absturz-test
+  cancel-in-progress: true
+
+# GitHub bricht nach 15 Minuten ab, wenn kein Mac frei ist. Dann folgt der nächste Versuch, höchstens acht.
+jobs:
+  versuch-1:
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 1
+  versuch-2:
+    needs: versuch-1
+    if: always() && needs.versuch-1.result != 'skipped' && needs.versuch-1.outputs.lief != 'ja'
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 2
+  versuch-3:
+    needs: versuch-2
+    if: always() && needs.versuch-2.result != 'skipped' && needs.versuch-2.outputs.lief != 'ja'
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 3
+  versuch-4:
+    needs: versuch-3
+    if: always() && needs.versuch-3.result != 'skipped' && needs.versuch-3.outputs.lief != 'ja'
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 4
+  versuch-5:
+    needs: versuch-4
+    if: always() && needs.versuch-4.result != 'skipped' && needs.versuch-4.outputs.lief != 'ja'
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 5
+  versuch-6:
+    needs: versuch-5
+    if: always() && needs.versuch-5.result != 'skipped' && needs.versuch-5.outputs.lief != 'ja'
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 6
+  versuch-7:
+    needs: versuch-6
+    if: always() && needs.versuch-6.result != 'skipped' && needs.versuch-6.outputs.lief != 'ja'
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 7
+  versuch-8:
+    needs: versuch-7
+    if: always() && needs.versuch-7.result != 'skipped' && needs.versuch-7.outputs.lief != 'ja'
+    uses: ./.github/workflows/ios-absturz-lauf.yml
+    with:
+      versuch: 8

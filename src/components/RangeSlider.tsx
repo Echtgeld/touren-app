@@ -24,18 +24,19 @@ export function RangeSlider({ stops, value, onChange, single, label }: {
 }) {
   const c = useColors();
   const [width, setWidth] = useState(0);
-  const last = stops.length - 1;
   const lo = single ? 0 : positionOf(value.min, stops);
   const hi = value.max == null ? 1 : positionOf(value.max, stops);
   // Der Griff liest immer die aktuellen Werte, ohne dass die Geste neu angelegt wird
-  const now = useRef({ width, value, onChange, lo, hi });
-  now.current = { width, value, onChange, lo, hi };
+  const now = useRef({ width, value, onChange, lo, hi, stops });
+  now.current = { width, value, onChange, lo, hi, stops };
   const thumb = useRef<'min' | 'max'>('max');
   const from = useRef(0);
 
   const [pan] = useState(() => {
     const move = (x: number) => {
       const n = now.current;
+      const { stops } = n;
+      const last = stops.length - 1;
       if (!n.width) return;
       const i = Math.round(Math.max(0, Math.min(1, x / n.width)) * last);
       if (single) return n.onChange({ min: n.value.min, max: stops[i] });

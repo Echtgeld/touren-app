@@ -39,5 +39,5 @@ export function VoiceSection() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  input: { width: 130, borderRadius: radius.m, paddingHorizontal: 12, paddingVertical: 9, fontSize: 17 },
+  input: { width: 130, borderRadius: radius.l, paddingHorizontal: 12, paddingVertical: 9, fontSize: 17 },
 });

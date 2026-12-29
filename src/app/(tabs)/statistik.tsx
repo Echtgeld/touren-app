@@ -378,6 +378,9 @@ export default function StatsScreen() {
     });
   }, [navigation, shareImage, shooting, c.text]);
 
+  /** Trennlinie zwischen den Bereichen einer Karte */
+  const line = <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.line }} />;
+
   return (
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: barSpace + 24 }, PAGE]}>
       {/* genau so breit wie die Kacheln darunter */}
@@ -431,16 +434,15 @@ export default function StatsScreen() {
       </Card>
 
       {bySport.list.length > 0 && (
-        <Card style={{ gap: 12 }}>
+        <Card style={{ gap: 14 }}>
           <SectionTitle icon={Dumbbell}>Nach Sportart</SectionTitle>
           {bySport.list.map((x) => (
-            <View key={x.id} style={{ gap: 6 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                <Text style={{ flex: 1, fontSize: 15, fontWeight: '700', color: c.text }} numberOfLines={1}>{sportName(x.id)}</Text>
-                <Text style={{ fontSize: 13, color: c.muted }} numberOfLines={1}>
-                  {x.n === 1 ? '1 Tour' : `${x.n} Touren`} · {duration(x.time)} · {km(x.dist)}
-                </Text>
-              </View>
+            // Name in eigener Zeile, damit er nie abgeschnitten wird
+            <View key={x.id} style={{ gap: 2 }}>
+              <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }} numberOfLines={1}>{sportName(x.id)}</Text>
+              <Text style={{ fontSize: 13, color: c.muted, marginBottom: 4 }} numberOfLines={1}>
+                {x.n === 1 ? '1 Tour' : `${x.n} Touren`} · {duration(x.time)} · {km(x.dist)}
+              </Text>
               <View style={[styles.track, { backgroundColor: c.surface2 }]}>
                 <View style={[styles.fill, { width: `${Math.max(2, (x.time / bySport.max) * 100)}%`, backgroundColor: colorOf(x.id) }]} />
               </View>
@@ -449,7 +451,7 @@ export default function StatsScreen() {
         </Card>
       )}
 
-      <Card style={{ gap: 12 }}>
+      <Card style={{ gap: 14 }}>
         <SectionTitle icon={Mountain}>Gipfel</SectionTitle>
         {peakSports.length > 1 && (
           <ChipScroll>
@@ -473,6 +475,7 @@ export default function StatsScreen() {
           <Text style={{ fontSize: 13, color: c.muted }}>Keine Gipfel in diesem Zeitraum. Führt eine Tour näher als 50 m an einem Gipfel vorbei, wird er gesammelt.</Text>
         ) : (
           <>
+            {peakSports.length > 1 && line}
             <View style={{ flexDirection: 'row' }}>
               {[
                 { label: 'Verschiedene Gipfel', value: String(peaks.list.length) },
@@ -490,7 +493,9 @@ export default function StatsScreen() {
                 </View>
               ))}
             </View>
-            <View style={{ gap: 6 }}>
+            {line}
+            <View style={{ gap: 14 }}>
+              <Text style={{ fontSize: 15, fontWeight: '700', color: c.text }}>Höchste Gipfel</Text>
               {peaks.list.slice(0, 3).map((x, i) => (
                 <Pressable key={x.id} onPress={() => router.push(`/tour/${x.lastTour}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <PeakPin />
@@ -521,7 +526,7 @@ export default function StatsScreen() {
                 ? scope.title
                   ? 'In diesem Zeitraum hast du keine Strecke mehrfach gemacht.'
                   : 'Noch keine Strecke mehrfach gemacht. Beim zweiten Mal erscheint sie hier.'
-                : `Strecken, die du ${scope.title ? 'in diesem Zeitraum ' : ''}mindestens zweimal gemacht hast.${shooting ? '' : ' Antippen zeigt Entwicklung, Karte und Vergleich.'}`}
+                : `Strecken, die du ${scope.title ? 'in diesem Zeitraum ' : ''}mindestens zweimal gemacht hast.`}
           </Text>
           {routes?.slice(0, 3).map((g, i) => <RouteRow key={g.base.id} group={g} first={i === 0} still={shooting} />)}
           {routes != null && routes.length > 3 && (
