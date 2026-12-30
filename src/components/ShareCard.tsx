@@ -17,6 +17,7 @@ import type { Tour } from '@/lib/db';
 import { tourPlace } from '@/lib/places';
 import { dateLong, duration, kmh, meters, kmExact } from '@/lib/format';
 import { type ProfilePoint, speedColors } from '@/lib/geo';
+import { profileColors } from '@/lib/defaults';
 import { elevationValues, speedValues } from '@/lib/profileValues';
 import { useColors } from '@/theme/colors';
 
@@ -44,6 +45,7 @@ export function ShareCard({
   grades: (string | null)[];
 }) {
   const c = useColors();
+  const colors = profileColors();
   const hasEle = profile.some((p) => p.ele != null);
   let ways: WayMix | null = null;
   try {
@@ -105,8 +107,8 @@ export function ShareCard({
           <Card style={{ gap: 12 }}>
             <Text style={{ fontSize: 17, fontWeight: '700', color: c.text }}>Höhenprofil</Text>
             <ValueGrid items={elevationValues(profile, null, { ascent: tour.ascent, descent: tour.descent, max: tour.max_ele, min: tour.min_ele })} columns={4} fixed />
-            <ProfileChart unit="m" color={c.elevation} height={130} data={profile.map((p) => ({ x: p.d, y: p.ele }))} bands={grades} />
-            <GradeLegend />
+            <ProfileChart unit="m" color={c.elevation} height={130} data={profile.map((p) => ({ x: p.d, y: p.ele }))} bands={colors.heightChart ? grades : undefined} />
+            {colors.heightChart && <GradeLegend />}
           </Card>
         )}
 
@@ -116,15 +118,15 @@ export function ShareCard({
             <ValueGrid items={speedValues(profile, null, tour)} columns={4} fixed />
             <ProfileChart
               unit="km/h"
-              color={c.elevation}
-              bands={speeds?.colors}
+              color={colors.speedChart ? c.elevation : c.route}
+              bands={colors.speedChart ? speeds?.colors : undefined}
               fill={false}
               minRange={5}
               height={110}
               data={profile.map((p) => ({ x: p.d, y: p.speed == null ? null : p.speed * 3.6 }))}
               background={profile.map((p) => p.ele)}
             />
-            {speeds && <SpeedLegend {...speeds} />}
+            {speeds && colors.speedChart && <SpeedLegend {...speeds} />}
             {hasEle && <HeightHint />}
           </Card>
         )}

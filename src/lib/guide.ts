@@ -37,8 +37,8 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Darunter „Zuhause“. Die Adresse legst du dort oder unter Einstellungen → Profil einmal fest. Beim Planen steht sie in der Suche und als Start für eine Rundtour
 
 *Planen*
-1. „Planen“ öffnen und „Neue Tour“ tippen
-2. Start wählen: Karte antippen und „Als Start setzen“, einen Ort oder Gipfel suchen oder „Mein Standort als Start“
+1. „Planen“ öffnen und „Neue Tour planen“ tippen
+2. Start wählen: Karte antippen und „Als Start setzen“, einen Ort oder Gipfel suchen oder „Mein Standort“
 3. Nächsten Punkt antippen oder suchen. Die App zeigt gleich den Weg dorthin. „Zur Tour hinzufügen“ übernimmt ihn. „Zwischenstopp“ ist vorausgewählt, für das Ende der Tour wählst du „Ziel“
 4. Weitere Punkte: „Zwischenstopp“ fügt den Punkt dazwischen ein, „Neues Ziel“ verlängert die Route. Solange es kein Ziel gibt, hängt auch ein Zwischenstopp hinten an
 5. „Speichern“ tippen
@@ -49,7 +49,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • „Wegen folgen“ und „Gerade Linie“: Mit „Gerade Linie“ geht es ohne eingezeichneten Weg weiter, z. B. quer über ein Feld, auch ohne Internet. Das gilt nur für diesen Abschnitt. Endet der gefundene Weg vor deinem Punkt, steht es im Fenster
 • Leiste unten, immer sichtbar: Zurück und Vor (Schritte rückgängig machen oder wiederholen), Rundtour (zurück zum Start, nochmal tippen schaltet sie aus) und Umkehren, darunter Speichern und Nachfahren. „Zurück“ entfernt zuerst die rote Markierung, dann den letzten Punkt
 • Rundtour auf demselben Weg zurück: Ein Hinweis erscheint. Gibt es ohne großen Umweg einen anderen Rückweg, kannst du ihn dort übernehmen
-• Rundtour vorschlagen („Rundtour“ auf der Seite Planen, in der Planung bei den drei Punkten): Start und Distanz wählen, auf Wunsch „Viele Gipfel einbinden“. Der Start ist dein Standort, Zuhause, ein gesuchter Ort oder ein Punkt auf der Karte
+• Rundtour vorschlagen (im Fenster einer neuen Tour, später bei den drei Punkten): Start und Distanz wählen, auf Wunsch „Viele Gipfel einbinden“. Der Start ist dein Standort, Zuhause, ein gesuchter Ort oder ein Punkt auf der Karte
 • Summit sucht bis zu vier Runden. Die erste siehst du sofort, die weiteren kommen nach, mit den Pfeilen blätterst du sie durch. „Suche beenden“ behält die gefundenen Runden. Die Suche braucht Internet und kann über eine Minute dauern
 • Das X, der Strich oben oder ein Wisch klappt die Vorschläge klein zusammen, ein Tipp darauf öffnet sie wieder. Sie bleiben bis zum Speichern oder Verlassen. Hast du eine Runde geändert und wählst eine andere, holt „Zurück“ deine Änderung wieder
 • Dünne gestrichelte Linie: Der Weg wird noch gesucht
@@ -57,7 +57,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Zeit: aus deinem eigenen Tempo berechnet, sobald du mit der Sportart mindestens 5 km aufgezeichnet hast. In den Einstellungen unter „Zeit beim Planen“ wählst du Durchschnitt, Persönlich oder Beides. In der Liste steht bei „Beides“ zuerst deine Zeit, dahinter mit Ø der Durchschnitt
 • Im Fenster stehen Zeit, Distanz, Ø-Tempo, Aufstieg, Abstieg und Gipfel
 • Strich oben am Fenster antippen oder nach oben wischen: Gipfel, Höhenprofil und Wegarten (z. B. Asphalt oder Schotter) als Kacheln wie bei einer gefahrenen Tour. Ein Tipp auf einen Gipfel zeigt ihn auf der Karte. Ziehst du im Höhenprofil, zeigen die Werte darüber die Stelle
-• Überschrift „Höhenprofil“ antippen: große Ansicht mit der Route in den Farben der Steigung, von Grün (flach) über Gelb, Orange und Rot bis Dunkelrot (über 20 %). Mit zwei Fingern zoomst du im Höhenprofil, der übrige Weg wird auf der Karte blass. Der Pfeil oben links führt zurück
+• Überschrift „Höhenprofil“ antippen: große Ansicht mit der Route in den Farben der Steigung, von Grün (flach) über Gelb, Orange und Rot bis Dunkelrot (über 20 %). Mit zwei Fingern zoomst du im Höhenprofil, der übrige Weg wird auf der Karte blass. Der Pfeil oben links führt zurück. Die Farben schaltest du unter Einstellungen → Darstellung ab
 • Runder Knopf mit Sportart-Symbol: Sportart ändern. „Rennrad“ plant auf Asphalt
 • In der Liste stehen Ort und Land des Starts und die Anzahl der Gipfel als ▲. Suche und Filter funktionieren wie bei den Touren, im Filter-Fenster gibt es zusätzlich den Status „Offen“ oder „Gemacht“
 • Gemacht oder offen: Folgt eine Tour nach dem Planen deiner Planung, steht dort „Gemacht am …“ mit Link zur Tour. In der Liste trägt sie einen grünen Haken. Von Hand änderst du es bei den drei Punkten
@@ -92,7 +92,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 
 *Eine Tour ansehen*
 • Ins Diagramm tippen: Wert an dieser Stelle. Überschrift antippen: große Karte mit Diagramm
-• Große Karte: im Diagramm mit zwei Fingern zoomen. Der Bereich behält auf der Karte seine Farben, der übrige Weg wird blass. „Ganze Tour“ zoomt zurück. Beim Höhenprofil zeigt der Weg die Steigung in denselben Farben wie das Diagramm, beim Tempo die Geschwindigkeit über etwa 200 m gemittelt. Die Stufen (höchstens vier) stehen unter dem Diagramm und passen sich an die Tour an
+• Große Karte: im Diagramm mit zwei Fingern zoomen. Der Bereich behält auf der Karte seine Farben, der übrige Weg wird blass. „Ganze Tour“ zoomt zurück. Beim Höhenprofil zeigt der Weg die Steigung in denselben Farben wie das Diagramm, beim Tempo die Geschwindigkeit über etwa 200 m gemittelt. Die Stufen (höchstens vier) stehen unter dem Diagramm und passen sich an die Tour an. Unter Einstellungen → Darstellung schaltest du die Farben für Karte und Diagramm einzeln ab
 • Berg-Knopf auf der Karte: Gipfel aus, ein oder mit Name und Höhe. Wie weit neben der Tour, stellst du unter Einstellungen → Karten ein
 • Zurück geht es hier nur mit dem Pfeil oben links, nicht durch Wischen
 • „Diese Strecke“: alle Fahrten auf derselben Strecke, die schnellste ist markiert. Überschrift antippen: alle auf einer Karte ansehen und vergleichen
@@ -129,13 +129,13 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Enthalten sind Deutschland, Österreich, die Schweiz und Südtirol, auch ohne Internet
 
 *Gipfel in deiner Nähe*
-• Planen → „Gipfel“
-• Weißer Kreis mit orangem Rand: Der Gipfel fehlt dir noch. Brauner Kreis mit Berg: schon erreicht. Oben wählst du, welche zu sehen sind
+• Planen → „Neue Tour planen“ → „Gipfel“ öffnet die Liste, „Karte“ zeigt sie auf der Karte
+• Weißer Kreis mit orangem Rand: Der Gipfel fehlt dir noch. Brauner Kreis mit Berg: schon erreicht. Oben wählst du in Liste und Karte, welche zu sehen sind
 • Weit herausgezoomt erscheinen nur die höchsten Gipfel. Näher heranzoomen zeigt alle
-• „Als Liste zeigen“: Gipfel im Ausschnitt nach Distanz oder Höhe. Verschiebst du die Karte, ändert sich auch die Liste
+• „Als Liste zeigen“: Gipfel im sichtbaren Teil der Karte nach Distanz oder Höhe. Verschiebst du die Karte, ändert sich auch die Liste
 • Gipfel in der Liste antippen: Die Karte zeigt ihn. „Zur Liste“ führt zurück an dieselbe Stelle der Liste
-• „Tour hierher planen“: Die App sucht den Weg von deinem Standort. Mit „Anderer Start“ beginnt die Tour woanders, z. B. an einem Parkplatz
-• Mehrere Gipfel: in der Liste anhaken oder auf der Karte antippen und „Auswählen“, danach „Tour mit 3 Gipfeln planen“. Nach der Wahl des Starts ordnet Summit sie so, dass der Weg kurz wird (nach Luftlinie). Ändern kannst du das über den Hinweis oben oder bei den drei Punkten unter „Wegpunkte als Liste“
+• Ein Gipfel, Haken setzen und „Übernehmen“: Die App sucht den Weg von deinem Standort. Mit „Anderer Start“ beginnt die Tour woanders, z. B. an einem Parkplatz
+• Mehrere Gipfel: in der Liste anhaken oder auf der Karte antippen und „Auswählen“, danach „Übernehmen“. Nach der Wahl des Starts ordnet Summit sie so, dass der Weg kurz wird (nach Luftlinie). Ändern kannst du das über den Hinweis oben oder bei den drei Punkten unter „Wegpunkte als Liste“
 
 *Namen per Sprache*
 • Beim Namen auf das Mikrofon tippen und sprechen
@@ -147,7 +147,7 @@ export const GUIDE = `🐝 *Summit – Kurzanleitung*
 • Zeit beim Planen: welche Zeit angezeigt wird, dazu dein Tempo je Sportart in der Ebene, bergauf und bergab
 • Gleiche Strecke: ab wann zwei Touren als dieselbe Strecke gelten
 • Spracheingabe: die Wörter für die Befehle
-• Darstellung: hell oder dunkel, dazu Ort und Land bei Touren und Planungen
+• Darstellung: hell oder dunkel, Ort und Land bei Touren und Planungen, dazu die Farben nach Steigung und Tempo auf Karte und Diagramm
 • Karten: Kartentyp und Gipfel neben der Tour. Eine Änderung hier gilt wieder für alle Karten. Nur Planen hat einen eigenen Kartentyp, am Anfang „Standard“
 • Voreinstellungen: womit Statistik, Touren, Aufzeichnen und Planen starten
 • Daten sichern: Mit PC abgleichen, Sicherung und Papierkorb, am PC auch der Ordner für die Touren

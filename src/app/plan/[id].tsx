@@ -30,7 +30,7 @@ import { climbText, gradeColors, haversine, type ProfilePoint } from '@/lib/geo'
 import { sharePlanGpx } from '@/lib/importExport';
 import { getHome, homePlace } from '@/lib/home';
 import { type Peak, peaksInBounds } from '@/lib/peaks';
-import { type PeakView, viewAround } from '@/lib/peakList';
+import { type PeakView, visibleView } from '@/lib/peakList';
 import { planPeaks, type PlannedPeaks, setHandover, shortestOrder, takePeaks } from '@/lib/peakPick';
 import { usePeakSwitch } from '@/lib/peakSwitch';
 import { peaksOnLine } from '@/lib/planPeaks';
@@ -50,7 +50,7 @@ import { PlaceSheet } from '@/components/PlaceSheet';
 import { SheetHandle, useSwipe } from '@/components/SheetHandle';
 import { PlanSheet } from '@/components/PlanSheet';
 import { NameDialog } from '@/components/NameDialog';
-import { getDefault } from '@/lib/defaults';
+import { getDefault, profileColors } from '@/lib/defaults';
 import { planAverage, planTime } from '@/lib/planTime';
 import { IS_WEB, NO_LOCATION, SCROLLBAR, usePcLayout } from '@/lib/platform';
 import { currentPosition, startCenter } from '@/lib/position';
@@ -165,9 +165,10 @@ export default function PlanEditor() {
   const [pinH, setPinH] = useState(PANEL_HEIGHT);
   const appActive = useAppActive();
   const c = useColors();
+  const colors = useMemo(profileColors, []);
   const insets = useSafeAreaInsets();
   const { mapStyle } = useMapType('planen');
-  const { id, from, ziel, zielName, gipfel, rundtour } = useLocalSearchParams<{ id: string; from?: string; ziel?: string; zielName?: string; gipfel?: string; rundtour?: string }>();
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   // aus dem Aufzeichnen-Bildschirm geöffnet („Route anpassen“): Speichern führt zurück
   const fromRecording = from === 'aufzeichnen';
   const existing = useMemo(() => (id && id !== 'neu' ? getPlan(Number(id)) : null), [id]);
@@ -197,14 +198,9 @@ export default function PlanEditor() {
   const modeChosen = useRef(false);
   // Als Zwischenstopp gesetzte Punkte (pointKey): Steht einer am Ende, fehlt das Ziel noch
   const [stops, setStops] = useState<ReadonlySet<string>>(new Set());
-  // Vorgegebenes Ziel, z. B. aus „Gipfel in deiner Nähe“ (ziel=lon,lat). Der Start ist der Standort oder wird danach gewählt.
-  // Mehrere Gipfel (gipfel=lon,lat;lon,lat): Erst mit dem Start steht die kürzeste Reihenfolge fest.
-  const [goal, setGoal] = useState<{ p: LngLat; title: string; peaks?: Peak[] } | null>(() => {
-    const peaks = (id === 'neu' && gipfel ? gipfel.split(';') : []).map((x) => peakAt(x.split(',').map(Number) as LngLat)).filter((x): x is Peak => !!x);
-    if (peaks.length) return peaksGoal(peaks);
-    const [lon, lat] = (ziel ?? '').split(',').map(Number);
-    return id === 'neu' && lon && lat ? { p: [lon, lat], title: zielName || 'Ziel' } : null;
-  });
+  // Ausgewählte Gipfel, solange der Start fehlt. Der Start ist der Standort (bei einem Gipfel) oder wird danach gewählt.
+  // Bei mehreren steht erst mit dem Start die kürzeste Reihenfolge fest.
+  const [goal, setGoal] = useState<{ p: LngLat; title: string; peaks: Peak[] } | null>(null);
   // Weg zur roten Markierung, schon bevor sie Teil der Tour ist
   const [preview, setPreview] = useState<(RouteResult & { failed: boolean }) | null>(null);
   // Zuletzt bestimmter Standort, damit die Markierung nicht jedes Mal darauf wartet
@@ -246,7 +242,7 @@ export default function PlanEditor() {
   const [ordered, setOrdered] = useState<LngLat[] | null>(null);
   const [menu, setMenu] = useState(false);
   const [rateOpen, setRateOpen] = useState(false);
-  const [roundOpen, setRoundOpen] = useState(rundtour === '1');
+  const [roundOpen, setRoundOpen] = useState(false);
   // Vorgeschlagene Rundtouren: part = wie weit die Suche ist, danach trips und die gezeigte Stelle
   const [rounds, setRounds] = useState<{ part: number; trips: RoundTrip[]; at: number; /** Fehler statt Vorschlägen */ text?: string; /** eingeklappt zu einem kleinen Knopf */ folded?: boolean } | null>(null);
   // Gewählter Start für den Vorschlag und das Antippen auf der Karte dafür
@@ -264,11 +260,11 @@ export default function PlanEditor() {
   const cameraRef = useRef<CameraRef>(null);
   const mapSize = { width: win.width, height: win.height };
   const top = mapTop(insets.top);
-  const fit = { top: top + MAP_BUTTON + (rounds && !rounds.folded ? 136 : 24), bottom: FLOAT_GAP + (steep ? PROFILE_PANEL_HEIGHT : pc ? 0 : Math.max(panelH, pinH)) + 30, left: 50, right: 70 };
+  const fit = { top: top + MAP_BUTTON + (rounds && !rounds.folded ? 136 : 24), bottom: FLOAT_GAP + (steep ? PROFILE_PANEL_HEIGHT : pc ? (pin ? pinH : 0) : Math.max(panelH, pinH)) + 30, left: 50, right: 70 };
   const loop = isLoop(points);
   const noGoal = points.length > 1 && !loop && stops.has(pointKey(points[points.length - 1]));
   // Sichtbarer Ausschnitt, für die Suche nach nahen Treffern
-  const [view, setView] = useState<{ center: LngLat; zoom: number } | null>(null);
+  const [view, setView] = useState<{ center: LngLat; zoom: number; bearing?: number } | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   // Tippen auf einen Wegpunkt soll keinen neuen Punkt setzen: kurz warten, ob ein Wegpunkt getroffen wurde
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -277,16 +273,6 @@ export default function PlanEditor() {
   // Startansicht: vorhandene Planung, sonst aktueller Standort, sonst Start der letzten Tour
   useEffect(() => {
     if (existing) return;
-    if (goal?.peaks) {
-      setCenter(goal.p);
-      locateMe();
-      return;
-    }
-    if (goal) {
-      setCenter(goal.p);
-      openPin(goal.p, null, goal.title, true);
-      return;
-    }
     startCenter(locateMe()).then(setCenter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing]);
@@ -303,7 +289,7 @@ export default function PlanEditor() {
   /** Start zum vorgegebenen Ziel setzen und beides zeigen */
   function setStart(p: LngLat) {
     if (!goal) return;
-    const next: LngLat[] = [p, ...(goal.peaks ? shortestOrder(p, goal.peaks).map((x): LngLat => [x.lon, x.lat]) : [goal.p])];
+    const next: LngLat[] = [p, ...shortestOrder(p, goal.peaks).map((x): LngLat => [x.lon, x.lat])];
     change(() => next);
     if (next.length > 2) setOrdered(next);
     fitNext.current = true;
@@ -325,7 +311,7 @@ export default function PlanEditor() {
   const home = useMemo(() => (searchOpen || roundOpen ? getHome() : null), [searchOpen, roundOpen]);
 
   /** Gipfel, die schon als Wegpunkt oder Ziel in der Planung sind */
-  const planned = () => (goal?.peaks && !points.length ? goal.peaks : pointPeaks.filter((x): x is Peak => !!x));
+  const planned = () => (goal && !points.length ? goal.peaks : pointPeaks.filter((x): x is Peak => !!x));
 
   /**
    * Auswahl der Gipfelkarte in die offene Planung übernehmen: Abgewählte fallen heraus,
@@ -333,9 +319,9 @@ export default function PlanEditor() {
    */
   function applyPeaks(peaks: Peak[]) {
     const gone = new Set(planned().filter((x) => !peaks.some((p) => p.id === x.id)).map((x) => x.id));
-    if (goal?.peaks && !points.length) {
-      if (!peaks.length) setGoal(null);
-      else setGoal(peaksGoal(peaks));
+    if (goal && !points.length) {
+      if (peaks.length) goTo(peaks);
+      else closePin();
       return;
     }
     let now = pointsRef.current;
@@ -349,6 +335,21 @@ export default function PlanEditor() {
     addPeaks(peaks, now);
   }
 
+  /** Noch ohne Start: Zu einem einzelnen Gipfel gleich den Weg vom Standort zeigen, bei mehreren zuerst nach dem Start fragen */
+  function goTo(peaks: Peak[]) {
+    const next = peaksGoal(peaks);
+    setGoal(next);
+    if (peaks.length === 1) {
+      openPin(next.p, null, next.title, true);
+      setPinMode('ende');
+    } else {
+      setPin(null);
+      setPreview(null);
+    }
+    const box = boxOf(peaks.map((x): LngLat => [x.lon, x.lat]));
+    if (box) cameraRef.current?.fitBounds(fitBox(box, mapSize, fit), { padding: fit, duration: 700 });
+  }
+
   function addPeaks(peaks: Peak[], now: LngLat[]) {
     const fresh = peaks.filter((x) => !now.some((q) => flatDist(q, [x.lon, x.lat]) < 30));
     if (!fresh.length) {
@@ -357,11 +358,7 @@ export default function PlanEditor() {
     }
     if (!now.length) {
       if (pointsRef.current.length) change(() => now);
-      setPin(null);
-      setPreview(null);
-      setGoal(peaksGoal(fresh));
-      const box = boxOf(fresh.map((x): LngLat => [x.lon, x.lat]));
-      if (box) cameraRef.current?.fitBounds(fitBox(box, mapSize, fit), { padding: fit, duration: 700 });
+      goTo(fresh);
       return;
     }
     let next: LngLat[] = now;
@@ -396,7 +393,9 @@ export default function PlanEditor() {
   const [peakSheet, setPeakSheet] = useState<{ planned: PlannedPeaks; view: PeakView | null } | null>(null);
   const choosePeaks = () => {
     const at = view ?? (center && { center, zoom: 12 });
-    const next = { planned: planPeaks(planned(), routePeaks.map((x) => x.id)), view: at && viewAround(at.center, Math.min(at.zoom, 12), win) };
+    // Was Knöpfe und Fenster verdecken, zählt nicht mit. Ganz aufgeklappt bliebe sonst fast nichts übrig.
+    const cover = { top: top + MAP_BUTTON, bottom: FLOAT_GAP + Math.min(pin ? pinH : panelH, win.height / 2) };
+    const next = { planned: planPeaks(planned(), routePeaks.map((x) => x.id)), view: at && visibleView({ ...at, zoom: Math.min(at.zoom, 12) }, win, pc ? undefined : cover) };
     // Am PC steht die Liste auf der Gipfelkarte neben der Karte
     if (pc) openPeakMap(next);
     else setPeakSheet(next);
@@ -405,7 +404,7 @@ export default function PlanEditor() {
   function openPeakMap(from: { planned: PlannedPeaks; view: PeakView | null }, chosen?: Peak[], pick?: Peak) {
     setHandover({ planned: from.planned, view: from.view ?? undefined, chosen, pick });
     const at = pick ? [pick.lon, pick.lat, 13] : from.view && [...from.view.center, from.view.zoom];
-    router.push({ pathname: '/gipfelkarte', params: { planung: '1', ...(at && { mitte: at.join(',') }) } });
+    router.push({ pathname: '/gipfelkarte', params: at ? { mitte: at.join(',') } : {} });
   }
 
   /** Suchtreffer gewählt: Karte dorthin und gleich die rote Markierung setzen */
@@ -625,7 +624,6 @@ export default function PlanEditor() {
 
   const bbox = useMemo(() => boxOf(route?.line ?? points), [route, points]);
   // Beim Öffnen zählt die ganze gespeicherte Linie: Eine Rundtour reicht oft weit über ihre Wegpunkte hinaus
-  const peaksBox = useMemo(() => (goal?.peaks ? boxOf(goal.peaks.map((x): LngLat => [x.lon, x.lat])) : null), [goal]);
   const savedBox = useMemo(() => (existing ? boxOf(JSON.parse(existing.line) as RoutePoint[]) : null), [existing]);
 
   const profile = useMemo(() => {
@@ -1287,7 +1285,7 @@ export default function PlanEditor() {
   const intro = (
     <Text style={{ fontSize: 17, lineHeight: 24, fontWeight: '600', color: c.text, paddingHorizontal: 4 }} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} allowFontScaling={false}>
       {needStart
-        ? `Wo beginnt die Tour zu ${goal.peaks && goal.peaks.length > 1 ? goal.title : `„${goal.title}“`}? Tippe auf die Karte oder suche einen Ort.`
+        ? `Wo beginnt die Tour zu ${goal.peaks.length > 1 ? goal.title : `„${goal.title}“`}? Tippe auf die Karte oder suche einen Ort.`
         : points.length === 0
         ? 'Wo beginnt deine Tour? Tippe auf die Karte oder wähle hier den Start.'
         : 'Der Start steht. Tippe jetzt auf die Karte oder suche den nächsten Punkt.'}
@@ -1300,8 +1298,14 @@ export default function PlanEditor() {
       <Button fixed big variant="secondary" icon={Mountain} title="Gipfel" style={styles.half} onPress={choosePeaks} />
     </View>
   );
-  // Nur am Anfang: Start oder Rundtour mit einem Tipp
-  const quick = points.length === 0 ? (
+  // Nur am Anfang: Start oder Rundtour mit einem Tipp, in jedem Fall eine Zeile
+  // Ohne Symbole, sonst passt „Rundtour vorschlagen“ am iPhone nicht in die halbe Breite
+  const quick = points.length === 0 && !needStart ? (
+        <View style={styles.tools}>
+          <Button fixed variant="secondary" title="Mein Standort" style={styles.half} onPress={startHere} />
+          <Button fixed variant="secondary" title="Rundtour vorschlagen" style={styles.half} onPress={openRounds} />
+        </View>
+      ) : points.length === 0 ? (
         <Pressable onPress={startHere} style={[styles.searchBox, { backgroundColor: c.surface2 }]}>
           <LocateFixed size={18} color={c.accent} />
           <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.text }} numberOfLines={1} allowFontScaling={false}>Mein Standort als Start</Text>
@@ -1354,7 +1358,7 @@ export default function PlanEditor() {
           <ElevationCard
             values={profileValues}
             data={profile}
-            grades={grades}
+            grades={colors.heightChart ? grades : null}
             cursor={cursor}
             onCursor={setCursor}
             onRelease={releaseCursor}
@@ -1373,13 +1377,13 @@ export default function PlanEditor() {
       data={profile}
       unit="m"
       color={c.elevation}
-      bands={grades}
+      bands={colors.heightChart ? grades : undefined}
       cursor={cursor}
       onCursor={setCursor}
       onRelease={releaseCursor}
       xRange={range}
       onZoom={setRange}
-      legend={<GradeLegend fixed />}
+      legend={(colors.heightChart || colors.heightMap) && <GradeLegend fixed />}
       zoomText={range ? `${km(range[1] - range[0])}${rangeLine ? climbText(rangeLine.map((p) => ({ ele: p[2] ?? null }))) : ''}` : null}
       onReset={showAll}
     />
@@ -1427,7 +1431,7 @@ export default function PlanEditor() {
           ]}
           onRegionDidChange={(e) => {
             const v = e.nativeEvent;
-            setView({ center: v.center as LngLat, zoom: v.zoom });
+            setView({ center: v.center as LngLat, zoom: v.zoom, bearing: v.bearing });
             setArea((prev) => peakArea(prev, v.bounds as PeakArea['bounds'], v.zoom));
           }}
           onLongPress={(e) => { if (!steepView) onLongPress(e.nativeEvent.lngLat as LngLat); }}
@@ -1438,8 +1442,6 @@ export default function PlanEditor() {
         >
           {savedBox ? (
             <MapCamera ref={cameraRef} initialViewState={{ bounds: fitBox(savedBox, mapSize, fit), padding: fit }} />
-          ) : goal?.peaks && points.length === 0 && peaksBox ? (
-            <MapCamera ref={cameraRef} initialViewState={{ bounds: fitBox(peaksBox, mapSize, fit), padding: fit }} />
           ) : (
             <MapCamera ref={cameraRef} initialViewState={{ center: center ?? FALLBACK, zoom: 13 }} />
           )}
@@ -1464,7 +1466,7 @@ export default function PlanEditor() {
               <Layer id="plan-gerade-line" type="line" layout={{ 'line-cap': 'butt', 'line-join': 'round' }} paint={{ 'line-color': c.track, 'line-width': 5, 'line-opacity': steepView ? 0 : 1, 'line-dasharray': [1.5, 1.2] }} />
             </GeoJSONSource>
           )}
-          <GradeLayer active={steepView} points={steepPoints} bands={grades} range={range} />
+          <GradeLayer active={steepView} points={steepPoints} bands={colors.heightMap ? grades : null} range={range} />
           {openLines.length > 0 && (
             // Weg wird noch gesucht
             <GeoJSONSource id="offen" data={{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: openLines } }}>
@@ -1484,16 +1486,11 @@ export default function PlanEditor() {
               <MapPin size={36} color="#E03131" fill="#E03131" strokeWidth={1.5} />
             </MapMarker>
           )}
-          {needStart && goal.peaks?.map((x) => (
+          {needStart && goal.peaks.map((x) => (
             <MapMarker key={x.id} id={`gipfel${x.id}`} lngLat={[x.lon, x.lat]}>
               <PeakPin />
             </MapMarker>
           ))}
-          {needStart && !goal.peaks && (
-            <MapMarker id="ziel" lngLat={goal.p} anchor="bottom">
-              <MapPin size={36} color="#E03131" fill="#E03131" strokeWidth={1.5} />
-            </MapMarker>
-          )}
           {points.map((p, i) =>
             loop && i === points.length - 1 ? null : (
             <MapMarker key={`${i}-${p[0]}-${p[1]}`} id={`wp${i}`} lngLat={p} onPress={() => { if (!steepView) pointMenu(i); }}>

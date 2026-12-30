@@ -5,9 +5,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet, CheckBox, SheetFooter } from '@/components/BottomSheet';
 import { PeakPin } from '@/components/PeakLayer';
 import { SortButton } from '@/components/SortButton';
-import { Button } from '@/components/ui';
+import { Button, Segmented } from '@/components/ui';
 import { km, meters } from '@/lib/format';
-import { type PeakChoice, type PeakView, usePeakChoice } from '@/lib/peakList';
+import { PEAK_SHOW, type PeakChoice, type PeakView, usePeakChoice } from '@/lib/peakList';
 import { peakDist } from '@/lib/peakMap';
 import { type PlannedPeaks, samePeaks } from '@/lib/peakPick';
 import type { Peak } from '@/lib/peaks';
@@ -128,7 +128,12 @@ export function PlanPeaksSheet({ view, me, planned, onApply, onMap, onClose }: {
       visible={open}
       title={peakListTitle(choice.show)}
       onClose={() => leave(onClose)}
-      fixed={<View style={{ paddingVertical: 6 }}><PeakListBar choice={choice} chosen={chosen} onClear={() => setChosen([])} /></View>}
+      fixed={(
+        <View style={{ paddingVertical: 6, gap: 10 }}>
+          <Segmented options={PEAK_SHOW} value={choice.show} onChange={choice.setShow} />
+          <PeakListBar choice={choice} chosen={chosen} onClear={() => setChosen([])} />
+        </View>
+      )}
       footer={(
         <SheetFooter>
           <Button fixed style={PEAK_BUTTON} icon={MapIcon} title="Karte" variant="secondary" onPress={() => leave(() => onMap(chosen))} />

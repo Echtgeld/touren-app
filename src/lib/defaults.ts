@@ -32,6 +32,11 @@ export const DEFAULTS = {
   sameLength: '10',
   /** Gipfel neben einer Tour: so viele Kilometer weit */
   peakRange: '3',
+  /** Farben nach Steigung und Tempo: 'an' oder 'aus' (einfarbig), je für den Weg auf der Karte und das Diagramm */
+  colorHeightMap: 'an',
+  colorHeightChart: 'an',
+  colorSpeedMap: 'an',
+  colorSpeedChart: 'an',
 } as const;
 
 export type DefaultKey = keyof typeof DEFAULTS;
@@ -51,6 +56,14 @@ export function setDefault(key: DefaultKey, value: string) {
 export function defaultsVersion() {
   return version;
 }
+
+/** Wo Steigung und Tempo farbig sind. Ohne Farbe ist der Weg blau, das Höhenprofil grün und das Tempo-Diagramm orange. */
+export const profileColors = () => ({
+  heightMap: getDefault('colorHeightMap') === 'an',
+  heightChart: getDefault('colorHeightChart') === 'an',
+  speedMap: getDefault('colorSpeedMap') === 'an',
+  speedChart: getDefault('colorSpeedChart') === 'an',
+});
 
 export const STATS_PERIODS = [
   { id: 'Alle', label: 'Alle Touren' },
