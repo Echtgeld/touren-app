@@ -40,7 +40,8 @@ export function ElevationCard({ values, data, grades, cursor, onCursor, onReleas
   values: Value[];
   /** x in Metern, y Höhe */
   data: { x: number; y: Height }[];
-  grades: (string | null)[];
+  /** Farben der Steigung, null = einfarbig */
+  grades: (string | null)[] | null;
   cursor: number | null;
   onCursor: (i: number) => void;
   onRelease: () => void;
@@ -58,13 +59,13 @@ export function ElevationCard({ values, data, grades, cursor, onCursor, onReleas
         unit="m"
         color={c.elevation}
         data={data}
-        bands={grades}
+        bands={grades ?? undefined}
         cursor={cursor}
         onCursor={onCursor}
         onRelease={onRelease}
         onHold={onHold}
       />
-      <GradeLegend />
+      {grades && <GradeLegend />}
     </Card>
   );
 }

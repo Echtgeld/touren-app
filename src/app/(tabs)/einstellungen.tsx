@@ -6,6 +6,7 @@ import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInpu
 import { Chip } from '@/components/Chip';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { Avatar, AVATARS } from '@/components/Avatar';
+import { ColorSwitches } from '@/components/ColorSwitches';
 import { DefaultRow } from '@/components/DefaultRow';
 import { DefaultsSection } from '@/components/DefaultsSection';
 import { PlanTimeSection } from '@/components/PlanTimeSection';
@@ -305,6 +306,7 @@ export default function SettingsScreen() {
         <Text style={{ fontSize: 13, color: c.muted, lineHeight: 18 }}>
           {`Dafür bekommt ${IS_WEB ? 'Photon (OpenStreetMap)' : 'Apples Kartendienst'} den Startpunkt, und deinen Standort, wenn du ihn als Zuhause festlegst.`}
         </Text>
+        <ColorSwitches />
       </Section>
 
       <Section icon={MapIcon} title="Karten" hint={`Kartentyp: ${mapType.label}.${IS_WEB ? '' : ' Offline-Karten laden.'}`}>

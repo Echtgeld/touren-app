@@ -220,12 +220,13 @@ Code: `src/lib/duplicates.ts`. Doppelt heißt: gleiche Gegend und mindestens die
 Code: `src/app/gipfelkarte.tsx`, `src/lib/peakMap.ts`, `src/lib/peakPick.ts`.
 
 - **Fehlt** ist jeder benannte Gipfel der eingebauten Liste, den noch keine Tour erreicht hat (näher als 50 m, alle Sportarten und Jahre).
-- **Ausdünnen:** Unter Zoomstufe 13 steht je Feld von etwa 46 Bildschirmpunkten nur der höchste Gipfel. Die Felder hängen an der Erde, damit beim Verschieben keine Gipfel verschwinden. Die Zahlen und die Liste zählen trotzdem alle im Ausschnitt.
+- **Ausdünnen:** Unter Zoomstufe 13 steht je Feld von etwa 46 Bildschirmpunkten nur der höchste Gipfel. Die Felder hängen an der Erde, damit beim Verschieben keine Gipfel verschwinden. Die Zahlen und die Liste zählen trotzdem alle im sichtbaren Teil.
+- **Sichtbarer Teil:** `visibleView` in `src/lib/peakList.ts` zieht ab, was Knöpfe und Fenster verdecken. Auf der Karte stehen die verdeckten Gipfel weiter.
 - **Liste:** höchstens 60 Gipfel. Distanz ist Luftlinie vom Standort, ohne Standort von der Kartenmitte.
-- **Tour dorthin:** Planen öffnet sich mit dem Gipfel als Ziel (`ziel=lon,lat`). Ohne Standort oder mit „Anderer Start“ fragt das Fenster zuerst nach dem Start.
+- **Tour dorthin:** `goTo` in `src/app/plan/[id].tsx`: Ein einzelner Gipfel wird das Ziel, der Weg beginnt am Standort. Ohne Standort oder mit „Anderer Start“ fragt das Fenster zuerst nach dem Start.
 - **Zur Liste:** Nach der Wahl aus der Liste behält sie ihren Ausschnitt und ihre Stelle, bis die Auswahl mit dem X endet.
-- **Mehrere Gipfel:** `gipfel=lon,lat;lon,lat`. Erst mit dem Start wird die kürzeste Reihenfolge berechnet, in Luftlinie (bis 8 Gipfel alle Möglichkeiten, darüber angenähert). Der letzte Gipfel ist das Ziel.
-- **Aus einer Planung** (`planung=1`): Die Planung bleibt darunter offen, die Gipfel kommen über `handPeaks`/`takePeaks` zurück und werden dort eingefügt, wo der Umweg am kleinsten ist.
+- **Mehrere Gipfel:** Erst mit dem Start wird die kürzeste Reihenfolge berechnet, in Luftlinie (bis 8 Gipfel alle Möglichkeiten, darüber angenähert). Der letzte Gipfel ist das Ziel.
+- **Auswahl zurückgeben:** Die Karte öffnet sich immer aus einer Planung. Diese bleibt darunter offen, die Gipfel kommen über `handPeaks`/`takePeaks` zurück und werden dort eingefügt, wo der Umweg am kleinsten ist.
 - **Zahl „Gipfel“ beim Planen:** Gezählt wird nur, was der Weg höchstens 50 m entfernt berührt. Führt kein Weg bis ganz hinauf, fehlt der Gipfel in der Zahl.
 
 ## Gipfel beim Aufzeichnen

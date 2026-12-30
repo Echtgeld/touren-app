@@ -19,6 +19,7 @@ import { PeakLayer } from '@/components/PeakLayer';
 import { RouteLayer } from '@/components/RouteLayer';
 import { RoundButton } from '@/components/ui';
 import { getPoints, getTour, listTourPeaks, speedKindOf } from '@/lib/db';
+import { profileColors } from '@/lib/defaults';
 import { km } from '@/lib/format';
 import { bounds, buildProfile, climbText, gradeColors, speedColors, toLineString } from '@/lib/geo';
 import { fitBox } from '@/lib/mapFit';
@@ -34,6 +35,7 @@ import { useNearPeaks } from '@/lib/useNearPeaks';
 export default function ProfileView() {
   const appActive = useAppActive();
   const c = useColors();
+  const colors = useMemo(profileColors, []);
   const insets = useSafeAreaInsets();
   const { mapStyle } = useMapType('verlauf');
   const params = useLocalSearchParams<{ id: string; art?: string; i?: string }>();
@@ -79,9 +81,12 @@ export default function ProfileView() {
     cameraRef.current?.fitBounds(fitBox([w, so, e, n], win, PADDING), { padding: PADDING, duration: 500 });
   });
   const kind = PROFILE_KINDS[kindIdx];
-  const color = c.elevation;
-  // Farben der Route: Steigung oder Tempo, dieselben wie im Diagramm
-  const bands = kind.id === 'hoehe' ? (hasEle ? grades : null) : (speeds?.colors ?? null);
+  // Farben nach Steigung oder Tempo, auf der Karte und im Diagramm einzeln abschaltbar
+  const allBands = kind.id === 'hoehe' ? (hasEle ? grades : null) : (speeds?.colors ?? null);
+  const onMap = kind.id === 'hoehe' ? colors.heightMap : colors.speedMap;
+  const onChart = kind.id === 'hoehe' ? colors.heightChart : colors.speedChart;
+  const bands = onMap ? allBands : null;
+  const color = kind.id === 'tempo' && !onChart ? c.route : c.elevation;
   const colored = !!bands || !!range;
 
   const p = cursor != null ? profile[cursor] : null;
@@ -145,14 +150,14 @@ export default function ProfileView() {
         minRange={kind.minRange}
         decimals={kind.decimals}
         background={kind.id === 'tempo' ? elevations : undefined}
-        bands={bands ?? undefined}
+        bands={(onChart && allBands) || undefined}
         fill={kind.id === 'hoehe'}
         cursor={cursor}
         onCursor={setCursor}
         onRelease={releaseCursor}
         xRange={range}
         onZoom={setRange}
-        legend={kind.id === 'hoehe' ? <GradeLegend fixed /> : speeds && <SpeedLegend {...speeds} fixed />}
+        legend={(onMap || onChart) && (kind.id === 'hoehe' ? <GradeLegend fixed /> : speeds && <SpeedLegend {...speeds} fixed />)}
         zoomText={range ? `${km(range[1] - range[0])}${climbText(rangePts)}` : null}
         onReset={showAll}
       />

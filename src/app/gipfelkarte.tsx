@@ -1,6 +1,6 @@
 import { type CameraRef, GeoJSONSource, Layer, Marker as MapMarker, UserLocation } from '@maplibre/maplibre-react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Check, ChevronRight, List, LocateFixed, Map as MapIcon, Plus, Signpost, X } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronRight, List, LocateFixed, Map as MapIcon, Plus, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,9 +13,9 @@ import { peakLabel, peakNameStyle, PeakPin } from '@/components/PeakLayer';
 import { ApplyPeaksButton, PEAK_BUTTON, PeakListBar, peakListTitle, PeakRows } from '@/components/PeakList';
 import { Button, Segmented } from '@/components/ui';
 import { dateLong, km, meters } from '@/lib/format';
-import { PEAK_SHOW, type PeakShow, type PeakView, usePeakChoice } from '@/lib/peakList';
+import { PEAK_SHOW, type PeakShow, type PeakView, usePeakChoice, visibleView } from '@/lib/peakList';
 import { peakDist, thinPeaks } from '@/lib/peakMap';
-import { getHandover, handPeaks, NO_PLAN, type PeakHandover } from '@/lib/peakPick';
+import { getHandover, handPeaks, type PeakHandover } from '@/lib/peakPick';
 import type { Peak } from '@/lib/peaks';
 import { usePeakSwitch } from '@/lib/peakSwitch';
 import { NO_LOCATION, SCROLLBAR, usePcLayout } from '@/lib/platform';
@@ -26,26 +26,27 @@ import { FLOAT_GAP, floatPanel, MAP_BUTTON, mapTop, radius, shadow, SIDE_WIDTH, 
 import { useMapType } from '@/theme/map';
 
 /**
- * Karte der Gipfel: welche noch fehlen, welche erreicht sind. Einen oder mehrere auswählen und eine Tour dorthin planen.
- * Aus einer Planung geöffnet (planung=1) sind ihre Gipfel schon angehakt, die Auswahl kommt dann in diese Planung.
+ * Karte der Gipfel zu einer offenen Planung: welche noch fehlen, welche erreicht sind.
+ * Die Gipfel der Planung sind schon angehakt, „Übernehmen“ bringt die Auswahl dorthin zurück.
  */
 export default function PeakMap() {
   const c = useColors();
   const pc = usePcLayout();
   const insets = useSafeAreaInsets();
   const appActive = useAppActive();
-  const { planung, mitte } = useLocalSearchParams<{ planung?: string; /** lon,lat,zoom */ mitte?: string }>();
-  const adding = planung === '1';
+  const { mitte } = useLocalSearchParams<{ /** lon,lat,zoom */ mitte?: string }>();
   const { mapStyle } = useMapType('gipfel');
   const cameraRef = useRef<CameraRef>(null);
   const peakSwitch = usePeakSwitch('gipfel');
   const [me, setMe] = useState<LngLat | null>(null);
   const [center, setCenter] = useState<LngLat | null>(null);
-  const [view, setView] = useState<PeakView | null>(null);
+  // Ganze Karte, auch unter dem Fenster: Dort stehen die Gipfel weiter auf der Karte, zählen aber nicht mit
+  const [view, setView] = useState<(PeakView & { bearing: number }) | null>(null);
+  const [mapSize, setMapSize] = useState<{ width: number; height: number } | null>(null);
   const choice = usePeakChoice();
   const { show, reached, inView } = choice;
-  // Aus einer Planung: ihre Gipfel, dazu was in ihrer Gipfelliste schon angehakt oder angetippt war
-  const [handed] = useState<PeakHandover>(() => (adding ? getHandover() : { planned: NO_PLAN }));
+  // Gipfel der Planung, dazu was in ihrer Gipfelliste schon angehakt oder angetippt war
+  const [handed] = useState<PeakHandover>(getHandover);
   const { planned } = handed;
   const [picked, setPickedState] = useState<Peak | null>(handed.pick ?? null);
   // Angehakte Gipfel, auch außerhalb des Ausschnitts
@@ -92,7 +93,16 @@ export default function PeakMap() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** Nur der Teil zwischen den Knöpfen oben und dem Fenster unten, für die Zahlen und die Liste. Am PC steht die Liste neben der Karte. */
+  const seen = useMemo<PeakView | null>(
+    () => view && (mapSize ? visibleView(view, mapSize, pc ? undefined : { top: top + MAP_BUTTON, bottom: FLOAT_GAP + panelH }) : view),
+    [view, mapSize, pc, top, panelH],
+  );
   const { missing, done } = useMemo(() => inView(view), [inView, view]);
+  const count = useMemo(() => {
+    const { missing: m, done: d } = inView(seen);
+    return { missing: m.length, done: d.length };
+  }, [inView, seen]);
 
   const shownMissing = useMemo(() => (show === 'Erreichte' || !view ? [] : thinPeaks(missing, view.zoom)), [missing, show, view]);
   const shownDone = show === 'Fehlende' ? [] : done;
@@ -128,7 +138,7 @@ export default function PeakMap() {
   function pickFromList(p: Peak) {
     setListOpen(false);
     setPickedState(p);
-    setKept((k) => k ?? view);
+    setKept((k) => k ?? seen);
     cameraRef.current?.flyTo({ center: [p.lon, p.lat], zoom: Math.max(view?.zoom ?? 13, 13), duration: 700 });
   }
 
@@ -139,25 +149,12 @@ export default function PeakMap() {
     cameraRef.current?.flyTo({ center: pos, zoom: 11, duration: 700 });
   }
 
-  /** Die angehakten Gipfel. Ohne Planung reicht auch der gerade gewählte, in einer Planung ändert nur „Auswählen“ etwas. */
-  const wanted = adding || chosen.length ? chosen : picked ? [picked] : [];
-  function plan() {
+  function apply() {
     setListOpen(false);
-    if (adding) {
-      handPeaks(wanted);
-      router.back();
-    } else if (wanted.length === 1) {
-      const [p] = wanted;
-      router.push({ pathname: '/plan/[id]', params: { id: 'neu', ziel: `${p.lon},${p.lat}`, zielName: p.name } });
-    } else {
-      router.push({ pathname: '/plan/[id]', params: { id: 'neu', gipfel: wanted.map((p) => `${p.lon},${p.lat}`).join(';') } });
-    }
+    handPeaks(chosen);
+    router.back();
   }
-  const planTitle = chosen.length ? `Tour mit ${chosen.length} Gipfel${chosen.length > 1 ? 'n' : ''} planen` : 'Tour hierher planen';
-  // In jedem Zustand an derselben Stelle, ohne Auswahl grau
-  const planButton = adding
-    ? <ApplyPeaksButton planned={planned} chosen={chosen} onPress={plan} />
-    : <Button fixed style={{ flex: 1 }} icon={wanted.length ? Signpost : Plus} title={wanted.length ? planTitle : 'Gipfel antippen oder anhaken'} disabled={!wanted.length} onPress={plan} />;
+  const applyButton = <ApplyPeaksButton planned={planned} chosen={chosen} onPress={apply} />;
 
   const back = <MapRoundButton icon={ArrowLeft} label="Zurück" onPress={() => router.back()} />;
   const filter = <Segmented options={PEAK_SHOW} value={show} onChange={setShow} />;
@@ -175,13 +172,13 @@ export default function PeakMap() {
           <Text style={{ fontSize: 15, lineHeight: 20, color: c.text }} numberOfLines={1}>
             {picked
               ? [meters(picked.ele), me && `${km(peakDist(me, picked))} von dir entfernt`].filter(Boolean).join(' · ')
-              : !view ? ' ' : missing.length + done.length === 0 ? 'Hier sind keine Gipfel hinterlegt' : `${missing.length.toLocaleString('de-DE')} fehlen dir noch`}
+              : !seen ? ' ' : count.missing + count.done === 0 ? 'Hier sind keine Gipfel hinterlegt' : `${count.missing.toLocaleString('de-DE')} fehlen dir noch`}
           </Text>
           <Pressable disabled={!been} hitSlop={8} onPress={() => been && router.push(`/tour/${been.lastTour}`)} accessibilityRole={been ? 'link' : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Text style={{ flexShrink: 1, fontSize: 15, lineHeight: 20, color: been ? c.accentText : c.muted }} numberOfLines={1}>
               {picked
                 ? been ? `${been.count}× erreicht · zuletzt ${dateLong(been.lastAt)}` : 'Noch nicht erreicht'
-                : `${done.length.toLocaleString('de-DE')} hast du schon erreicht`}
+                : `${count.done.toLocaleString('de-DE')} hast du schon erreicht`}
             </Text>
             {been && <ChevronRight size={16} color={c.accentText} />}
           </Pressable>
@@ -207,18 +204,18 @@ export default function PeakMap() {
           <Button fixed style={{ flex: 1 }} icon={X} title="Auswahl löschen" variant="secondary" onPress={() => setChosen([])} />
         )}
       </View>
-      {!pc && <View style={{ flexDirection: 'row' }}>{planButton}</View>}
+      {!pc && <View style={{ flexDirection: 'row' }}>{applyButton}</View>}
     </View>
   );
 
-  const rows = <PeakRows choice={choice} view={kept ?? view} me={me} planned={planned} chosen={chosen} onToggle={toggle} onPick={pickFromList} />;
+  const rows = <PeakRows choice={choice} view={kept ?? seen} me={me} planned={planned} chosen={chosen} onToggle={toggle} onPick={pickFromList} />;
   const bar = <PeakListBar choice={choice} chosen={chosen} onClear={() => setChosen([])} />;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, flexDirection: pc ? 'row' : 'column' }}>
       {/* Zurück nur über den Pfeil, wie beim Planen */}
       <Stack.Screen options={{ gestureEnabled: false }} />
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1 }} onLayout={(e) => setMapSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
         {center && appActive ? (
           <AppMap
             style={StyleSheet.absoluteFill}
@@ -233,7 +230,7 @@ export default function PeakMap() {
             ]}
             onRegionDidChange={(e) => {
               const v = e.nativeEvent;
-              setView({ center: v.center as LngLat, zoom: v.zoom, bounds: v.bounds as PeakView['bounds'] });
+              setView({ center: v.center as LngLat, zoom: v.zoom, bounds: v.bounds as PeakView['bounds'], bearing: v.bearing });
               // Am PC steht die Liste neben der Karte: Von Hand verschoben, zeigt sie wieder den sichtbaren Ausschnitt
               if (pc && v.userInteraction) releaseList();
             }}
@@ -298,23 +295,23 @@ export default function PeakMap() {
         <View style={[styles.side, { backgroundColor: c.surface }, shadow]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             {back}
-            <Text style={{ flex: 1, fontSize: 17, fontWeight: '800', color: c.text }} numberOfLines={1}>Gipfel in deiner Nähe</Text>
+            <Text style={{ flex: 1, fontSize: 17, fontWeight: '800', color: c.text }} numberOfLines={1}>Gipfel auswählen</Text>
           </View>
           {filter}
           <Text style={{ fontSize: 15, color: c.text }}>
-            {`${missing.length.toLocaleString('de-DE')} fehlen dir noch · ${done.length.toLocaleString('de-DE')} erreicht`}
+            {`${count.missing.toLocaleString('de-DE')} fehlen dir noch · ${count.done.toLocaleString('de-DE')} erreicht`}
           </Text>
           {bar}
           <ScrollView style={styles.sideList} contentContainerStyle={{ paddingRight: 16 - SCROLLBAR }}>{rows}</ScrollView>
-          <View style={{ flexDirection: 'row' }}>{planButton}</View>
+          <View style={{ flexDirection: 'row' }}>{applyButton}</View>
         </View>
       ) : (
         <BottomSheet visible={listOpen} title={peakListTitle(show)} onClose={() => setListOpen(false)}
-          fixed={<View style={{ paddingVertical: 6 }}>{bar}</View>}
+          fixed={<View style={{ paddingVertical: 6, gap: 10 }}>{filter}{bar}</View>}
           footer={(
             <SheetFooter>
               <Button fixed style={PEAK_BUTTON} icon={MapIcon} title="Karte" variant="secondary" onPress={() => setListOpen(false)} />
-              {planButton}
+              {applyButton}
             </SheetFooter>
           )}
           scrolled={scrolled}

@@ -31,6 +31,7 @@ import { matchTour } from '@/lib/mapMatch';
 import { markerEmoji, markerLabel } from '@/lib/markers';
 import { useTourPhotos } from '@/lib/photos';
 import { tourPlace } from '@/lib/places';
+import { profileColors } from '@/lib/defaults';
 import { dateLong, duration, durationExact, km, kmh, meters, time, kmExact } from '@/lib/format';
 import { bounds, buildProfile, gradeColors, toLineString, speedColors } from '@/lib/geo';
 import { elevationValues, speedValues } from '@/lib/profileValues';
@@ -62,6 +63,7 @@ export default function TourDetail() {
   const shape = useMemo(() => toLineString(points), [points]);
   const bbox = useMemo(() => bounds(points), [points]);
   const profile = useMemo(() => buildProfile(points, speedKindOf(tour?.sport)), [points, tour?.sport]);
+  const colors = useMemo(profileColors, []);
   const speeds = useMemo(() => speedColors(profile), [profile]);
   // Ältere Touren: Höhen aus dem Geländemodell einmal nachladen (braucht Internet)
   useEffect(() => {
@@ -312,7 +314,7 @@ export default function TourDetail() {
           <ElevationCard
             values={elevationValues(profile, cur?.art === 'hoehe' ? cur.i : null, { ascent: tour.ascent, descent: tour.descent, max: tour.max_ele, min: tour.min_ele })}
             data={elevation}
-            grades={grades}
+            grades={colors.heightChart ? grades : null}
             cursor={cur?.art === 'hoehe' ? cur.i : null}
             onCursor={(i) => setCur({ art: 'hoehe', i })}
             onRelease={releaseCur}
@@ -325,8 +327,8 @@ export default function TourDetail() {
             <ValueGrid items={speedValues(profile, cur?.art === 'tempo' ? cur.i : null, tour)} columns={4} fixed />
             <ProfileChart
               unit="km/h"
-              color={c.elevation}
-              bands={speeds?.colors}
+              color={colors.speedChart ? c.elevation : c.route}
+              bands={colors.speedChart ? speeds?.colors : undefined}
               fill={false}
               minRange={5}
               data={profile.map((p) => ({ x: p.d, y: p.speed == null ? null : p.speed * 3.6 }))}
@@ -336,7 +338,7 @@ export default function TourDetail() {
               onRelease={releaseCur}
               onHold={setHolding}
             />
-            {speeds && <SpeedLegend {...speeds} />}
+            {speeds && colors.speedChart && <SpeedLegend {...speeds} />}
             {profile.some((p) => p.ele != null) && <HeightHint />}
           </Card>
 

@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { CloudUpload, Mountain, Plus, Repeat, Signpost } from 'lucide-react-native';
+import { CloudUpload, Plus, Signpost } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
@@ -30,7 +30,7 @@ import { useColors } from '@/theme/colors';
 /** Zeit, die in der Liste zuerst steht */
 const shownTime = (t: PlanTime) => (t.mode === 'beide' && t.own != null ? t.own : t.main);
 
-/** Geplante Touren: Liste, darüber „Neue Tour“, „Gipfel“ und „Rundtour“ */
+/** Geplante Touren: Liste, darüber „Neue Tour planen“ */
 export default function PlansScreen() {
   const c = useColors();
   const barSpace = useTabBarSpace();
@@ -119,11 +119,7 @@ export default function PlansScreen() {
       keyExtractor={(p) => String(p.id)}
       ListHeaderComponent={
         <View style={{ gap: 12, marginBottom: 8 }}>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button stacked icon={Plus} title="Neue Tour" style={{ flex: 1 }} onPress={() => router.push('/plan/neu?from=planen')} />
-            <Button stacked icon={Mountain} title="Gipfel" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/gipfelkarte')} />
-            <Button stacked icon={Repeat} title="Rundtour" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/plan/neu?from=planen&rundtour=1')} />
-          </View>
+          <Button icon={Plus} title="Neue Tour planen" onPress={() => router.push('/plan/neu?from=planen')} />
           {/* aufgebaut wie bei den Touren */}
           <SearchField value={query} onChange={setQuery} />
           <View style={styles.wide}>
